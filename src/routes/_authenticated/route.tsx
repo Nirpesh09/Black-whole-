@@ -1,5 +1,4 @@
 import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
-import { RunKeeper } from "@/components/agent/RunKeeper";
 import { BadgeUnlockWatcher } from "@/components/rewards/BadgeUnlockWatcher";
 import { supabase } from "@/integrations/supabase/client";
 import { StaffPortalGuard } from "@/components/admin/StaffPortalGuard";
@@ -15,7 +14,10 @@ async function getSessionWithTimeout() {
   return Promise.race([
     supabase.auth.getSession(),
     new Promise<{ data: { session: null } }>((resolve) =>
-      setTimeout(() => resolve({ data: { session: null } }), SESSION_CHECK_TIMEOUT_MS),
+      setTimeout(
+        () => resolve({ data: { session: null } }),
+        SESSION_CHECK_TIMEOUT_MS,
+      ),
     ),
   ]);
 }
@@ -46,12 +48,18 @@ export const Route = createFileRoute("/_authenticated")({
     if (!user) {
       throw redirect({
         to: "/auth",
-        search: { redirect: location.pathname === "/" ? "/dashboard" : location.pathname },
+        search: {
+          redirect:
+            location.pathname === "/" ? "/dashboard" : location.pathname,
+        },
       });
     }
 
     // New accounts answer the onboarding questions exactly once.
-    if (!location.pathname.startsWith("/onboarding") && onboardingVerifiedFor !== user.id) {
+    if (
+      !location.pathname.startsWith("/onboarding") &&
+      onboardingVerifiedFor !== user.id
+    ) {
       const { data: profile } = await supabase
         .from("profiles")
         .select("onboarding_completed_at")
@@ -73,7 +81,6 @@ export const Route = createFileRoute("/_authenticated")({
   component: () => (
     <>
       <StaffPortalGuard />
-      <RunKeeper />
       {/* Awards real badges (owner, verified, streaks) once per session.
           This route only ever renders signed in, so `enabled` is always
           true here. Without this mount syncBadges never runs and no badge

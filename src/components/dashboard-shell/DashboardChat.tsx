@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useChat } from "@ai-sdk/react";
-import { DefaultChatTransport, type UIMessage } from "ai";
+import { type UIMessage } from "ai";
 import { useServerFn } from "@tanstack/react-start";
 import { Globe, Monitor, Plus, X } from "lucide-react";
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
 import {
   releaseBrowserControl,
   takeBrowserControl,
@@ -16,6 +15,7 @@ import { SlashMenu } from "./SlashMenu";
 import { MissionDialog } from "./MissionDialog";
 import { useSlashCommands } from "./useSlashCommands";
 import { createThread, getThreadMessages } from "@/lib/agent-threads.functions";
+import { superagentTransport } from "@/lib/superagent-transport";
 import { threadRowToMessage } from "@/lib/agent-thread-messages";
 import { useFableAccess } from "@/components/agent/FablePicker";
 import { FableModelBar, useFableSelection } from "@/components/agent/FableModelBar";
@@ -248,19 +248,6 @@ function ChatInner({
   onCloseTab: () => void;
   onThreadCreated: (threadId: string, title: string) => void;
 }) {
-  const tokenRef = useRef<string>("");
-  // Supabase access tokens expire after an hour. This ref used to be filled once
-  // on mount, so a long-lived chat tab started sending a dead credential and the
-  // super agent answered "Unauthorized" until a reload. Supabase refreshes the
-  // session in the background; keep the ref in step with every refresh so the
-  // send path never holds an expired token.
-  useEffect(() => {
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (session?.access_token) tokenRef.current = session.access_token;
-    });
-    return () => sub.subscription.unsubscribe();
-  }, []);
-
   const [creatingThread, setCreatingThread] = useState(false);
   const createThreadFn = useServerFn(createThread);
   // Ultra-only Fable: the section selector (workspace header) renders
@@ -280,26 +267,18 @@ function ChatInner({
   });
   fableRef.current = { show: fableAccess.show, disabled: fableAccess.disabled, model: fableModel };
 
-  useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
-      tokenRef.current = data.session?.access_token ?? "";
-    });
-  }, []);
-
-  const transport = useMemo(
+  const seenAssistant = useRef<string | undefined>(undefined);
+  const agentRef = useRef(agentId);
+  agentRef.current = agentId;
+  const background = useMemo(
     () =>
-      new DefaultChatTransport({
-        api: "/api/superagent-chat",
-        prepareSendMessagesRequest: ({ messages }) => ({
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${tokenRef.current}`,
-          },
+      superagentTransport(
+        ({ messages }) => ({
           body: {
             messages,
             // agentId starts as null until ensureAgent resolves it — never
             // send null on the wire (the server schema rejects it).
-            ...(agentId ? { agentId } : {}),
+            ...(agentRef.current ? { agentId: agentRef.current } : {}),
             ...(threadRef.current ? { threadId: threadRef.current } : {}),
             // Ultra-only Fable: when an Ultra user picked a Fable model,
             // the server routes that chat through Coarena with that model.
@@ -314,8 +293,10 @@ function ChatInner({
               : {}),
           },
         }),
-      }),
-    [agentId, threadRef],
+        () => threadRef.current,
+        () => seenAssistant.current,
+      ),
+    [threadRef],
   );
 
   // onError above is the single toast for a failed send: @ai-sdk/react
@@ -323,8 +304,8 @@ function ChatInner({
   // toast here would only ever add a generic duplicate next to the real
   // message. (The server now describes the failure honestly — see
   // superagent-chat — so this toast carries the real reason.)
-  const { messages, sendMessage, status, stop, setMessages } = useChat({
-    transport,
+  const { messages, sendMessage, status, stop, setMessages, resumeStream } = useChat({
+    transport: background.transport,
     // The chat instance is created once per dashboard tab and never
     // remounted for a thread change — history for a saved thread is
     // loaded into it with setMessages (see the thread effect below).
@@ -349,6 +330,14 @@ function ChatInner({
   });
 
   const busy = status === "submitted" || status === "streaming";
+  const stopRun = async () => {
+    try {
+      if (await background.stop()) return;
+      toast.error("Could not stop this run. Try again.");
+    } catch {
+      toast.error("Could not stop this run. Try again.");
+    }
+  };
 
   /* ── Thread history: load a saved thread into the LIVE chat ────────
      Root cause of both reported bugs: the old code remounted this whole
@@ -370,10 +359,10 @@ function ChatInner({
   getMessagesRef.current = getMessagesFn;
   const stopRef = useRef(stop);
   stopRef.current = stop;
+  const resumeRef = useRef(resumeStream);
+  resumeRef.current = resumeStream;
   const statusRef = useRef(status);
   statusRef.current = status;
-  const messagesRef = useRef(messages);
-  messagesRef.current = messages;
   const loadedThreadRef = useRef<string | null>(null);
   const createdHereRef = useRef(false);
   const [loadingHistory, setLoadingHistory] = useState(() => threadId != null);
@@ -410,19 +399,10 @@ function ChatInner({
         const rows = await getMessagesRef.current({ data: { threadId } });
         if (!alive) return;
         const mapped = (rows ?? []).map(threadRowToMessage);
-        // Same-thread race guard: if the live view already holds
-        // messages for this thread (reply landed while we fetched),
-        // an empty server answer must not wipe them.
-        if (
-          mapped.length === 0 &&
-          messagesRef.current.length > 0 &&
-          threadRef.current === threadId
-        ) {
-          loadedThreadRef.current = threadId;
-          return;
-        }
         setMessages(mapped);
+        seenAssistant.current = [...mapped].reverse().find((message) => message.role === "assistant")?.id;
         loadedThreadRef.current = threadId;
+        void resumeRef.current();
       } catch {
         if (!alive) return;
         setMessages([]);
@@ -643,7 +623,7 @@ function ChatInner({
                 busy={busy}
                 sending={creatingThread}
                 onSubmit={submit}
-                onStop={stop}
+                onStop={stopRun}
               />
             </div>
             <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
@@ -716,7 +696,7 @@ function ChatInner({
               busy={busy}
               sending={creatingThread}
               onSubmit={submit}
-              onStop={stop}
+              onStop={stopRun}
             />
             {chips.paused && (
               <button

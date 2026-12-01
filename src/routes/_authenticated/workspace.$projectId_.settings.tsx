@@ -23,6 +23,7 @@ import {
 } from "@/lib/integration-keys.functions";
 import { INTEGRATIONS, type IntegrationDef } from "@/lib/integration-catalog";
 import { getProject, renameProject } from "@/lib/projects.functions";
+import { supabase } from "@/integrations/supabase/client";
 import { HistoryPanel } from "@/components/workspace/HistoryPanel";
 
 export const Route = createFileRoute("/_authenticated/workspace/$projectId_/settings")({
@@ -171,13 +172,18 @@ function ProjectSettingsPage() {
 /** Ask the normal agent to do something for this project (background run). */
 async function askAgent(projectId: string, prompt: string): Promise<boolean> {
   try {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session) return false;
     const res = await fetch("/api/agent-background", {
       method: "POST",
-      credentials: "include",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${session.access_token}`,
+      },
       body: JSON.stringify({
         projectId,
-        messages: [{ role: "user", content: prompt }],
+        normalBuilder: true,
+        messages: [{ role: "user", parts: [{ type: "text", text: prompt }] }],
       }),
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);

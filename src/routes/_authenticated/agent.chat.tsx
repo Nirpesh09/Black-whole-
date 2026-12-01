@@ -1,11 +1,11 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useChat } from "@ai-sdk/react";
-import { DefaultChatTransport, type UIMessage } from "ai";
-import { supabase } from "@/integrations/supabase/client";
+import type { UIMessage } from "ai";
 import { useAgentContext } from "@/components/agent/agent-context";
 import { useServerFn } from "@tanstack/react-start";
-import { getThreadMessages } from "@/lib/agent-threads.functions";
+import { createThread, getThreadMessages } from "@/lib/agent-threads.functions";
+import { superagentTransport } from "@/lib/superagent-transport";
 import { threadRowToMessage } from "@/lib/agent-thread-messages";
 import { getTelegramLink } from "@/lib/telegram-link.functions";
 import { LiveRun, RunSummaryMessage } from "@/components/agent/run/LiveRun";
@@ -233,47 +233,61 @@ function ChatInner({ initialMessages }: { initialMessages: UIMessage[] }) {
   const [showTgChannels, setShowTgChannels] = useState(false);
   const { agentId, setPresence } = useAgentContext();
   const search = Route.useSearch();
-  const tokenRef = useRef<string>("");
-  // Supabase access tokens expire after an hour. This ref used to be filled once
-  // on mount, so a long-lived chat tab started sending a dead credential and the
-  // super agent answered "Unauthorized" until a reload. Supabase refreshes the
-  // session in the background; keep the ref in step with every refresh so the
-  // send path never holds an expired token.
-  useEffect(() => {
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (session?.access_token) tokenRef.current = session.access_token;
-    });
-    return () => sub.subscription.unsubscribe();
-  }, []);
-
+  const navigate = useNavigate();
+  const createThreadFn = useServerFn(createThread);
+  const selectedThread = useRef(search.thread);
+  const agentRef = useRef(agentId);
+  agentRef.current = agentId;
+  const creatingThread = useRef(false);
+  const seenAssistant = [...initialMessages].reverse().find((message) => message.role === "assistant")?.id;
   const [input, setInput] = useState("");
   const [mobileView, setMobileView] = useState<"chat" | "browser">("chat");
   const scrollRef = useRef<HTMLDivElement>(null);
   const runStartedAt = useRef<number>(0);
   const autoRanRef = useRef(false);
 
-  useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
-      tokenRef.current = data.session?.access_token ?? "";
-    });
-  }, []);
-
-  const transport = useMemo(
-    () =>
-      new DefaultChatTransport({
-        api: "/api/superagent-chat",
-        prepareSendMessagesRequest: ({ messages }) => ({
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${tokenRef.current}`,
-          },
-          body: { messages, agentId },
-        }),
-      }),
-    [agentId],
+  const background = useMemo(
+    () => superagentTransport(
+      ({ messages }) => ({ body: { messages, agentId: agentRef.current, threadId: selectedThread.current } }),
+      () => selectedThread.current,
+      () => seenAssistant,
+      () => {
+        if (search.thread || !selectedThread.current) return;
+        void navigate({
+          to: "/agent/chat",
+          search: { thread: selectedThread.current },
+          replace: true,
+        });
+      },
+    ),
+    [navigate, search.thread, seenAssistant],
   );
 
-  const { messages, sendMessage, status, stop } = useChat({ transport, messages: initialMessages });
+  const { messages, sendMessage, status, resumeStream } = useChat({
+    transport: background.transport,
+    messages: initialMessages,
+    onError: (error) => {
+      try {
+        const parsed = JSON.parse(error.message) as { error?: { message?: string } };
+        toast.error(parsed.error?.message ?? error.message);
+      } catch {
+        toast.error(error.message);
+      }
+    },
+  });
+
+  useEffect(() => {
+    if (search.thread) void resumeStream();
+  }, [search.thread, resumeStream]);
+
+  const stopRun = async () => {
+    try {
+      if (await background.stop()) return;
+      toast.error("Could not stop this run. Try again.");
+    } catch {
+      toast.error("Could not stop this run. Try again.");
+    }
+  };
 
   const pages = useMemo(() => browsedPages(messages as UIMessage[]), [messages]);
 
@@ -308,22 +322,35 @@ function ChatInner({ initialMessages }: { initialMessages: UIMessage[] }) {
   }, [messages, status]);
 
   const submit = useCallback(
-    (text: string) => {
+    async (text: string) => {
       const value = text.trim();
-      if (!value || busy) return;
+      if (!value || busy || creatingThread.current || !agentId) return;
+      if (!selectedThread.current) {
+        creatingThread.current = true;
+        try {
+          const title = value.split(/\s+/).slice(0, 5).join(" ").slice(0, 80);
+          const thread = await createThreadFn({ data: { agentId, title } });
+          selectedThread.current = thread.id;
+        } catch {
+          toast.error("Could not start this chat. Try again.");
+          return;
+        } finally {
+          creatingThread.current = false;
+        }
+      }
       setInput("");
-      sendMessage({ text: value });
+      void sendMessage({ text: value });
     },
-    [busy, sendMessage],
+    [agentId, busy, createThreadFn, sendMessage],
   );
 
   // Auto-run if query param was passed from the launcher
   useEffect(() => {
-    if (search.q && !autoRanRef.current && messages.length === 0 && !busy) {
+    if (agentId && search.q && !autoRanRef.current && messages.length === 0 && !busy) {
       autoRanRef.current = true;
       submit(search.q);
     }
-  }, [search.q, messages.length, busy, submit]);
+  }, [agentId, search.q, messages.length, busy, submit]);
 
   return (
     <div className="flex h-[calc(100vh-8.5rem)] min-h-[34rem] flex-col gap-3 bg-[#F7F5F1] lg:flex-row">
@@ -556,7 +583,7 @@ function ChatInner({ initialMessages }: { initialMessages: UIMessage[] }) {
               </div>
               <PromptInputSubmit
                 status={busy ? "streaming" : undefined}
-                onClick={busy ? () => stop() : undefined}
+                onClick={busy ? () => void stopRun() : undefined}
               />
             </PromptInputFooter>
           </PromptInput>

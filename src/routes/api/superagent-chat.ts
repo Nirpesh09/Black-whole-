@@ -16,6 +16,9 @@ import {
   type UIMessage,
 } from "ai";
 import { z } from "zod";
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { enqueueAgentJob, holdAgentWorker, readWorkerJob, type BackgroundJob } from "@/lib/background-agent-jobs.server";
+import { getSuperagentJob, runSuperagentJob, stopSuperagentJob, watchSuperagentJob } from "@/lib/superagent-background.server";
 import { describeAiError } from "@/lib/ai-errors";
 import { checkSiteOnline } from "@/lib/agent-ai.server";
 import { browsePage, safeWebsiteUrl } from "@/lib/web-browse.server";
@@ -138,10 +141,11 @@ const superagentBodySchema = z.object({
   reasoning: z.enum(["standard", "deep", "expert"]).optional(),
 });
 
-export const Route = createFileRoute("/api/superagent-chat")({
-  server: {
-    handlers: {
-      POST: async ({ request }) => {
+async function superagentChat(
+  request: Request,
+  job?: BackgroundJob,
+  reportFailed?: () => void,
+): Promise<Response> {
         sweepRateLimitBuckets();
         // The database is part of this endpoint's auth chain: without it
         // userClientFromRequest throws and the whole request dies as an HTML
@@ -154,9 +158,11 @@ export const Route = createFileRoute("/api/superagent-chat")({
             503,
           );
         }
-        const verdict = await checkRateLimitShared(request, { limit: 10, windowMs: 60_000, scope: "superagent-chat" });
-        if (!verdict.ok) return rateLimited(verdict.retryAfterMs);
-        const raw = await readJsonBody<unknown>(request);
+        if (!job) {
+          const verdict = await checkRateLimitShared(request, { limit: 10, windowMs: 60_000, scope: "superagent-chat" });
+          if (!verdict.ok) return rateLimited(verdict.retryAfterMs);
+        }
+        const raw = job ? { ok: true as const, body: job.request_body } : await readJsonBody<unknown>(request);
         if (!raw.ok) return raw.response;
         const parsed = superagentBodySchema.safeParse(raw.body);
         if (!parsed.success) return err("invalid_body", "The request body failed validation.", 422);
@@ -171,7 +177,10 @@ export const Route = createFileRoute("/api/superagent-chat")({
         const rBUser = request.headers.get("x-bridge-user-id");
         let supabase: ReturnType<typeof userClientFromRequest>;
         let userId: string;
-        if (bSec && rBSec && rBUser && rBSec === bSec) {
+        if (job) {
+          supabase = supabaseAdmin as ReturnType<typeof userClientFromRequest>;
+          userId = job.user_id;
+        } else if (bSec && rBSec && rBUser && rBSec === bSec) {
           const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
           const { data: link } = await telegramLinks(supabaseAdmin)
             .select("user_id")
@@ -194,6 +203,7 @@ export const Route = createFileRoute("/api/superagent-chat")({
         // before auth, when no user id exists yet): one account behind many
         // IPs is throttled too. Same 10/min budget, separate scope so the
         // two counters do not double-count each other.
+        if (!job) {
         const userVerdict = await checkRateLimitShared(request, {
           limit: 10,
           windowMs: 60_000,
@@ -201,6 +211,7 @@ export const Route = createFileRoute("/api/superagent-chat")({
           identity: userId,
         });
         if (!userVerdict.ok) return rateLimited(userVerdict.retryAfterMs);
+        }
 
         {
           const { enforceModeration, screenMessage } = await import("@/lib/moderation.server");
@@ -208,7 +219,9 @@ export const Route = createFileRoute("/api/superagent-chat")({
           if (blocked) return blocked;
           const inbound = lastUserText(messages);
           if (inbound) {
-            const { data: me } = await supabase.auth.getUser();
+            const { data: me } = job
+              ? await supabaseAdmin.auth.admin.getUserById(userId)
+              : await supabase.auth.getUser();
             const verdict = await screenMessage({
               userId,
               email: me?.user?.email ?? null,
@@ -232,6 +245,30 @@ export const Route = createFileRoute("/api/superagent-chat")({
         if (!isPro && !isOwner) {
           return new Response("Superagent needs a Pro plan.", { status: 402 });
         }
+        const queueRequested = !job && new URL(request.url).searchParams.get("background") === "1";
+        if (queueRequested || job) {
+          if (!body.agentId || !body.threadId || !lastUserText(messages)) {
+            return err("invalid_thread", "A conversation and a message are required.", 422);
+          }
+          const { data: thread } = await supabase.from("agent_threads").select("id")
+            .eq("id", body.threadId).eq("agent_id", body.agentId).eq("user_id", userId).maybeSingle();
+          if (!thread || (job && job.thread_id !== body.threadId)) {
+            return new Response("Conversation not found", { status: 404 });
+          }
+          if (queueRequested) {
+            const id = crypto.randomUUID();
+            const { error } = await enqueueAgentJob(id, "superagent", userId, body, body.threadId);
+            if (error?.code === "23505") {
+              return err("run_in_progress", "SuperAgent is already working in this conversation.", 409);
+            }
+            if (error) {
+              console.error("[superagent] queue failed", error);
+              return err("queue_unavailable", "The server could not queue this run. Try again shortly.", 503);
+            }
+            return watchSuperagentJob(id, request.signal);
+          }
+        }
+
         // Ultra-only Fable pick (section selector): honour a Fable model id only
         // for Ultra users (plan "ultra", or staff: owner / super_admin /
         // admin) whose $2 monthly Fable limit is not reached and while the
@@ -310,11 +347,12 @@ export const Route = createFileRoute("/api/superagent-chat")({
         // the credits backend could not confirm the charge, so the send
         // is refused with 503 instead of proceeding uncharged (a credits
         // outage must never mean unlimited free sends).
+        if (job) request.signal.throwIfAborted();
         let superagentChargeId: string | null = null;
         let superagentOutcome: "ok" | "failed" = "ok";
         if (!fablePicked) {
           const price = ROUTE_PRICES[routed.routeClass];
-          const chargeId = crypto.randomUUID();
+          const chargeId = job?.id ?? crypto.randomUUID();
           const { reserveSuperagentCredits, CLASS_LEDGER_REASONS } =
             await import("@/lib/credits.server");
           const verdict = await reserveSuperagentCredits(
@@ -391,7 +429,7 @@ export const Route = createFileRoute("/api/superagent-chat")({
         // message without this). Deduplicated against the thread's latest
         // user message so a retried send never saves twice. A failed
         // persist never breaks the run.
-        if (body.agentId && body.threadId) {
+        if (!job && body.agentId && body.threadId) {
           try {
             const lastUser = [...messages].reverse().find((m) => m.role === "user");
             const userText = lastUser ? textOf(lastUser) : "";
@@ -1242,6 +1280,7 @@ export const Route = createFileRoute("/api/superagent-chat")({
 
         const stream = createUIMessageStream({
           originalMessages: messages,
+          ...(job ? { generateId: () => job.id } : {}),
           onError: (error: unknown) => {
             // A stream-level failure means the send did not complete:
             // mark the outcome so onFinish refunds instead of settling,
@@ -1249,6 +1288,7 @@ export const Route = createFileRoute("/api/superagent-chat")({
             // The RPC is idempotent, so a refund racing onFinish is
             // harmless; onFinish may not run at all on an error.
             superagentOutcome = "failed";
+            reportFailed?.();
             if (superagentChargeId) {
               const chargeId = superagentChargeId;
               void import("@/lib/credits.server")
@@ -1309,6 +1349,7 @@ export const Route = createFileRoute("/api/superagent-chat")({
             };
             let sentStart = false;
             for (let ci = 0; ci < candidates.length; ci++) {
+              if (job && request.signal.aborted) throw request.signal.reason;
               const candidate = candidates[ci];
               // Coarena key failover for a Fable pick: each pool key has
               // its own $5/day allowance, so a fast failure on key #1
@@ -1360,7 +1401,9 @@ export const Route = createFileRoute("/api/superagent-chat")({
                   // maxOutputTokens at all — only the 600 s timeout + 40 steps.
                   maxOutputTokens: 12000,
                   providerOptions: getModelProviderOptions(candidate, body.reasoning) as never,
-                  abortSignal: AbortSignal.timeout(600_000),
+                  abortSignal: job
+                    ? AbortSignal.any([request.signal, AbortSignal.timeout(600_000)])
+                    : AbortSignal.timeout(600_000),
                 });
                 let sawText = false;
                 let streamError: unknown = null;
@@ -1381,7 +1424,7 @@ export const Route = createFileRoute("/api/superagent-chat")({
                       lastStreamErrorMessage = isFableModelId(candidate)
                         ? fableFailureMessage(candidate, failure.message)
                         : failure.message;
-                      return lastStreamErrorMessage;
+                      return lastStreamErrorMessage ?? "The agent run failed.";
                     },
                   })) {
                     const type = (chunk as { type?: string }).type;
@@ -1535,6 +1578,7 @@ export const Route = createFileRoute("/api/superagent-chat")({
             throw lastError ?? new Error("superagent: all model candidates failed");
           },
           onFinish: async ({ responseMessage }) => {
+            if (superagentOutcome === "failed") reportFailed?.();
             // Normal-credit settlement for Auto sends (see the reserve
             // above): a completed stream settles, a failed one refunds
             // (the failure-answer paths return normally, so onFinish runs
@@ -1589,6 +1633,7 @@ export const Route = createFileRoute("/api/superagent-chat")({
               }
               if (responseMessage) {
                 await supabase.from("agent_messages").insert({
+                  ...(job ? { id: job.id } : {}),
                   agent_id: body.agentId,
                   user_id: userId,
                   thread_id: body.threadId ?? null,
@@ -1604,8 +1649,23 @@ export const Route = createFileRoute("/api/superagent-chat")({
         });
 
         return createUIMessageStreamResponse({ stream });
+}
+
+export const Route = createFileRoute("/api/superagent-chat")({
+  server: {
+    handlers: {
+      GET: ({ request }) => getSuperagentJob(request),
+      PATCH: ({ request }) => stopSuperagentJob(request),
+      POST: async ({ request }) => {
+        if (!request.headers.has("x-agent-job-token")) return superagentChat(request);
+        const job = await readWorkerJob(request, "superagent");
+        if (!job) return new Response("Not found", { status: 404 });
+        return holdAgentWorker(() =>
+          runSuperagentJob(job, request.signal, (signal, reportFailed) =>
+            superagentChat(new Request(request.url, { signal }), job, reportFailed),
+          ),
+        );
       },
     },
   },
 });
-

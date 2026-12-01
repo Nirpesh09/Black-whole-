@@ -1,16 +1,4 @@
-// Background-first chat hook: replaces useChat's SSE transport.
-//
-// The agent runs server-side inside the POST /api/agent-background SSE
-// response (the request context is the only thing that keeps the drain
-// alive — Lovable kills void-ed work once a handler returns). This hook:
-//   - sends prompts to /api/agent-background and polls the run record
-//   - shows live progress as a synthetic assistant message (timeline text +
-//     the model's real reasoning, so the thinking pull-down renders live)
-//   - reloads the persisted history when the run completes
-//   - on mount, resumes a stalled run by attaching a FRESH drain to the SAME
-//     run record (drain lease) — the agent continues where it stopped, the
-//     work is never restarted from scratch
-//   - surfaces the latest failed run's error honestly instead of hiding it
+// The workspace posts a task and observes its server-owned run record.
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { UIMessage } from "ai";
 import { supabase } from "@/integrations/supabase/client";
@@ -103,7 +91,6 @@ export type BgStatus = "submitted" | "streaming" | "ready" | "error";
 const tokenRef = { current: "" };
 
 const POLL_MS = 2000;
-const STALL_AFTER_MS = 45_000; // server heartbeats every ~15s; 45s silence = dead
 const BG_MSG_ID = "__bg_run_progress__";
 
 function fileToDataUrl(file: File): Promise<string> {
@@ -171,14 +158,7 @@ function extractErrorMessage(bodyText: string, status: number): string {
   return cleanErrorMessage(t, fallback);
 }
 
-/**
- * Consume the POST /api/agent-background SSE response. The first data: line
- * is the run envelope ({ runId, resumed }); the stream then stays open for
- * the whole server-side run (that open response is what keeps the drain
- * alive server-side). onEnvelope fires once, as soon as the run id is known,
- * so polling starts immediately; afterwards we just keep the stream warm
- * until the server closes it.
- */
+/** Read the run receipt. Progress is fetched separately from the run record. */
 async function consumeRunStream(
   res: Response,
   onEnvelope: (envelope: { runId: string; resumed: boolean }) => void,
@@ -254,46 +234,9 @@ export function useBackgroundChat(opts: {
   const runRef = useRef(run);
   runRef.current = run;
 
-  // Leaving the page is a handoff, not a stop. Clear the run's drain lease so
-  // the server keeper waiting on it takes over in seconds instead of waiting
-  // for the lease to time out. keepalive lets the request outlive the page.
-  useEffect(() => {
-    const handOff = () => {
-      const r = runRef.current;
-      const token = tokenRef.current;
-      if (!r || !token) return;
-      void authFetch("/api/agent-handoff", {
-        method: "POST",
-        keepalive: true,
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ runId: r.runId }),
-      }).catch(() => null);
-    };
-    const onHide = () => {
-      if (document.visibilityState === "hidden") handOff();
-    };
-    window.addEventListener("pagehide", handOff);
-    document.addEventListener("visibilitychange", onHide);
-    return () => {
-      window.removeEventListener("pagehide", handOff);
-      document.removeEventListener("visibilitychange", onHide);
-      handOff();
-    };
-  }, []);
   const pollTimer = useRef<number | null>(null);
-  // Stall detection watches the RECORD's freshness, not poll success: a dead
-  // drain still answers polls fine, which used to mask the stall forever
-  // (frozen UI, no resume, while the user was still on the page). The drain
-  // heartbeats updated_at/drainClaimedAt every ~20s while alive, so a stamp
-  // unchanged for STALL_AFTER_MS means the drain really died. Comparing
-  // stamps (not wall clocks) keeps this immune to device clock skew.
-  const recordStampRef = useRef(0);
-  const recordChangeRef = useRef(0);
-  const stallReportedRef = useRef(false);
-  const stallResumeAttemptsRef = useRef(0);
   // Never-pause: consecutive immediate resumes for a server-"paused" run,
   // reset whenever the run record shows fresh progress.
-  const pausedResumeAttemptsRef = useRef(0);
   const getBodyRef = useRef(getBody);
   getBodyRef.current = getBody;
 
@@ -462,24 +405,10 @@ export function useBackgroundChat(opts: {
     const timeline: string[] = Array.isArray(s.timeline) ? s.timeline : [];
     // The drain accumulates the model's real thinking on progress.reasoning.
     const progress = (s.progress ?? {}) as Record<string, unknown>;
-    // Record freshness (see recordStampRef): a changed stamp means the drain
-    // is alive; an unchanged stamp for STALL_AFTER_MS means it died, even
-    // though polls keep succeeding.
-    const updatedMs = Date.parse((s as { updated_at?: string }).updated_at ?? "") || 0;
-    const claimedMs =
-      typeof progress.drainClaimedAt === "number" ? progress.drainClaimedAt : 0;
-    const stamp = Math.max(updatedMs, claimedMs);
-    if (stamp > 0) {
-      if (stamp !== recordStampRef.current) {
-        recordStampRef.current = stamp;
-        recordChangeRef.current = Date.now();
-        // Fresh progress — the run is alive again, so the never-pause
-        // resume budget resets.
-        pausedResumeAttemptsRef.current = 0;
-      }
-    } else {
-      recordChangeRef.current = Date.now();
-    }
+    const stamp = Math.max(
+      Date.parse(String(s.updated_at ?? "")) || 0,
+      Number(progress.drainClaimedAt) || 0,
+    );
     const reasoning = typeof progress.reasoning === "string" ? progress.reasoning : "";
     const runTasks = Array.isArray(progress.tasks) ? (progress.tasks as AnyPart[]) : null;
     setRun((prev) =>
@@ -487,24 +416,6 @@ export function useBackgroundChat(opts: {
     );
     renderProgress(timeline, reasoning, runTasks, stamp > 0 ? stamp : undefined,
       typeof progress.publicOpening === "string" ? progress.publicOpening : undefined);
-
-    // Never-pause: the server never writes a "paused" status — a paused run
-    // stays "running" with current_step "Paused" and a stale drain lease.
-    // So a "running" run whose drain lease is stale IS the paused state:
-    // reattaching a fresh drain immediately is always safe. The user never
-    // sees a stuck "Paused" state and never taps anything.
-    const leaseStale =
-      s.status === "running" &&
-      claimedMs > 0 &&
-      Date.now() - claimedMs > DRAIN_LEASE_CLIENT_MS;
-    if (s.status === "paused" || leaseStale) {
-      if (pausedResumeAttemptsRef.current < 5) {
-        pausedResumeAttemptsRef.current += 1;
-        recordChangeRef.current = Date.now();
-        void resumeRun(s as AnyPart).catch(() => {});
-      }
-      return; // keep polling; the resumed drain flips the status back
-    }
 
     if (s.status === "completed" || s.status === "failed" || s.status === "stopped") {
       await finishRun(
@@ -517,11 +428,11 @@ export function useBackgroundChat(opts: {
 
   const startPolling = useCallback(
     (init: { runId: string; prompt: string; startedAt: number }) => {
-      stallReportedRef.current = false;
-      stallResumeAttemptsRef.current = 0;
-      pausedResumeAttemptsRef.current = 0;
-      recordStampRef.current = 0;
-      recordChangeRef.current = Date.now();
+
+
+
+
+
       setRun({ ...init, currentStep: "Starting…" });
       renderProgress(["▶ Agent started — working in background"]);
       stopPolling();
@@ -542,45 +453,6 @@ export function useBackgroundChat(opts: {
     document.addEventListener("visibilitychange", onVisible);
     return () => document.removeEventListener("visibilitychange", onVisible);
   }, [pollOnce]);
-
-  // Stall watchdog: the server heartbeats the run record every ~5s while the
-  // drain is alive. 90s of silence means the server-side run died.
-  useEffect(() => {
-    if (!run) return;
-    const t = window.setInterval(() => {
-      if (!runRef.current) return;
-      // Paused with the polls: a hidden tab must never declare a stall for
-      // silence its own skipped polls caused.
-      if (typeof document !== "undefined" && document.hidden) return;
-      if (Date.now() - recordChangeRef.current <= STALL_AFTER_MS) return;
-      if (!stallReportedRef.current) {
-        stallReportedRef.current = true;
-        // Self-heal first: a quiet-but-running record gets a fresh drain and
-        // the agent continues where it stopped. Only a truly dead run (or a
-        // second silence after self-healing) surfaces as an error.
-        void (async () => {
-          const healed = await selfHealQuietRun();
-          if (healed) {
-            toast.info("The run hiccuped — reattached and continuing where it left off.");
-            return;
-          }
-          void reportWatcherError({ data: {
-            errorType: "agent_stall",
-            message: `Background agent run went quiet: no server progress for 90s (project: ${projectId})`,
-            url: typeof window !== "undefined" ? window.location.href : "",
-          } }).catch(() => {});
-          toast.error("The run went quiet — the server may have stopped it.", {
-            description: "Your prompt is saved. Send it again to continue the same run.",
-          });
-          stopPolling();
-          setRun(null);
-          clearProgressMessage();
-          setError(new Error("The run went quiet with no server progress for 90s."));
-        })();
-      }
-    }, 5000);
-    return () => window.clearInterval(t);
-  }, [run, projectId, stopPolling, clearProgressMessage]);
 
   const sendMessage = useCallback(
     async ({ text, files, displayText }: { text: string; files?: FileList; displayText?: string }) => {
@@ -658,10 +530,6 @@ export function useBackgroundChat(opts: {
           }
           throw new Error(extractErrorMessage(t, res.status));
         }
-        // SSE: the envelope arrives immediately, polling starts right away,
-        // and the response stays open (keeping the server-side drain alive)
-        // until the run finishes. Network hiccups after the envelope are
-        // ignored: the poll loop and its stall watchdog own the state.
         await consumeRunStream(res, (envelope) => {
           if (envelope.resumed) toast.info("The agent is already working — watching the live run.");
           startPolling({ runId: envelope.runId, prompt: text, startedAt: Date.now() });
@@ -724,90 +592,8 @@ export function useBackgroundChat(opts: {
     if (text) void sendMessage({ text });
   }, [sendMessage]);
 
-  const DRAIN_LEASE_CLIENT_MS = 35_000; // must match the server's DRAIN_LEASE_MS
-
-  /**
-   * Reattach to a stalled run: ask the server for a fresh drain on the SAME
-   * run record so the agent continues where it stopped — never restarts.
-   */
-  const resumeRun = useCallback(
-    async (active: AnyPart) => {
-      setError(null);
-      try {
-        const history = messagesRef.current.filter((m) => m.id !== BG_MSG_ID);
-        const res = await authFetch("/api/agent-background", {
-          method: "POST",
-          headers: await freshAuthHeaders(),
-          body: JSON.stringify({
-            ...getBodyRef.current(withoutDanglingToolCalls(history)),
-            resumeRunId: String(active.id),
-          }),
-        });
-        if (!res.ok) {
-          const t = await res.text().catch(() => "");
-          throw new Error(extractErrorMessage(t, res.status));
-        }
-        // The envelope arrives immediately; the server attached a fresh drain
-        // to the existing run. Polling renders progress from the run record.
-        await consumeRunStream(res, () => {
-          startPolling({
-            runId: String(active.id),
-            prompt: String(active.prompt ?? ""),
-            startedAt: new Date(active.created_at).getTime(),
-          });
-        });
-        toast.info("The run paused while you were away — resuming where it left off.");
-      } catch {
-        // Resume didn't take (another drain may hold the lease): fall back to
-        // watching. The stall watchdog surfaces a quiet run honestly.
-        startPolling({
-          runId: String(active.id),
-          prompt: String(active.prompt ?? ""),
-          startedAt: new Date(active.created_at).getTime(),
-        });
-      }
-    },
-    [authHeaders, startPolling],
-  );
-
-  /**
-   * Self-heal a quiet run: the server-side drain died (platform killed the
-   * request) but the run record is still "running". Re-fetch the record and
-   * reattach a fresh drain — the agent continues where it stopped, like
-   * Lovable/Replit. Returns true when a resume was attempted.
-   */
-  const selfHealQuietRun = useCallback(async (): Promise<boolean> => {
-    const r = runRef.current;
-    if (!r) return false;
-    if (stallResumeAttemptsRef.current >= 2) return false; // never loop forever
-    stallResumeAttemptsRef.current += 1;
-    try {
-      const res = await authFetch(`/api/agent-background?runId=${r.runId}`, {
-        headers: { Authorization: `Bearer ${tokenRef.current}` },
-      });
-      if (!res.ok) return false;
-      const json = (await res.json()) as { run?: AnyPart };
-      const run = json.run;
-      if (run?.status !== "running") return false;
-      // Keep watching the SAME run while the fresh drain is attempted.
-      const claimedAt = Number(
-        ((run.progress ?? {}) as Record<string, unknown>).drainClaimedAt ?? 0,
-      );
-      const drainAlive = claimedAt > 0 && Date.now() - claimedAt < DRAIN_LEASE_CLIENT_MS;
-      if (!drainAlive) {
-        await resumeRun(run);
-        recordChangeRef.current = Date.now();
-        stallReportedRef.current = false;
-        return true;
-      }
-    } catch {
-      /* fall through: honest stall error below */
-    }
-    return false;
-  }, [resumeRun]);
-
   // Keep the module-level token in step with Supabase's own refresh, so the
-  // poll loop and the page-hide handoff never hold an expired credential.
+  // poll loop uses the refreshed credential.
   useEffect(() => {
     const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
       if (session?.access_token) { tokenRef.current = session.access_token; rememberToken(session.access_token); }
@@ -815,7 +601,7 @@ export function useBackgroundChat(opts: {
     return () => sub.subscription.unsubscribe();
   }, []);
 
-  // Mount: token + history + resume any live run (user came back to the tab).
+  // On return, load history and observe the same run.
   useEffect(() => {
     let alive = true;
     (async () => {
@@ -872,22 +658,11 @@ export function useBackgroundChat(opts: {
         // A stopped run's summary is already a saved chat message.
         if (latest.status === "stopped") return;
         if (latest.status !== "running") return;
-        const claimedAt = Number(
-          ((latest.progress ?? {}) as Record<string, unknown>).drainClaimedAt ?? 0,
-        );
-        const drainAlive = claimedAt > 0 && Date.now() - claimedAt < DRAIN_LEASE_CLIENT_MS;
-        if (drainAlive) {
-          startPolling({
-            runId: String(latest.id),
-            prompt: String(latest.prompt ?? ""),
-            startedAt: new Date(latest.created_at).getTime(),
-          });
-          toast.info("The agent kept working while you were away — watching it live.");
-        } else {
-          // The drain died while the tab was closed (or the request was cut).
-          // Reattach to the SAME run and continue — never restart from scratch.
-          await resumeRun(latest);
-        }
+        startPolling({
+          runId: String(latest.id),
+          prompt: String(latest.prompt ?? ""),
+          startedAt: new Date(latest.created_at).getTime(),
+        });
       } catch {
         /* resume is best-effort */
       }

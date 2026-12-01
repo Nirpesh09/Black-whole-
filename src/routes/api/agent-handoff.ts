@@ -1,30 +1,16 @@
-// POST /api/agent-handoff   (Authorization: Bearer <supabase access token>)
-// Body: { runId }
-//
-// "I'm leaving — keep going without me."
-//
-// The browser is only a viewer: the run's work lives in a server-owned drain.
-// When the tab is hidden, closed or navigated away, the client tells us so and
-// we release the run's drain lease immediately. The server keeper that is
-// already waiting on this run (spawned when it started) takes over within a
-// few seconds instead of waiting for the lease to expire on its own.
-//
-// This is what makes resuming feel instant: without it a run picked up again
-// only after the lease timed out, which is why leaving a build and coming back
-// looked like the agent had stopped.
-//
-// It cannot start, stop or alter a run: it only clears a lease, and only for a
-// run that belongs to the caller.
-
+// Compatibility endpoint for clients opened before server-owned execution.
 import { createFileRoute } from "@tanstack/react-router";
-import { getAgentRun, updateAgentRun } from "@/lib/agent-runs.server";
+import { getAgentRun } from "@/lib/agent-runs.server";
 import { userClientFromRequest } from "@/lib/agent-auth.server";
 import { checkRateLimitShared } from "@/lib/rate-limit-shared.server";
 import { rateLimited, sweepRateLimitBuckets } from "@/lib/rate-limit";
 import { readJsonBody } from "@/lib/api";
 
 const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
 
 export const Route = createFileRoute("/api/agent-handoff")({
   server: {
@@ -57,13 +43,10 @@ export const Route = createFileRoute("/api/agent-handoff")({
           const run = await getAgentRun(runId).catch(() => null);
           if (!run) return json({ error: "not_found" }, 404);
           if (run.user_id !== user.id) return json({ error: "forbidden" }, 403);
-          if (run.status !== "running") return json({ ok: true, released: false, status: run.status });
+          if (run.status !== "running")
+            return json({ ok: true, released: false, status: run.status });
 
-          const progress = (run.progress ?? {}) as Record<string, unknown>;
-          await updateAgentRun(runId, {
-            progress: { ...progress, drainId: null, drainClaimedAt: 0, handedOffAt: Date.now() },
-          });
-          return json({ ok: true, released: true });
+          return json({ ok: true, released: false, status: run.status });
         } catch (e) {
           console.error("[agent-handoff] failed:", e);
           return json({ error: "server_error" }, 500);
