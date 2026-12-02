@@ -57,11 +57,16 @@ export function ShutdownPage() {
   const endsLocal = useMemo(() => {
     if (now === null) return "";
     try {
-      return new Date(endsAt).toLocaleString(undefined, {
+      // Always shown in IST with the zone named. The browser default made this
+      // read differently for every visitor ("Wed 7:30 PM" in one zone, "Thu
+      // 6:00 AM" in another) with no indication of which clock it meant.
+      const stamp = new Date(endsAt).toLocaleString("en-GB", {
+        timeZone: "Asia/Kolkata",
         weekday: "short",
         hour: "numeric",
         minute: "2-digit",
       });
+      return `${stamp} IST`;
     } catch {
       return "";
     }
