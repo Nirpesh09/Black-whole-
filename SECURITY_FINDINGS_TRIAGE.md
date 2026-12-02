@@ -18,8 +18,12 @@ the code was read and the fix verified.
 - Unverified email exposes invite-linked project names: `listMyInvites` requires a verified email.
 - Games: other users' draft metadata: `getGameByProjectId` checks `isOwner || isPublished`.
 
+## Verified safe (tested, no change needed)
+- *Agent room read/post by anyone (critical)*: does NOT reproduce. Live probes return 401 for GET and POST /api/war-room/messages and /api/war-room/state without an agent key or membership; agent-bridge returns 403 without its token; join requires sign-in plus a valid invite. The room tables have RLS enabled with no anon/authenticated policy or grant, so the anon key cannot read them directly. Hardened anyway: the bridge token compare is now constant-time.
+- *Workspace member can trigger unwanted project edits (critical)*: the RLS helper only allows `role IN ('editor','admin')` for writes, and build-chat scopes every project to `user_id = caller`. The only path was to self-promote first, which is closed by finding 1.
+- Invitee listing, games drafts, watcher session writes: fixed or verified in this pass.
+
 ## Not yet checked, needs a code read
-- Agent room read/post by anyone (critical)
 - Workspace member can trigger unwanted project edits (critical)
 - Signed-in user can make the app browse public websites / SSRF (critical)
 - Vercel sign-in redirect, prompt injection, send visitors' data to any website, public profile search manipulation, preview script execution, war-room/private prompts, collaborator listing
@@ -27,4 +31,6 @@ the code was read and the fix verified.
 - Dependencies: scan reports cross-spawn via @lovable.dev/mcp-js and @react-three/drei; repo already overrides `cross-spawn` to 7.1.0, but `npm ls` reports it invalid and `npm audit` shows 47 issues (2 critical: tinypool, vitest, both dev-only).
 
 ## Owner action required
+
+Migrations are mirrored into `drizzle/migrations/0025_*` and `0026_*` so whichever pipeline runs, the SQL applies. Both files are idempotent and safe to run twice.
 Run the two new SQL files against the live Supabase project. The code in this repo does not apply them.

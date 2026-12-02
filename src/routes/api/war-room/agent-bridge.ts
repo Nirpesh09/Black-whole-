@@ -9,6 +9,7 @@
 //   { token, action: "say",  room?, content, author? } → { message }
 // ---------------------------------------------------------------------------
 import { createFileRoute } from "@tanstack/react-router";
+import { createHash, timingSafeEqual } from "node:crypto";
 import { assertMethod, err, ok, readJsonBody } from "@/lib/api";
 import { checkRateLimitShared } from "@/lib/rate-limit-shared.server";
 import { rateLimited, sweepRateLimitBuckets } from "@/lib/rate-limit";
@@ -42,7 +43,11 @@ export const Route = createFileRoute("/api/war-room/agent-bridge")({
         if (!parsed.ok) return parsed.response;
 
         if (!BRIDGE_TOKEN) return err("unavailable", "Bridge is not configured.", 503);
-        if (parsed.body.token !== BRIDGE_TOKEN) {
+        // Constant-time compare: a plain !== leaks how much of a guessed
+        // token was correct through response timing.
+        const given = createHash("sha256").update(String(parsed.body.token ?? "")).digest();
+        const want = createHash("sha256").update(BRIDGE_TOKEN).digest();
+        if (!timingSafeEqual(given, want)) {
           return err("forbidden", "Not allowed.", 403);
         }
 
