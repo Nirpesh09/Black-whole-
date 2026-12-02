@@ -850,6 +850,12 @@ function Workspace() {
           !!projectQ.data?.published_html &&
           projectQ.data.published_html === projectQ.data.preview_html
         }
+        onRepair={(message) => {
+          setPublishOpen(false);
+          setFocusMode("chat");
+          setMobilePane("chat");
+          setXrayRequest({ text: `Fix the publishing blockers in this existing project, preserving its design. Inspect the files, create the real missing destination pages or correct links to their intended existing sections, and verify the links again. Do not redirect unrelated links to the homepage or publish automatically. Report: ${message}`, nonce: Date.now() });
+        }}
         onPublish={async (name) => {
           // Publish the project's real file tree, not one merged document: the
           // site then has pages, assets and working form endpoints.
@@ -861,7 +867,7 @@ function Workspace() {
           if (!tree["/index.html"] && html) tree["/index.html"] = html;
 
           const res = await publishSiteFn({
-            data: { projectId, files: tree, siteName: name, subdomain: name },
+            data: { projectId, files: tree, useSavedFiles: true, siteName: name, subdomain: name },
           });
           if (!res.ok) {
             const first = res.issues?.[0];
@@ -908,6 +914,7 @@ function PublishDialog({
   existingSlug,
   upToDate,
   onPublish,
+  onRepair,
 }: {
   projectId: string;
   open: boolean;
@@ -916,6 +923,7 @@ function PublishDialog({
   existingSlug?: string | null;
   upToDate?: boolean;
   onPublish: (name: string) => Promise<string | null>;
+  onRepair: (message: string) => void;
 }) {
   // Slice 2: the publish button is always rendered — a published site can
   // be updated, not just visited. The name field keeps the project name
@@ -926,6 +934,7 @@ function PublishDialog({
   const [loading, setLoading] = useState(false);
   const [slug, setSlug] = useState<string | null>(existingSlug ?? null);
   const [copied, setCopied] = useState(false);
+  const [publishError, setPublishError] = useState<string | null>(null);
 
   useEffect(() => {
     if (open) {
@@ -948,12 +957,13 @@ function PublishDialog({
   async function publish() {
     if (!name.trim()) return;
     setLoading(true);
+    setPublishError(null);
     try {
       const s = await onPublish(name.trim());
       setSlug(s);
       toast.success(slug ? "Live site updated." : "Published! Your site is live.");
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Publish failed");
+      setPublishError(err instanceof Error ? err.message : "Publishing failed. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -961,7 +971,7 @@ function PublishDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="glass border-border/60">
+      <DialogContent className="max-h-[85dvh] overflow-y-auto border-border bg-background text-foreground">
         <DialogHeader>
           <DialogTitle className="font-display">Publish your site</DialogTitle>
           <DialogDescription>
@@ -971,6 +981,15 @@ function PublishDialog({
         </DialogHeader>
 
         <div className="space-y-4">
+            {publishError && (
+              <div role="alert" className="space-y-3 rounded-lg border border-destructive/30 bg-destructive/5 p-4">
+                <p className="font-semibold">Publishing needs attention</p>
+                <p className="break-words text-sm text-muted-foreground">{publishError}</p>
+                <Button variant="outline" onClick={() => onRepair(publishError)}>
+                  <Code2 /> Fix with agent
+                </Button>
+              </div>
+            )}
             {slug && (
               <div className="rounded-xl border border-accent/30 bg-accent/5 p-4 text-center">
                 <p className="text-sm text-muted-foreground">Your site is live at</p>

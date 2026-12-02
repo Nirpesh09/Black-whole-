@@ -30,3 +30,9 @@
 - Background run storage reuses the shared server admin client; this keeps endpoint/key pairing and opaque-key transport consistent with other privileged operations.
 - The normal timeline consumes recorded background lines and tasks when detailed operation parts are absent; this preserves live visibility without inventing tool calls or successful outcomes.
 - Superagent failures after partial text append a persistent interruption notice without replaying inference; early provider errors remain hidden until fallback is exhausted.
+
+- Build history compaction removes text-only failure notices and redundant continuation prompts while restoring a real user request; repeated failures must not erase the build brief.
+- Publish blockers remain visible in the dialog and require explicit agent repair; never disguise missing pages or form actions as homepage links.
+- Badge listing filters owner-only achievements using the server-validated owner result; client visibility is not the authorization boundary.
+- Agent provider streams must be explicitly consumed before fallback decisions and measured summaries; SDK writer.merge schedules consumption and is not awaitable.
+- Workspace publishing reads the active durable file set server-side; a re-opened preview document is never assumed to contain all destination pages.

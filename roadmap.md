@@ -98,7 +98,9 @@
 - [ ] Verify an actual build in the workspace (blocked: active maintenance window prevents opening the workspace)
 
 ## Screenshot fixes (2026-11-30)
-- [ ] Restore agent context after repeated failed continuation attempts and verify a signed-in run
-- [ ] Separate credit purchases from plan comparisons; verify phone and desktop
-- [ ] Exclude owner-only achievements for non-owners at the server and verify badges
-- [ ] Show persistent publish blockers with an explicit repair action; verify publishing flow
+- [x] Restore agent context and wait for actual tool-stream completion; current signed-in direct stream returned a complete file report
+- [ ] Verify updated background-job execution on the live site (blocked: jobs execute the last published worker; deployment not requested)
+- [x] Separate credit purchases from plan comparisons; phone and desktop checked while signed in
+- [x] Exclude owner-only achievements at the server; signed-in non-owner shows 2/7 with no owner badge
+- [x] Read the saved active file set during publishing; persistent errors and explicit repair action verified without publishing
+- [ ] Verify live publish and read-back (blocked: no deployment or real project publishing performed)

@@ -22,7 +22,7 @@ function textOf(m: Msg): string {
 }
 
 function hasNonText(m: Msg): boolean {
-  return (m.parts ?? []).some((p) => typeof p?.type === "string" && p.type !== "text" && p.type !== "step-start");
+  return (m.parts ?? []).some((p) => typeof p?.type === "string" && p.type !== "text" && p.type !== "step-start" && !p.type.startsWith("data-"));
 }
 
 export function isFailureNotice(m: Msg): boolean {

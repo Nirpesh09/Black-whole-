@@ -473,7 +473,7 @@ export async function recordSubmission(
       project_id: site.id,
       form_path: request.headers.get("referer") ?? "/",
       form_name: formName,
-      payload: payload as Json,
+      payload: payload as { [key: string]: Json | undefined },
       visitor_ip: request.headers.get("cf-connecting-ip") ?? request.headers.get("x-forwarded-for") ?? null,
       user_agent: request.headers.get("user-agent") ?? null,
     });

@@ -383,7 +383,7 @@ export const updateAgentSettings = createServerFn({ method: "POST" })
     };
     const { error } = await supabase
       .from("agents")
-      .update({ settings: merged as Json, updated_at: new Date().toISOString() })
+      .update({ settings: merged as { [key: string]: Json | undefined }, updated_at: new Date().toISOString() })
       .eq("id", data.agentId)
       .eq("user_id", userId);
     if (error) throw new Error(error.message);

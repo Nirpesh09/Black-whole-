@@ -10,6 +10,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { savedSiteFiles } from "./saved-site-files";
 import { hashSitePassword, normalizeSitePath, verifySiteLinks } from "./site-platform.server";
 
 const RESERVED = new Set([
@@ -127,6 +128,7 @@ export const publishSiteFiles = createServerFn({ method: "POST" })
   .inputValidator((d: {
     projectId: string;
     files: Record<string, string>;
+    useSavedFiles?: boolean;
     siteName?: string;
     subdomain?: string;
     note?: string;
@@ -135,6 +137,7 @@ export const publishSiteFiles = createServerFn({ method: "POST" })
       .object({
         projectId: z.string().uuid(),
         files: z.record(z.string(), z.string().max(2_000_000)),
+        useSavedFiles: z.boolean().optional(),
         siteName: z.string().min(1).max(80).optional(),
         subdomain: z.string().min(1).max(40).optional(),
         note: z.string().max(200).optional(),
@@ -145,9 +148,21 @@ export const publishSiteFiles = createServerFn({ method: "POST" })
     const project = await ownedProject(data.projectId, context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
+    // A re-opened workspace may only have preview_html in local state.
+    // Publishing must read its durable pages, not treat that as the whole site.
+    let sourceFiles = data.files;
+    if (data.useSavedFiles) {
+      const { data: rows, error } = await context.supabase.from("messages")
+        .select("parts").eq("project_id", project.id)
+        .in("role", ["file", "assistant"])
+        .order("created_at", { ascending: false }).limit(200);
+      if (error) throw new Error("Could not load saved project files. Nothing was published.");
+      const saved = savedSiteFiles(rows ?? []);
+      if (saved.length) sourceFiles = Object.fromEntries(saved.map(f => [f.path, f.content]));
+    }
     // Normalise + drop anything that is not a real page or asset.
     const files: Record<string, string> = {};
-    for (const [rawPath, content] of Object.entries(data.files)) {
+    for (const [rawPath, content] of Object.entries(sourceFiles)) {
       const path = normalizeSitePath(rawPath);
       if (path === "/" || !path.includes(".")) continue;
       files[path] = content;

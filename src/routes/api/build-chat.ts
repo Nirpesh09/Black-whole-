@@ -4,6 +4,7 @@
 // something breaks, fixes it and re-runs until it passes. Every step, command and
 // diff is streamed to the UI, and nothing is ever reported as done unless a tool
 // result confirms it.
+import { relayAgentStream } from "@/lib/relay-agent-stream";
 import { compactAgentHistory } from "@/lib/history-compact";
 import { createFileRoute } from "@tanstack/react-router";
 import { detectGameDimension, THREE_VENDOR_PATH } from "@/lib/game-mode";
@@ -4926,6 +4927,8 @@ export const Route = createFileRoute("/api/build-chat")({
             // Whether the failure that ended this round is a temporary one the
             // drain should retry from the last checkpoint instead of failing.
             let transientFailure = false;
+            let finalStreamFinish: Parameters<typeof writer.write>[0] | null = null;
+            let streamStarted = false;
             for (let attempt = 0; attempt < candidates.length; attempt++) {
               const attemptModelId = candidates[attempt];
               const attemptStartedAt = Date.now();
@@ -4987,8 +4990,9 @@ export const Route = createFileRoute("/api/build-chat")({
                   },
                 });
                 const attemptStartedForSuccess = attemptStartedAt;
-                await writer.merge(
+                finalStreamFinish = await relayAgentStream(
                   result.toUIMessageStream({
+                    sendStart: !streamStarted,
                     onError: (error: unknown) => {
                       const failure = describeAiError(error, attemptModelId);
                       // Keep it for onFinish: an errored run still gets an assistant
@@ -5019,6 +5023,10 @@ export const Route = createFileRoute("/api/build-chat")({
                       return streamErrorMessage;
                     },
                   }),
+                  (chunk) => {
+                    if (chunk.type === "start") streamStarted = true;
+                    writer.write(chunk);
+                  },
                 );
                 // Fable (Ultra) spend: the served call's tokens count
                 // against the user's $2 monthly Fable limit. Usage resolves
@@ -5359,6 +5367,9 @@ export const Route = createFileRoute("/api/build-chat")({
                 });
               }
             }
+            // Publish the final SDK finish only after tools and the measured
+            // summary are complete; never settle an in-flight tool stream.
+            if (finalStreamFinish) writer.write(finalStreamFinish);
           },
           onError: (error: unknown) => {
             noteProviderFailure(modelId);

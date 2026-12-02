@@ -11,6 +11,11 @@ describe("compactAgentHistory", () => {
     expect(out.map((m) => m.parts[0]?.text)).toEqual(["Build Loopay", "Done step 1", CONT]);
   });
 
+  it("removes persisted failure notices with run-error metadata", () => {
+    const failed = {role: "assistant", parts: [{type: "data-run-error"}, {type: "text", text: "Agent chat failed, try again later."}]};
+    expect(compactAgentHistory([u("Build Loopay"), failed])).toEqual([u("Build Loopay")]);
+  });
+
   it("brings the original request back when it fell out of the window", () => {
     const noise = Array.from({ length: 40 }, (_, i) => a(`step ${i}`));
     const out = compactAgentHistory([u("Build Loopay"), ...noise, u(CONT)], 5);
