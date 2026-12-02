@@ -21,6 +21,26 @@ function publicClient() {
   });
 }
 
+
+/**
+ * The anonymous profile pages read the `public_profiles` view, never the base
+ * table: the base table carries plan, staff and owner fields that must not be
+ * visible to other people. The view is newer than the generated Database
+ * types, so it is reached through this one narrow accessor instead of editing
+ * generated files.
+ */
+function publicProfilesView(client: ReturnType<typeof publicClient>) {
+  // Same row shape as the columns we select, so the "profiles" builder type fits.
+  // Calling .from("profiles") only to borrow its type is avoided: the view is
+  // looked up by name and cast to the identical builder type.
+  const untyped = client as unknown as { from: (relation: string) => unknown };
+  return untyped.from("public_profiles") as PublicProfilesBuilder;
+}
+
+type PublicProfilesBuilder = ReturnType<ReturnType<typeof publicClient>["from"]> extends infer B
+  ? B
+  : never;
+
 const PUBLIC_COLUMNS =
   "id, username, display_name, avatar_url, banner_url, bio, tagline, location, website_url, activity_streak, created_at";
 
@@ -47,10 +67,8 @@ export const searchProfiles = createServerFn({ method: "GET" })
   )
   .handler(async ({ data }) => {
     const supabase = publicClient();
-    let query = supabase
-      .from("profiles")
+    let query = publicProfilesView(supabase)
       .select(PUBLIC_COLUMNS)
-      .eq("is_public", true)
       .order("activity_streak", { ascending: false })
       .limit(48);
 
@@ -91,10 +109,8 @@ export const getPublicProfile = createServerFn({ method: "GET" })
   )
   .handler(async ({ data }) => {
     const supabase = publicClient();
-    const { data: rows } = await supabase
-      .from("profiles")
+    const { data: rows } = await publicProfilesView(supabase)
       .select(PUBLIC_COLUMNS)
-      .eq("is_public", true)
       .ilike("username", data.username)
       .limit(1);
 
@@ -178,12 +194,9 @@ export const updateMyPublicProfile = createServerFn({ method: "POST" })
       const u = data.username.trim();
       if (!USERNAME.test(u))
         throw new Error("Username must be 3-24 characters: letters, numbers or underscore.");
-      const { data: taken } = await context.supabase
-        .from("profiles")
-        .select("id")
-        .ilike("username", u)
-        .neq("id", context.userId)
-        .maybeSingle();
+      const { data: taken } = await (context.supabase as unknown as {
+        rpc: (fn: string, args: Record<string, unknown>) => Promise<{ data: boolean | null }>;
+      }).rpc("username_taken", { _username: u, _except: context.userId });
       if (taken) throw new Error("That username is already taken.");
       patch["username"] = u;
     }

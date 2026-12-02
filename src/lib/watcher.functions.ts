@@ -242,12 +242,16 @@ export const reportWatcherError = createServerFn({ method: "POST" })
     if (ERROR_NOISE.some((re) => re.test(message))) return { logged: false, reason: "noise" };
 
     const db = watcherDb();
+    // Only link the error to a visitor session the caller actually owns; an
+    // unowned id is dropped (the error is still logged, just unattributed).
+    const ownedSession =
+      data.sessionId && (await callerOwnsSession(db, req, data.sessionId)) ? data.sessionId : null;
     const autoFix = attemptAutoFix(data.errorType, message);
 
     const { data: row, error } = await db
       .from("watcher_errors")
       .insert({
-        visitor_id: data.sessionId || null,
+        visitor_id: ownedSession,
         error_type: data.errorType,
         message,
         stack: clip(data.stack, 4000) || null,
@@ -552,6 +556,47 @@ export const amIAdmin = createServerFn({ method: "GET" })
     }
   });
 
+
+// ─── Session ownership ──────────────────────────────────────────────────────
+// A visitor session id is not a secret: it is returned to the browser and sits
+// in analytics rows. The public tracking endpoints used to accept any session
+// id and write events under it, so anyone who learned an id could record page
+// views and actions as that visitor and skew behaviour reports or risk scores.
+//
+// A session is created from, and keyed to, the caller's IP hash (see
+// trackVisitor). A write is therefore only accepted when the session's stored
+// ip_hash matches the hash of the request making it. Signed-in visitors are
+// also accepted by user id, so a phone switching networks keeps reporting.
+async function callerOwnsSession(
+  db: ReturnType<typeof watcherDb>,
+  req: Request,
+  sessionId: string,
+): Promise<boolean> {
+  try {
+    const { data: row } = await db
+      .from("visitor_sessions")
+      .select("id, ip_hash, user_id")
+      .eq("id", sessionId)
+      .maybeSingle();
+    if (!row) return false;
+    if (row.ip_hash && row.ip_hash === hashIp(getClientIp(req))) return true;
+    if (row.user_id) {
+      try {
+        const { userClientFromRequest } = await import("@/lib/agent-auth.server");
+        const {
+          data: { user },
+        } = await userClientFromRequest(req).auth.getUser();
+        if (user?.id && user.id === row.user_id) return true;
+      } catch {
+        return false;
+      }
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
 // ─── Public: track page view (no auth required) ──────────────────────────────
 
 const pageViewInput = z.object({
@@ -571,6 +616,9 @@ export const trackPageView = createServerFn({ method: "POST" })
     if (!verdict.ok) return rateLimited(verdict.retryAfterMs);
 
     const db = watcherDb();
+    // Reject events for a session the caller does not own. Answer with the same
+    // shape as success so the endpoint cannot be used to probe which ids exist.
+    if (!(await callerOwnsSession(db, req, data.sessionId))) return { ok: true };
     const { error } = await db.from("watcher_page_views").insert({
       visitor_id: data.sessionId,
       path: data.path,
@@ -600,6 +648,7 @@ export const trackAction = createServerFn({ method: "POST" })
     if (!verdict.ok) return rateLimited(verdict.retryAfterMs);
 
     const db = watcherDb();
+    if (!(await callerOwnsSession(db, req, data.sessionId))) return { ok: true };
     let metaJson: Record<string, unknown> | null = null;
     if (data.meta) {
       try {
