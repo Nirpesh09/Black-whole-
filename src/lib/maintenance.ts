@@ -32,10 +32,10 @@ export const MAINTENANCE = {
     enabled: true,
     /** 0 = Sunday … 3 = Wednesday. */
     weekday: 3,
-    /** Local hour the shutdown starts: 12:00 IST, Wednesday noon. */
-    startHour: 12,
-    /** Length in hours: noon Wednesday to 06:00 Thursday. */
-    durationHours: 18,
+    /** Local hour the shutdown starts: 00:00 IST, Wednesday midnight. */
+    startHour: 0,
+    /** Length in hours: midnight to 06:00 the same Wednesday. */
+    durationHours: 6,
     /** IANA zone. The owner's local midnight, not UTC. */
     timeZone: "Asia/Kolkata",
   },
