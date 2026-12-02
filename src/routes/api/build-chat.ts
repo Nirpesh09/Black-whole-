@@ -49,9 +49,20 @@ import {
   countUserTurns,
   noteProviderFailure,
   noteAttempt,
+  recordProviderResult,
   isPoolModelId,
+  POOL_DEFS,
+  providerHealthSnapshot,
+  providerCoolingDown,
 } from "@/lib/ai-router.server";
-import { getModelProvider, getModelProviderOptions, getNvidiaKey, availableCoarenaKeyIndices, NVIDIA_GAME_MODEL_ID, NVIDIA_GAME_MODEL } from "@/lib/ai-gateway.server";
+import { getModelProvider, getModelProviderOptions, getNvidiaKey, availableCoarenaKeyIndices, NVIDIA_GAME_MODEL_ID, NVIDIA_GAME_MODEL, providerSupportsStructuredOutputs, isGatewayLastResortConfigured } from "@/lib/ai-gateway.server";
+import { loadPersistedHealth } from "@/lib/ai-health.server";
+import {
+  selectBestProvider,
+  routeNeedsToolCalls,
+  NO_HEALTHY_PROVIDER_MESSAGE,
+  type ProviderCandidateInput,
+} from "@/lib/best-provider.server";
 import { describeAiError, isTransientAiFailure } from "@/lib/ai-errors";
 import { PHASE_LABEL, type AgentPhase } from "@/lib/agent-phase";
 // The build turn's operating contract. Without this import every build path
@@ -764,12 +775,20 @@ export const Route = createFileRoute("/api/build-chat")({
           } catch {}
         }
         const isGameProject = !!gameRow || body.isGame === true;
-        const useOmniRoute = !isGameProject && omniRouteOnly(process.env);
+        // A half-configured OmniRoute used to 503-kill EVERY Normal Agent
+        // chat while ignoring all legacy keys. Fall back to legacy routing
+        // instead: the real error is logged server-side, and the run serves
+        // on the health-based best provider below.
+        let useOmniRoute = !isGameProject && omniRouteOnly(process.env);
         if (useOmniRoute) {
           try {
             omniRouteConfig(process.env);
-          } catch {
-            return new Response("OmniRoute is not configured. Contact the site administrator.", { status: 503 });
+          } catch (omniErr) {
+            console.error(
+              "[build-chat] OmniRoute config invalid, falling back to legacy routing:",
+              omniErr instanceof Error ? omniErr.message : omniErr,
+            );
+            useOmniRoute = false;
           }
         }
 
@@ -896,6 +915,47 @@ export const Route = createFileRoute("/api/build-chat")({
         // on another provider.
         if (!useOmniRoute && !isFableModelId(runChain[0]) && !runChain.includes(BUILTIN_FALLBACK_MODEL)) {
           runChain = [...runChain.slice(0, 9), BUILTIN_FALLBACK_MODEL];
+        }
+        // Health-based best-provider selection (house runs only — game runs,
+        // explicit Fable picks, own-key runs and BYOK keep their own
+        // serving). There is no blind chain any more: the backend checks
+        // which configured provider is actually healthy for this prompt's
+        // route and serves on that ONE best provider, with at most two
+        // healthy backups. A provider that is cooling down, recently
+        // failed, or cannot call tools is never picked. If nothing is
+        // selectable, fail honestly instead of running a doomed chain.
+        const useBestProvider =
+          !useOmniRoute &&
+          !isGameProject &&
+          !isFableModelId(runChain[0]) &&
+          !isOwnKeyModel(routedBody.model) &&
+          !(byokEnabled && body.model?.startsWith("connection:"));
+        if (useBestProvider) {
+          // Seed the in-memory health table from the persisted snapshot so
+          // a cold worker starts from the last known picture.
+          await loadPersistedHealth().catch(() => undefined);
+          const lastResortOk = isGatewayLastResortConfigured();
+          const candidateInputs: ProviderCandidateInput[] = runChain.map((id) => ({
+            id,
+            configured: isPoolModelId(id)
+              ? (POOL_DEFS.find((p) => p.id === id)?.configured() ?? false)
+              : lastResortOk,
+            supportsStructuredOutputs: providerSupportsStructuredOutputs(id),
+            coolingDown: providerCoolingDown(id),
+          }));
+          const selection = selectBestProvider({
+            routeClass: routed.routeClass,
+            candidates: candidateInputs,
+            health: providerHealthSnapshot(),
+          });
+          if (selection.noHealthyProvider) {
+            return new Response(NO_HEALTHY_PROVIDER_MESSAGE, { status: 503 });
+          }
+          console.error(
+            `[build-chat] best-provider: ${selection.reason}; backups: ${selection.attempts.slice(1).join(", ") || "none"}`,
+          );
+          runChain = selection.attempts;
+          modelId = selection.best as string;
         }
         let byokRelease: (() => void) | null = null;
         // Game Builder with user's own NVIDIA key: route through their BYOK
@@ -4878,6 +4938,10 @@ export const Route = createFileRoute("/api/build-chat")({
             // the run) apart from a real provider error (the drain settles
             // the run failed and refunds).
             let streamAbort: AbortSignal | null = null;
+            // Tool calls made by the current attempt. A completed stream
+            // with zero tool calls on a build/edit/deep run is a failure,
+            // not a success — see the check below the stream.
+            let attemptToolCalls = 0;
             // Room to retreat when a provider rejects the request as too big:
             // a smaller output budget and, if needed, only the tools a build
             // cannot work without. Without this, one size-rejection failed the
@@ -4932,6 +4996,7 @@ export const Route = createFileRoute("/api/build-chat")({
             for (let attempt = 0; attempt < candidates.length; attempt++) {
               const attemptModelId = candidates[attempt];
               const attemptStartedAt = Date.now();
+              attemptToolCalls = 0;
               capUsed = outputCap;
               streamAbort = AbortSignal.timeout(600_000);
               transientFailure = false;
@@ -5025,6 +5090,10 @@ export const Route = createFileRoute("/api/build-chat")({
                   }),
                   (chunk) => {
                     if (chunk.type === "start") streamStarted = true;
+                    // Tool calls are the run's real work (the drain counts
+                    // them the same way). A stream that only ever writes
+                    // prose leaves attemptToolCalls at 0.
+                    if (chunk.type === "tool-input-available") attemptToolCalls += 1;
                     writer.write(chunk);
                   },
                 );
@@ -5075,10 +5144,43 @@ export const Route = createFileRoute("/api/build-chat")({
                   } catch {}
                 }
               }
+              // A completed stream with no tool calls on a run that must
+              // act is NOT a success: the old code promoted the provider
+              // and stopped here, which is exactly the "agent replied
+              // without running anything" failure. Treat it as a candidate
+              // failure instead, so health demotes this provider and the
+              // loop re-selects the next healthy backup (at most 3
+              // attempts total). Ask/conversation runs may answer in prose,
+              // so they are exempt.
+              let attemptNoToolCalls = false;
+              if (
+                !streamErrorMessage &&
+                routeNeedsToolCalls(routed.routeClass) &&
+                attemptToolCalls === 0 &&
+                runDiffs.size === 0 &&
+                commandLog.length === 0
+              ) {
+                attemptNoToolCalls = true;
+                streamErrorMessage =
+                  "The selected provider replied without running any tools.";
+              }
               if (!streamErrorMessage) {
                 // This provider served the run: promote it (with its latency)
                 // so the next run reaches it without trying the dead ones.
+                // A run that actually called tools also records toolCapable,
+                // so future build runs prefer providers proven to build.
+                // (A prose-only success on an ask run says nothing about
+                // tool-calling, so it leaves the previous signal alone.)
                 noteAttempt(attemptModelId, true, Date.now() - attemptStartedAt);
+                if (attemptToolCalls > 0) {
+                  recordProviderResult(
+                    attemptModelId,
+                    true,
+                    Date.now() - attemptStartedAt,
+                    undefined,
+                    true,
+                  );
+                }
                 break;
               }
               // The attempt failed. Note it against THIS candidate (every
@@ -5119,9 +5221,20 @@ export const Route = createFileRoute("/api/build-chat")({
               // same messages re-run from the same history and every write is an
               // overwrite, so nothing is lost and the build keeps going instead of
               // dying half-finished.
-              const retryable = transientFailure
+              // A prose-only answer on a run that must act always retries
+              // to the next healthy backup, however long the prose took:
+              // the provider answered, it just cannot do the job.
+              const retryable = attemptNoToolCalls
                 ? hasNextCandidate
-                : failedFast && noDurableWork && hasNextCandidate;
+                : transientFailure
+                  ? hasNextCandidate
+                  : failedFast && noDurableWork && hasNextCandidate;
+              if (attemptNoToolCalls && !hasNextCandidate) {
+                // Every healthy backup answered in prose too: say so
+                // honestly instead of the generic "Agent chat failed".
+                streamErrorMessage =
+                  "No healthy provider could complete this task — the providers that answered returned no tool calls. Please try again in a few minutes.";
+              }
               // Coarena key failover: a Fable attempt that failed on a dead
               // key retries the SAME model on the next available key instead
               // of failing the run — each key has its own $5/day allowance.

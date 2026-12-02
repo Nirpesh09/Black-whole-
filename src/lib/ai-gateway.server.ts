@@ -124,6 +124,30 @@ function getGoogleKey(): string | null {
   return process.env.GOOGLE_GENERATIVE_AI_API_KEY ?? process.env.GEMINI_API_KEY ?? null;
 }
 
+/**
+ * Whether a mode id can return structured outputs / call tools. Mirrors the
+ * provider constructors below: only the SambaNova providers set
+ * supportsStructuredOutputs: false (sambaNovaProvider,
+ * sambaNovaGemmaProvider). Everything else is constructed with true.
+ * The best-provider selector uses this so a build/edit/deep run is never
+ * served by a backend that can only answer in prose.
+ */
+const NO_STRUCTURED_OUTPUTS = new Set(["sambanova", "sambanova-gemma"]);
+
+export function providerSupportsStructuredOutputs(modelId: string): boolean {
+  return !NO_STRUCTURED_OUTPUTS.has(modelId);
+}
+
+/**
+ * Whether the gateway last resort ("power" / "max" / the built-in fallback
+ * model) can even be constructed. Without a Google key or a Lovable gateway
+ * key, getModelProvider() throws "Missing GOOGLE_GENERATIVE_AI_API_KEY."
+ * for those classes — the selector must not offer them as candidates.
+ */
+export function isGatewayLastResortConfigured(): boolean {
+  return !!getGoogleKey() || !!getGatewayKey();
+}
+
 
 function lovableGateway() {
   const key = getGatewayKey();

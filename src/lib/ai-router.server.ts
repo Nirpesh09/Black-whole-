@@ -194,6 +194,14 @@ type ProviderState = {
   /** Successes / failures observed since the last success. */
   okStreak: number;
   failStreak: number;
+  /**
+   * True when this provider was observed actually calling a tool, false
+   * when it answered prose without one, undefined when untested. Fed by
+   * the /api/ai-health probe; the best-provider selector uses it so a
+   * provider that can talk but cannot build is never picked for a
+   * build/edit/deep run.
+   */
+  toolCapable?: boolean;
 };
 
 const health = new Map<string, ProviderState>();
@@ -204,6 +212,7 @@ export function recordProviderResult(
   ok: boolean,
   ms: number,
   error?: string,
+  toolCapable?: boolean,
 ): void {
   const prev = health.get(modeId);
   health.set(modeId, {
@@ -213,6 +222,9 @@ export function recordProviderResult(
     error: ok ? undefined : error?.slice(0, 200),
     okStreak: ok ? (prev?.okStreak ?? 0) + 1 : 0,
     failStreak: ok ? 0 : (prev?.failStreak ?? 0) + 1,
+    // A probe that did not test tool-calling keeps the previous signal;
+    // only an explicit true/false overwrites it.
+    toolCapable: toolCapable ?? prev?.toolCapable,
   });
 }
 
@@ -262,6 +274,11 @@ export function noteProviderSuccess(modeId: string, ms = 0): void {
 function isCoolingDown(modeId: string): boolean {
   const until = cooldownUntil.get(modeId);
   return until !== undefined && until > Date.now();
+}
+
+/** Public read of the cooldown state, for the best-provider selector. */
+export function providerCoolingDown(modeId: string): boolean {
+  return isCoolingDown(modeId);
 }
 
 /** Learn from one attempt: success/failure plus how long it took. */

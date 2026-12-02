@@ -11,7 +11,8 @@
 // so a fresh isolate starts from the last known picture instead of rediscovering
 // a dead provider on a user's build.
 
-import { generateText } from "ai";
+import { generateText, stepCountIs, tool } from "ai";
+import { z } from "zod";
 import { getModelProvider } from "@/lib/ai-gateway.server";
 import { hydratePoolKeys } from "@/lib/ai-pool-keys.server";
 import {
@@ -37,6 +38,14 @@ export type ProbeResult = {
   ms: number;
   text?: string;
   error?: string;
+  /**
+   * True when the provider actually called a tool during the probe, false
+   * when it answered prose without one. The build agent needs tool calls,
+   * so a provider that can talk but cannot call tools is not "fully
+   * healthy" for a build — the best-provider selector treats
+   * toolCapable === false as unusable for build/edit/deep runs.
+   */
+  toolCapable?: boolean;
 };
 
 export async function probePool(
@@ -51,20 +60,61 @@ export async function probePool(
     if (!provider) {
       return { id, label, configured, ok: false, ms: 0, error: "provider not available" };
     }
-    const res = await generateText({
-      model: provider,
-      prompt: PROBE_PROMPT,
-      maxOutputTokens: 16,
-      abortSignal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
-    });
-    return {
-      id,
-      label,
-      configured,
-      ok: true,
-      ms: Date.now() - started,
-      text: (res.text ?? "").trim().slice(0, 40),
-    };
+    // First probe: can it call a tool? A one-word prose reply proves the
+    // provider is up, but the build agent needs tool calls — a provider
+    // that only ever answers in prose is exactly the "replied without
+    // running anything" failure, so liveness alone must not mark it healthy.
+    try {
+      const res = await generateText({
+        model: provider,
+        prompt: "Call the ping tool once with the word OK, then reply with the single word OK.",
+        tools: {
+          ping: tool({
+            description: "Health-check ping. Call it once with the word OK.",
+            parameters: z.object({ word: z.string() }),
+            execute: async () => "pong",
+          }),
+        },
+        stopWhen: stepCountIs(2),
+        maxOutputTokens: 64,
+        abortSignal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
+      });
+      // Tool calls may surface on the result itself (older SDK) or on its
+      // steps (newer SDK); check both so the signal is version-proof.
+      const toolCallsMade =
+        ((res as { toolCalls?: unknown[] }).toolCalls?.length ?? 0) > 0 ||
+        ((res as { steps?: Array<{ toolCalls?: unknown[] }> }).steps ?? []).some(
+          (s) => (s.toolCalls?.length ?? 0) > 0,
+        );
+      return {
+        id,
+        label,
+        configured,
+        ok: true,
+        ms: Date.now() - started,
+        text: (res.text ?? "").trim().slice(0, 40),
+        toolCapable: toolCallsMade,
+      };
+    } catch {
+      // The provider may not support tools at all (or the tool call
+      // failed): fall back to a plain prose probe so liveness is still
+      // measured, and record that it cannot call tools.
+      const res = await generateText({
+        model: provider,
+        prompt: PROBE_PROMPT,
+        maxOutputTokens: 16,
+        abortSignal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
+      });
+      return {
+        id,
+        label,
+        configured,
+        ok: true,
+        ms: Date.now() - started,
+        text: (res.text ?? "").trim().slice(0, 40),
+        toolCapable: false,
+      };
+    }
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);
     return {
@@ -96,7 +146,7 @@ export async function probeAllProviders(): Promise<ProbeResult[]> {
   ]);
   for (const r of results) {
     if (!r.configured) continue;
-    recordProviderResult(r.id, r.ok, r.ms, r.error);
+    recordProviderResult(r.id, r.ok, r.ms, r.error, r.toolCapable);
   }
   lastRefreshAt = Date.now();
   await persistHealth();
