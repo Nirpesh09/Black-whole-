@@ -1,3 +1,4 @@
+import { safeJsonLd } from "@/lib/html-sanitize";
 import { createFileRoute } from "@tanstack/react-router";
 import { PageShell, Section } from "@/components/site/PageShell";
 
@@ -63,8 +64,8 @@ function VibeCodingToolsGuide() {
   };
   return (
     <PageShell eyebrow="Vibe Coding Guide" title={title} intro="Black Whole publishes this guide and is one of the products listed. Use the same small project in each candidate to see which workflow suits you.">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema).replace(/</g, "\\u003c") }} />
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(articleSchema).replace(/</g, "\\u003c") }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(faqSchema) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(articleSchema) }} />
       <Section title="What is vibe coding?">
         <p className="text-muted-foreground leading-relaxed">
           AI coding tools can create or edit software from a written request. Some work inside your repository. Others host the editor, preview and deployment together. Decide where your source files and data need to live before choosing.

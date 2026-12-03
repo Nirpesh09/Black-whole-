@@ -23,6 +23,7 @@ import { getSuperagentJob, runSuperagentJob, stopSuperagentJob, watchSuperagentJ
 import { describeAiError } from "@/lib/ai-errors";
 import { checkSiteOnline } from "@/lib/agent-ai.server";
 import { browsePage, safeWebsiteUrl } from "@/lib/web-browse.server";
+import { validateImageBytes } from "@/lib/upload-validation.server";
 import { checkRateLimit, rateLimited, sweepRateLimitBuckets } from "@/lib/rate-limit";
 import { checkRateLimitShared } from "@/lib/rate-limit-shared.server";
 import { err, readJsonBody } from "@/lib/api";
@@ -1071,16 +1072,21 @@ async function superagentChat(
                 };
               }
               // Try to store the image durably so old chat screenshots
-              // survive the warm machine shutting down.
+              // survive the warm machine shutting down. The fetched bytes
+              // are validated like any upload — real raster image, 10 MB
+              // cap — before they are stored as one; anything else keeps
+              // the live machine URL instead of landing in the public bucket.
               let durable = false;
               try {
                 const res = await fetch(result.screenshot, { signal: AbortSignal.timeout(15_000) });
                 if (res.ok) {
                   const bytes = new Uint8Array(await res.arrayBuffer());
-                  const path = `agent/${userId}/${Date.now()}.png`;
+                  const checked = validateImageBytes(bytes, { maxBytes: 10 * 1024 * 1024 });
+                  if (!checked.ok) throw new Error("screenshot failed validation");
+                  const path = `agent/${userId}/${Date.now()}.${checked.ext}`;
                   const { error } = await supabase.storage
                     .from("screenshots")
-                    .upload(path, bytes, { contentType: "image/png" });
+                    .upload(path, bytes, { contentType: checked.mime });
                   if (!error) {
                     const { data } = supabase.storage.from("screenshots").getPublicUrl(path);
                     if (data?.publicUrl) {

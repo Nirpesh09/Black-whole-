@@ -12,6 +12,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import {
   RAZORPAY_CATALOGUE,
+  fetchRazorpayOrder,
   fetchRazorpayPayment,
   findPaidTarget,
   fulfilRazorpayPayment,
@@ -22,6 +23,10 @@ import {
   verifyWebhookSignature,
   type CheckoutTarget,
 } from "@/lib/razorpay.server";
+import {
+  verifyRazorpayCapturedPayment,
+  verifyRazorpayRefund,
+} from "@/lib/payment-webhook-verify";
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -104,50 +109,99 @@ export const Route = createFileRoute("/api/razorpay-webhook")({
             });
             return json({ ok: true, ignored: "not-captured" });
           }
-          const notes = entity.notes ?? {};
-          const userId = notes.user_id ?? "";
-          const target = notes.target ?? "";
-          if (!userId || !isCheckoutTarget(target)) {
+          // The order is the server-side record of what was bought and by
+          // whom (created by /api/razorpay-order with notes target/user_id).
+          // The target/user are derived from THAT record, never from the
+          // payload's notes alone: payload notes are only accepted when
+          // they agree with the order.
+          const orderId = entity.order_id ?? "";
+          if (!orderId) {
             await logPaymentEvent({
               event: eventType,
               paymentId,
-              orderId: entity.order_id ?? null,
+              outcome: "ignored-no-order",
+            });
+            return json({ ok: true, ignored: "no-order" });
+          }
+          const order = await fetchRazorpayOrder(orderId);
+          if (!order) {
+            // Transient Razorpay API failure: answer 502 so Razorpay
+            // retries the delivery instead of granting on doubt.
+            await logPaymentEvent({
+              event: eventType,
+              paymentId,
+              orderId,
+              outcome: "verify-fetch-failed",
+            });
+            return json({ ok: false, error: "verify-fetch-failed" }, 502);
+          }
+          const orderTarget = order.notes?.["target"];
+          const orderUserId = order.notes?.["user_id"];
+          if (
+            typeof orderTarget !== "string" ||
+            !isCheckoutTarget(orderTarget) ||
+            typeof orderUserId !== "string" ||
+            !orderUserId
+          ) {
+            await logPaymentEvent({
+              event: eventType,
+              paymentId,
+              orderId,
               outcome: "ignored-missing-notes",
             });
             return json({ ok: true, ignored: "missing-notes" });
           }
+          const notes = entity.notes ?? {};
+          if (
+            (notes.user_id && notes.user_id !== orderUserId) ||
+            (notes.target && notes.target !== orderTarget)
+          ) {
+            await logPaymentEvent({
+              event: eventType,
+              paymentId,
+              orderId,
+              userId: orderUserId,
+              target: orderTarget,
+              outcome: "notes-mismatch",
+            });
+            return json({ ok: true, ignored: "notes-mismatch" });
+          }
+          const userId = orderUserId;
+          const target = orderTarget;
           const entry = RAZORPAY_CATALOGUE[target as CheckoutTarget];
           // Server-side check (audit 7.1): fetch the payment from
-          // Razorpay and confirm the captured amount is the catalogue
-          // price for this target. A transient fetch failure returns 502
+          // Razorpay and confirm it is captured, in INR, for exactly the
+          // catalogue price of the target on the order, and that it
+          // belongs to that order. A transient fetch failure returns 502
           // so Razorpay retries the delivery.
           const fetched = await fetchRazorpayPayment(paymentId);
           if (!fetched) {
             await logPaymentEvent({
               event: eventType,
               paymentId,
-              orderId: entity.order_id ?? null,
+              orderId,
               userId,
               target: target as CheckoutTarget,
               outcome: "verify-fetch-failed",
             });
             return json({ ok: false, error: "verify-fetch-failed" }, 502);
           }
-          if (
-            fetched.status !== "captured" ||
-            fetched.amount !== entry.amount ||
-            (entity.order_id && fetched.order_id !== entity.order_id)
-          ) {
+          const verified = verifyRazorpayCapturedPayment({
+            payment: fetched,
+            order,
+            expectedAmountPaise: entry.amount,
+          });
+          if (!verified.ok) {
             await logPaymentEvent({
               event: eventType,
               paymentId,
-              orderId: entity.order_id ?? null,
+              orderId,
               userId,
               target: target as CheckoutTarget,
               amountPaise: fetched.amount,
-              outcome: "amount-mismatch",
+              outcome: verified.reason,
             });
-            return json({ ok: true, ignored: "amount-mismatch" });
+            return json({ ok: true, ignored: verified.reason });
           }
           const result = await fulfilRazorpayPayment({
             userId,
@@ -194,6 +248,39 @@ export const Route = createFileRoute("/api/razorpay-webhook")({
               outcome: "refunded-unknown-payment",
             });
             return json({ ok: true, ignored: "unknown-payment" });
+          }
+          // A payment.refunded event fires for FULL and PARTIAL refunds,
+          // but a payment only moves to `refunded` when the entire amount
+          // is refunded — a partial refund leaves it `captured`. Revoking
+          // on the event alone would take away a purchase a customer only
+          // partly refunded. So the payment is fetched back from Razorpay
+          // and only a fully-refunded payment is revoked; a partial refund
+          // is logged for a human to follow up. A fetch failure answers
+          // 502 so Razorpay retries instead of revoking on doubt.
+          const fetchedRefund = await fetchRazorpayPayment(paymentId);
+          if (!fetchedRefund) {
+            await logPaymentEvent({
+              event: eventType,
+              paymentId,
+              userId,
+              target: target as CheckoutTarget,
+              outcome: "verify-fetch-failed",
+            });
+            return json({ ok: false, error: "verify-fetch-failed" }, 502);
+          }
+          const refundCheck = verifyRazorpayRefund({ payment: fetchedRefund });
+          if (!refundCheck.ok) {
+            await logPaymentEvent({
+              event: eventType,
+              paymentId,
+              userId,
+              target: target as CheckoutTarget,
+              outcome:
+                refundCheck.reason === "partial-refund"
+                  ? "ignored-partial-refund"
+                  : "ignored-not-refunded",
+            });
+            return json({ ok: true, ignored: refundCheck.reason });
           }
           const revoked = await revokeRazorpayPayment({
             userId,

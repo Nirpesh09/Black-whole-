@@ -1,23 +1,26 @@
 /**
  * Renders a project's generated site inside a sandboxed iframe for preview
  * thumbnails. The HTML is produced by a model, so it is treated as hostile:
- * scripts and inline event handlers are stripped before it ever reaches a
- * `srcDoc`, and the iframe itself is `sandbox=""` (no scripts, no same-origin).
+ * it is passed through the allowlist sanitizer in ./html-sanitize (scripts,
+ * iframes, objects, embeds, forms, event handlers and javascript:/data:
+ * URLs are stripped) before it ever reaches a `srcDoc`, and the iframe
+ * itself is `sandbox=""` (no scripts, no same-origin).
+ *
+ * The sanitizer runs with `allowStyle: true` because generated sites carry
+ * their look in <style> blocks and classes; style content is still scanned
+ * for `expression(`/`javascript:` and dropped whole when found.
  *
  * Both the studio dashboard and the projects grid thumbnail through this, so
  * the scrubbing rules live in exactly one place.
  */
 
+import { sanitizeHtml } from "./html-sanitize";
+
 const NEUTRAL_PREVIEW = `<style>html,body{height:100%;margin:0;background:#080b0e}</style>`;
 
 export function safePreview(html?: string | null): string {
   if (!html) return NEUTRAL_PREVIEW;
-  return html
-    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "")
-    .replace(/<script\b[^>]*\/?>/gi, "")
-    .replace(/\son\w+\s*=\s*(["'])[\s\S]*?\1/gi, "")
-    .replace(/\son\w+\s*=\s*[^\s>]+/gi, "")
-    .replace(/(href|src|xlink:href)\s*=\s*(["'])\s*javascript:[\s\S]*?\2/gi, "");
+  return sanitizeHtml(html, { allowStyle: true });
 }
 
 /** Projects arrive with a prompt and often no title; derive a readable one. */

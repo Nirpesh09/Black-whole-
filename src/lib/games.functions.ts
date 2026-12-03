@@ -144,10 +144,18 @@ async function generateGameThumbnail(supabaseAdmin: any, gameId: string, title: 
       ].join(" "),
     });
     if (!buf?.length) return;
-    const path = `game-thumbs/${gameId}.jpg`;
+    // Provider bytes are untrusted input too: verify they are really a
+    // raster image (and cap the size) before storing them, so a
+    // misbehaving provider response can never land an HTML/SVG/script
+    // file in the public bucket under an image content type. The stored
+    // extension and content type come from the sniffed type.
+    const { validateImageBytes } = await import("@/lib/upload-validation.server");
+    const checked = validateImageBytes(new Uint8Array(buf), { maxBytes: 10 * 1024 * 1024 });
+    if (!checked.ok) return;
+    const path = `game-thumbs/${gameId}.${checked.ext}`;
     const { error: upErr } = await supabaseAdmin.storage
       .from("avatars")
-      .upload(path, buf, { contentType: "image/jpeg", upsert: true });
+      .upload(path, buf, { contentType: checked.mime, upsert: true });
     if (upErr) throw upErr;
     const { data: urlData } = supabaseAdmin.storage.from("avatars").getPublicUrl(path);
     if (urlData?.publicUrl) {

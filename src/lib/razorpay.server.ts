@@ -290,6 +290,12 @@ type RazorpayPaymentEntity = {
   currency: string;
   status: string;
   notes?: Record<string, unknown>;
+  // Refund state (Razorpay payments entity): `refund_status` is null /
+  // "partial" / "full" and `amount_refunded` is the refunded subunits.
+  // A payment moves to status "refunded" only on a FULL refund; a partial
+  // refund leaves it "captured". The webhook's refund branch reads these.
+  refund_status?: string | null;
+  amount_refunded?: number | null;
 };
 
 async function razorpayGet<T>(path: string): Promise<T | null> {

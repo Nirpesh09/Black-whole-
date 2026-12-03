@@ -12,6 +12,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
+import { safeHref, safeImageSrc } from "@/lib/html-sanitize";
 import { cjk } from "@streamdown/cjk";
 import { code } from "@streamdown/code";
 import { math } from "@streamdown/math";
@@ -323,6 +324,48 @@ export type MessageResponseProps = ComponentProps<typeof Streamdown>;
 
 const streamdownPlugins = { cjk, code, math, mermaid };
 
+// Streamdown sanitizes raw HTML by default (rehype-sanitize strips scripts,
+// iframes and event handlers), but its link/image hardening is permissive:
+// any protocol and any image origin loads. A prompt-injected model could
+// then exfiltrate conversation text in a tracking-pixel URL the moment the
+// message renders, and a data: image could embed arbitrary payloads. These
+// overrides apply the same URL allowlist AgentMarkdown uses — links are
+// http/https/mailto/tel or same-site relative (anything else renders as
+// plain text), external links open in a new tab with noopener, and images
+// are http(s)/relative only (data: images blocked outright). External
+// http(s) images still load by design — the agent legitimately shows web
+// images — so a tracking pixel on a trusted-looking host remains possible;
+// that is called out in the audit report rather than silently allowed.
+const safeMessageComponents: ComponentProps<typeof Streamdown>["components"] = {
+  a: ({ href, children }) => {
+    const url = safeHref(typeof href === "string" ? href : "");
+    if (!url) return <span>{children}</span>;
+    const external = /^(https?:|\/\/)/i.test(url);
+    return (
+      <a
+        href={url}
+        target={external ? "_blank" : undefined}
+        rel={external ? "noopener noreferrer" : undefined}
+        className="font-medium underline decoration-border underline-offset-2 transition-colors hover:decoration-foreground"
+      >
+        {children}
+      </a>
+    );
+  },
+  img: ({ src, alt }) => {
+    const url = typeof src === "string" ? safeImageSrc(src) : null;
+    if (!url) return null;
+    return (
+      <img
+        src={url}
+        alt={alt ?? ""}
+        loading="lazy"
+        className="my-2 max-h-80 w-auto max-w-full rounded-xl border border-border object-contain"
+      />
+    );
+  },
+};
+
 export const MessageResponse = memo(
   ({ className, ...props }: MessageResponseProps) => (
     <Streamdown
@@ -331,6 +374,7 @@ export const MessageResponse = memo(
         className
       )}
       plugins={streamdownPlugins}
+      components={safeMessageComponents}
       {...props}
     />
   ),

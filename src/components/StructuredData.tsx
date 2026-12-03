@@ -1,3 +1,5 @@
+import { safeJsonLd } from "@/lib/html-sanitize";
+
 const faqs = [
   {
     q: "What is Black Whole AI?",
@@ -73,11 +75,11 @@ export function StructuredData() {
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(softwareApp).replace(/</g, "\\u003c") }}
+        dangerouslySetInnerHTML={{ __html: safeJsonLd(softwareApp) }}
       />
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(faqPage).replace(/</g, "\\u003c") }}
+        dangerouslySetInnerHTML={{ __html: safeJsonLd(faqPage) }}
       />
     </>
   );

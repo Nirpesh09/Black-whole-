@@ -1,3 +1,4 @@
+import { safeJsonLd } from "@/lib/html-sanitize";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowRight, Clock } from "lucide-react";
 import { PageShell, P } from "@/components/site/PageShell";
@@ -57,7 +58,7 @@ function BlogIndex() {
     >
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, "\\u003c") }}
+        dangerouslySetInnerHTML={{ __html: safeJsonLd(structuredData) }}
       />
       <div className="grid gap-4">
         {BLOG_POSTS.map((post) => (

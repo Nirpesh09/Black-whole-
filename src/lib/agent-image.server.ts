@@ -17,6 +17,8 @@
 // image renders in chat and can be placed on the page like any other asset.
 // ---------------------------------------------------------------------------
 
+import { sanitizeStorageSegment, validateImageBytes } from "@/lib/upload-validation.server";
+
 export type GeneratedImage = {
   ok: boolean;
   /** Public URL of the generated image (present when ok). */
@@ -224,12 +226,23 @@ export async function generateAgentImage(opts: {
   // Store it so the URL is stable and public (never a giant data URL in chat).
   if (opts.supabaseAdmin) {
     try {
-      const id = (globalThis.crypto?.randomUUID?.() ?? `${Date.now()}`).slice(0, 12);
-      const path = `agent-images/${opts.ownerId ?? "anon"}/${id}.png`;
+      // Provider bytes are untrusted input too: verify they are really a
+      // raster image (and cap the size) before storing them as one, so a
+      // misbehaving provider response can never land an HTML/SVG/script
+      // file in the public bucket under an image/png content type. The
+      // stored extension and content type come from the sniffed type.
       const bytes = Buffer.from(b64, "base64");
+      const checked = validateImageBytes(new Uint8Array(bytes), {
+        maxBytes: 10 * 1024 * 1024,
+      });
+      if (!checked.ok) {
+        return { ok: false, prompt, error: `Generated image failed validation: ${checked.error}` };
+      }
+      const id = (globalThis.crypto?.randomUUID?.() ?? `${Date.now()}`).slice(0, 12);
+      const path = `agent-images/${sanitizeStorageSegment(opts.ownerId)}/${id}.${checked.ext}`;
       const { error: upErr } = await opts.supabaseAdmin.storage
         .from("avatars")
-        .upload(path, bytes, { contentType: "image/png", upsert: true });
+        .upload(path, bytes, { contentType: checked.mime, upsert: true });
       if (!upErr) {
         const { data } = opts.supabaseAdmin.storage.from("avatars").getPublicUrl(path);
         if (data?.publicUrl) {
@@ -244,6 +257,12 @@ export async function generateAgentImage(opts: {
   }
 
   // Storage unavailable: hand back the bytes as a data URL so the user still
-  // sees the image rather than a failure.
-  return { ok: true, url: `data:image/png;base64,${b64}`, prompt, model: usedModel, provider };
+  // sees the image rather than a failure — but only after the same image
+  // check, so unverified bytes are never handed out labelled as an image.
+  const fallbackBytes = new Uint8Array(Buffer.from(b64, "base64"));
+  const fallbackChecked = validateImageBytes(fallbackBytes, { maxBytes: 10 * 1024 * 1024 });
+  if (!fallbackChecked.ok) {
+    return { ok: false, prompt, error: `Generated image failed validation: ${fallbackChecked.error}` };
+  }
+  return { ok: true, url: `data:${fallbackChecked.mime};base64,${b64}`, prompt, model: usedModel, provider };
 }

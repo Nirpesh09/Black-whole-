@@ -1,3 +1,4 @@
+import { safeJsonLd } from "@/lib/html-sanitize";
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight, Clock } from "lucide-react";
 import { PageShell, Section, P } from "@/components/site/PageShell";
@@ -97,7 +98,7 @@ function BlogPostPage() {
     <PageShell eyebrow="Blog" title={post.title} intro={post.description} updated={post.dateModified ?? post.date}>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, "\\u003c") }}
+        dangerouslySetInnerHTML={{ __html: safeJsonLd(structuredData) }}
       />
       <div
         className="flex flex-wrap items-center gap-2 border-b pb-6"

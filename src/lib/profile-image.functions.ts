@@ -2,19 +2,13 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
-import { sniffImage } from "./image-sniff.server";
+import { PROFILE_IMAGE_MIMES, validateBase64Image } from "./upload-validation.server";
 
 const MAX_BYTES = 2 * 1024 * 1024; // 2 MB
 // Base64 inflates by 4/3: 2 MiB of bytes is at most ~2.8M chars. Cap the
 // string itself so an unbounded base64 payload cannot be decoded first
 // and size-checked second.
 const MAX_BASE64_CHARS = 2_800_000;
-const EXT: Record<string, string> = {
-  "image/jpeg": "jpg",
-  "image/png": "png",
-  "image/webp": "webp",
-  "image/gif": "gif",
-};
 
 /**
  * Stores one profile image in the user's own folder of the avatars bucket
@@ -36,22 +30,25 @@ export const uploadProfileImage = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    const bytes = Buffer.from(data.base64, "base64");
-    if (!bytes.length || bytes.length > MAX_BYTES) {
-      throw new Error("Image must be between 1 byte and 2 MB.");
+    // Shared upload validation: strict base64 decode, 2 MB cap, and the
+    // magic bytes must be a real raster image of the declared type, so a
+    // renamed .svg / .html / executable cannot slip through as "image/png".
+    // The stored extension and content type come from the sniffed type.
+    const checked = validateBase64Image(data.base64, {
+      declaredMime: data.contentType,
+      allowedMimes: PROFILE_IMAGE_MIMES,
+      maxBytes: MAX_BYTES,
+      maxBase64Chars: MAX_BASE64_CHARS,
+    });
+    if (!checked.ok) {
+      throw new Error(checked.reason === "too_large" ? "Image must be between 1 byte and 2 MB." : checked.error);
     }
-    // The declared content type is a hint, never proof: the magic bytes
-    // must be a real raster image of the declared type, so a renamed
-    // .svg / .html cannot slip through as "image/png".
-    const sniffed = sniffImage(bytes);
-    if (!sniffed || sniffed.mime !== data.contentType) {
-      throw new Error("That file is not a supported image.");
-    }
+    const bytes = checked.bytes!;
 
-    const path = `${userId}/${data.kind}-${Date.now()}.${EXT[data.contentType]}`;
+    const path = `${userId}/${data.kind}-${Date.now()}.${checked.ext}`;
     const { error } = await supabase.storage
       .from("avatars")
-      .upload(path, bytes, { contentType: data.contentType, upsert: false });
+      .upload(path, bytes, { contentType: checked.mime, upsert: false });
     if (error) {
       console.error("[profile-image] avatar upload failed:", error.message);
       throw new Error("Could not save that image. Try again.");

@@ -2,6 +2,7 @@ import * as React from "react";
 import * as RechartsPrimitive from "recharts";
 
 import { cn } from "@/lib/utils";
+import { safeCssColor } from "@/lib/html-sanitize";
 
 // Format: { THEME_NAME: CSS_SELECTOR }
 const THEMES = { light: "", dark: ".dark" } as const;
@@ -40,7 +41,14 @@ const ChartContainer = React.forwardRef<
   }
 >(({ id, className, children, config, ...props }, ref) => {
   const uniqueId = React.useId();
-  const chartId = `chart-${id || uniqueId.replace(/:/g, "")}`;
+  // The id is interpolated unquoted into a <style> block below ([data-chart=...]),
+  // so it must be a bare identifier: anything else (quotes, brackets, a
+  // `</style>` breakout) falls back to the generated id. All current callers
+  // use the generated id; a caller-supplied id with other characters is dropped.
+  const rawChartId = `chart-${id || uniqueId.replace(/:/g, "")}`;
+  const chartId = /^[A-Za-z0-9_-]+$/.test(rawChartId)
+    ? rawChartId
+    : `chart-${uniqueId.replace(/:/g, "")}`;
 
   return (
     <ChartContext.Provider value={{ config }}>
@@ -78,7 +86,14 @@ ${prefix} [data-chart=${id}] {
 ${colorConfig
   .map(([key, itemConfig]) => {
     const color = itemConfig.theme?.[theme as keyof typeof itemConfig.theme] || itemConfig.color;
-    return color ? `  --color-${key}: ${color};` : null;
+    // Both halves are interpolated raw into a <style> block, so both are
+    // validated: the key must be a bare CSS custom-property name and the
+    // colour must be a plain colour value. An invalid entry is dropped
+    // instead of emitted — a crafted colour could otherwise close the
+    // <style> element (`--color-x: red;}</style><script>…`) and run script.
+    const safeKey = /^[A-Za-z][A-Za-z0-9_-]*$/.test(key) ? key : null;
+    const safeColor = safeCssColor(color ?? "");
+    return safeKey && safeColor ? `  --color-${safeKey}: ${safeColor};` : null;
   })
   .join("\n")}
 }

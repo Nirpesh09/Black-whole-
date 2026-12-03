@@ -23,6 +23,7 @@ import {
   X,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { safeHttpUrl } from "@/lib/html-sanitize";
 
 export const Route = createFileRoute("/_authenticated/war-room")({
   ssr: false,
@@ -1177,6 +1178,11 @@ function WarRoomPage() {
             const authorMember = members.find((x) => x.name === m.author);
             const authorRole: Role = isOwner ? "owner" : (authorMember?.role ?? "member");
             const mentionedYou = taggedYouIds.includes(m.id);
+            // Attachment URLs are stored from the client-supplied upload
+            // result, so a crafted row could carry a javascript:/data: URL.
+            // Only absolute http(s) URLs are rendered as links or media;
+            // anything else shows the file name as plain text, never a link.
+            const attachmentUrl = safeHttpUrl(m.attachment_url);
             return (
               <div key={m.id}>
                 {newDay && (
@@ -1215,39 +1221,44 @@ function WarRoomPage() {
                         mentionedYou ? "ring-1 ring-amber-400/60" : ""
                       }`}
                     >
-                      {m.attachment_url && isImage(m.attachment_type) && (
-                        <a href={m.attachment_url} target="_blank" rel="noreferrer">
+                      {attachmentUrl && isImage(m.attachment_type) && (
+                        <a href={attachmentUrl} target="_blank" rel="noreferrer noopener">
                           <img
-                            src={m.attachment_url}
+                            src={attachmentUrl}
                             alt={m.attachment_name ?? "photo"}
                             className="max-h-80 w-full object-cover"
                           />
                         </a>
                       )}
-                      {m.attachment_url && isVideo(m.attachment_type) && (
-                        <video src={m.attachment_url} controls className="max-h-80 w-full" />
+                      {attachmentUrl && isVideo(m.attachment_type) && (
+                        <video src={attachmentUrl} controls className="max-h-80 w-full" />
                       )}
-                      {m.attachment_url && isAudio(m.attachment_type) && (
+                      {attachmentUrl && isAudio(m.attachment_type) && (
                         <div className="border-b border-white/10 px-3.5 py-2.5">
-                          <audio src={m.attachment_url} controls className="w-full" />
+                          <audio src={attachmentUrl} controls className="w-full" />
                           {m.attachment_name && (
                             <p className="mt-1 text-[11px] text-neutral-500">{m.attachment_name}</p>
                           )}
                         </div>
                       )}
-                      {m.attachment_url &&
+                      {attachmentUrl &&
                         !isImage(m.attachment_type) &&
                         !isVideo(m.attachment_type) && (
                           <a
-                            href={m.attachment_url}
+                            href={attachmentUrl}
                             target="_blank"
-                            rel="noreferrer"
+                            rel="noreferrer noopener"
                             className="flex items-center gap-2 border-b border-white/10 px-3.5 py-2.5 text-sm text-sky-300"
                           >
                             <Download className="h-4 w-4" />
                             {m.attachment_name ?? "Attachment"}
                           </a>
                         )}
+                      {m.attachment_url && !attachmentUrl && m.attachment_name && (
+                        <div className="border-b border-white/10 px-3.5 py-2.5 text-sm text-neutral-400">
+                          {m.attachment_name} (unavailable)
+                        </div>
+                      )}
                       {m.content && (
                         <div className="whitespace-pre-wrap break-words px-3.5 py-2.5 text-sm leading-relaxed text-neutral-100">
                           {renderContent(m.content, mentionTags)}

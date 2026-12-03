@@ -4,7 +4,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
-import { sniffImage } from "./image-sniff.server";
+import { PROFILE_IMAGE_MIMES, validateBase64Image } from "./upload-validation.server";
 
 export type SiteSplash = {
   id: string;
@@ -19,12 +19,6 @@ const MAX_BYTES = 4 * 1024 * 1024; // 4 MB banner
 // string itself so an unbounded base64 payload cannot be decoded first
 // and size-checked second.
 const MAX_BASE64_CHARS = 5_600_000;
-const EXT: Record<string, string> = {
-  "image/jpeg": "jpg",
-  "image/png": "png",
-  "image/webp": "webp",
-  "image/gif": "gif",
-};
 
 /** The currently active splash for any visitor — no sign-in required. */
 export const getSplash = createServerFn({ method: "GET" })
@@ -69,25 +63,28 @@ export const uploadSplashImage = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { assertAdmin } = await import("./admin.server");
     await assertAdmin(context.supabase, context.userId);
-    const bytes = Buffer.from(data.base64, "base64");
-    if (!bytes.length || bytes.length > MAX_BYTES) {
-      throw new Error("Image must be between 1 byte and 4 MB.");
+    // Shared upload validation: strict base64 decode, 4 MB cap, and the
+    // magic bytes must be a real raster image of the declared type, so a
+    // renamed .svg / .html / executable cannot slip through as "image/png".
+    // The stored extension and content type come from the sniffed type.
+    const checked = validateBase64Image(data.base64, {
+      declaredMime: data.contentType,
+      allowedMimes: PROFILE_IMAGE_MIMES,
+      maxBytes: MAX_BYTES,
+      maxBase64Chars: MAX_BASE64_CHARS,
+    });
+    if (!checked.ok) {
+      throw new Error(checked.reason === "too_large" ? "Image must be between 1 byte and 4 MB." : checked.error);
     }
-    // The declared content type is a hint, never proof: the magic bytes
-    // must be a real raster image of the declared type, so a renamed
-    // .svg / .html cannot slip through as "image/png".
-    const sniffed = sniffImage(bytes);
-    if (!sniffed || sniffed.mime !== data.contentType) {
-      throw new Error("That file is not a supported image.");
-    }
+    const bytes = checked.bytes!;
     // Under the admin's own folder, not a shared "splash/" prefix: the
     // avatars INSERT policy only allows writes under the caller's own
     // folder, and nothing reads the splash path prefix (the image URL is
     // stored on the site_splash row).
-    const path = `${context.userId}/splash-${Date.now()}.${EXT[data.contentType]}`;
+    const path = `${context.userId}/splash-${Date.now()}.${checked.ext}`;
     const { error } = await context.supabase.storage
       .from("avatars")
-      .upload(path, bytes, { contentType: data.contentType, upsert: false });
+      .upload(path, bytes, { contentType: checked.mime, upsert: false });
     if (error) {
       console.error("[splash] splash upload failed:", error.message);
       throw new Error("Could not save that banner image. Try again.");

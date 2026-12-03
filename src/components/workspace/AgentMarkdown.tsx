@@ -15,7 +15,10 @@ import { Check, Copy } from "lucide-react";
 const SAFE_URL = /^(https?:|mailto:|#|\/)/i;
 
 function safeUrl(url: string): string {
-  const u = url.trim();
+  // Browsers strip tabs/newlines from URLs, so judge the URL after
+  // stripping control characters: `java\tscript:` must fail the test, and
+  // `ht\ttps:` must pass it as the https URL the browser will navigate to.
+  const u = url.replace(/[\x00-\x1f\x7f]+/g, "").trim();
   return SAFE_URL.test(u) ? u : "";
 }
 
@@ -70,7 +73,9 @@ const components: Components = {
   a: ({ href, children }) => {
     const url = safeUrl(String(href ?? ""));
     if (!url) return <span>{children}</span>;
-    const external = /^https?:/i.test(url);
+    // Protocol-relative URLs (//host/…) resolve to another origin, so they
+    // are external links too — previously they opened in the same tab.
+    const external = /^(https?:|\/\/)/i.test(url);
     return (
       <a
         href={url}

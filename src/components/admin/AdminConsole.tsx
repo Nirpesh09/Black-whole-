@@ -1205,6 +1205,11 @@ function UpdateEmailCard() {
               <iframe
                 title="Email preview"
                 srcDoc={previewHtml}
+                // The preview is a static email render (no scripts, no
+                // forms). Without a sandbox, a srcDoc frame shares the
+                // admin console's origin, so any future markup slip in the
+                // template would run as the admin. sandbox="" keeps it inert.
+                sandbox=""
                 className="h-[420px] w-full"
                 style={{ border: 0 }}
               />

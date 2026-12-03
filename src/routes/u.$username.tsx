@@ -1,5 +1,6 @@
 import { VerifiedTick } from "@/components/identity/verified-tick";
 import type { TickTier } from "@/lib/identity";
+import { safeHref, safeImageSrc } from "@/lib/html-sanitize";
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { ArrowLeft, Globe, MapPin, Flame, CalendarDays } from "lucide-react";
 import { getPublicProfile } from "@/lib/profiles.functions";
@@ -74,6 +75,8 @@ function ProfilePage() {
     month: "long",
     year: "numeric",
   });
+  // Validated once: only http(s) website URLs become links (see below).
+  const websiteHref = safeHref(profile.website_url);
 
   return (
     <div className="min-h-screen bg-background">
@@ -99,7 +102,11 @@ function ProfilePage() {
         <div className="-mt-14 flex flex-col gap-4 sm:-mt-16 sm:flex-row sm:items-end">
           <img
             src={
-              profile.avatar_url ||
+              // Avatar URLs are user-controlled. An <img> src cannot run
+              // script (SVG-in-<img> is non-scripting), but only http(s) and
+              // base64 image data URIs are accepted here — anything else
+              // falls back to the generated avatar instead of being rendered.
+              safeImageSrc(profile.avatar_url) ||
               `https://api.dicebear.com/7.x/shapes/svg?seed=${encodeURIComponent(profile.username ?? profile.id)}`
             }
             alt={`${profile.display_name ?? profile.username} avatar`}
@@ -127,16 +134,25 @@ function ProfilePage() {
               <MapPin className="h-4 w-4" /> {profile.location}
             </span>
           )}
-          {profile.website_url && (
+          {websiteHref ? (
             <a
-              href={profile.website_url}
+              href={websiteHref}
               target="_blank"
               rel="noreferrer noopener"
               className="inline-flex items-center gap-1.5 text-primary hover:underline"
             >
               <Globe className="h-4 w-4" /> Website
             </a>
-          )}
+          ) : profile.website_url ? (
+            // Stored website URLs have no scheme validation on write, so a
+            // javascript:/data:text/html value could be saved. React 19
+            // blocks javascript: hrefs, but data:text/html passes through
+            // and opens a spoofable page — so only http(s) links are
+            // rendered as links; anything else shows as plain text.
+            <span className="inline-flex items-center gap-1.5 text-primary">
+              <Globe className="h-4 w-4" /> Website
+            </span>
+          ) : null}
           <span className="inline-flex items-center gap-1.5">
             <Flame className="h-4 w-4" /> {profile.activity_streak}-day streak
           </span>

@@ -15,6 +15,7 @@
 
 import { safeWebsiteUrl, safeWebsiteUrlForSandbox } from "./web-browse.server";
 import { supabaseAdmin } from "../integrations/supabase/client.server";
+import { validateImageBytes } from "./upload-validation.server";
 
 const BROWSER_ROOT = "/home/user/browser";
 const BROWSER_PORT = 4321;
@@ -736,10 +737,15 @@ async function withModelLimits(
     try {
       const base64 = screenshot.slice(screenshot.indexOf(",") + 1);
       const bytes = new Uint8Array(Buffer.from(base64, "base64"));
-      const path = `browser/${userId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.png`;
+      // The sandbox shot is stored like any upload: it must really be a
+      // raster image (10 MB cap) before it lands in the public bucket
+      // labelled as one. Anything else drops the shot, as before.
+      const checked = validateImageBytes(bytes, { maxBytes: 10 * 1024 * 1024 });
+      if (!checked.ok) throw new Error("screenshot failed validation");
+      const path = `browser/${userId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${checked.ext}`;
       const { error } = await supabaseAdmin.storage
         .from("screenshots")
-        .upload(path, bytes, { contentType: "image/png" });
+        .upload(path, bytes, { contentType: checked.mime });
       if (!error) {
         const { data } = supabaseAdmin.storage.from("screenshots").getPublicUrl(path);
         screenshot = data?.publicUrl ?? null;

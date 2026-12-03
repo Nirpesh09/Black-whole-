@@ -3,6 +3,7 @@ import { Globe, ExternalLink, Hand, Play } from "lucide-react";
 import { Spinner } from "@/components/ui/spinner";
 import { AdStrip } from "@/components/ads/AdStrip";
 import { Button } from "@/components/ui/button";
+import { safeHref, safeHttpUrl, safeImageSrc } from "@/lib/html-sanitize";
 import {
   takeBrowserControl,
   releaseBrowserControl,
@@ -37,7 +38,14 @@ export function LiveBrowser({ pages }: { pages: BrowsedPage[] }) {
   const [takeover, setTakeover] = useReactState(false);
   const [takeoverBusy, setTakeoverBusy] = useReactState(false);
 
-  const liveUrl = current?.liveUrl ?? null;
+  // All three URLs come from pages the agent visited, so they are
+  // attacker-influenced: the live-view URL must be an absolute http(s) URL
+  // (the HyperBrowser session URL), the page link must be a safe href, and
+  // the screenshot must be an https/data:image source. Anything else renders
+  // as plain text or not at all instead of becoming a live frame or link.
+  const liveUrl = safeHttpUrl(current?.liveUrl ?? null);
+  const pageHref = safeHref(current?.url ?? null);
+  const screenshotSrc = safeImageSrc(current?.screenshot ?? null);
 
   async function onTakeControl() {
     setTakeoverBusy(true);
@@ -97,15 +105,17 @@ export function LiveBrowser({ pages }: { pages: BrowsedPage[] }) {
         <div className="flex min-h-0 flex-1 flex-col">
           <div className="flex items-center gap-2 border-b border-border bg-secondary/50 px-3 py-2">
             <span className="truncate text-xs text-muted-foreground">{current.url}</span>
-            <a
-              href={current.url}
-              target="_blank"
-              rel="noreferrer noopener"
-              className="ml-auto text-primary"
-              aria-label="Open in a new tab"
-            >
-              <ExternalLink className="h-3.5 w-3.5" />
-            </a>
+            {pageHref ? (
+              <a
+                href={pageHref}
+                target="_blank"
+                rel="noreferrer noopener"
+                className="ml-auto text-primary"
+                aria-label="Open in a new tab"
+              >
+                <ExternalLink className="h-3.5 w-3.5" />
+              </a>
+            ) : null}
           </div>
 
           {view === "live" && liveUrl ? (
@@ -161,9 +171,9 @@ export function LiveBrowser({ pages }: { pages: BrowsedPage[] }) {
                 <p className="p-4 text-sm text-destructive">{current.error}</p>
               ) : (
                 <>
-                  {current.screenshot && (
+                  {screenshotSrc && (
                     <img
-                      src={current.screenshot}
+                      src={screenshotSrc}
                       alt={current.title ?? current.url}
                       className="w-full border-b border-border"
                       loading="lazy"

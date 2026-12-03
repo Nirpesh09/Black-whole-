@@ -24,32 +24,13 @@ import { checkRateLimitShared } from "@/lib/rate-limit-shared.server";
 import { assertMethod } from "@/lib/api";
 import { userClientFromRequest } from "@/lib/agent-auth.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import {
+  sanitizeStorageBaseName,
+  validateImageBytes,
+} from "@/lib/upload-validation.server";
 
 const BUCKET = "project-assets";
 const MAX_BYTES = 10 * 1024 * 1024;
-
-// SVG is an XML document: an uploaded .svg can carry script. It is never
-// served with a script-friendly content type by Supabase Storage, but it is
-// still a vector we do not need — the agent only uses raster images.
-const BLOCKED_TYPES = new Set(["image/svg+xml", "image/svg", "text/html", "application/xhtml+xml"]);
-
-/** Real type check: the first bytes must match a raster image format. */
-async function looksLikeImage(file: File): Promise<boolean> {
-  const head = new Uint8Array(await file.slice(0, 12).arrayBuffer());
-  const b = (i: number) => head[i] ?? 0;
-  const png = b(0) === 0x89 && b(1) === 0x50 && b(2) === 0x4e && b(3) === 0x47;
-  const jpg = b(0) === 0xff && b(1) === 0xd8 && b(2) === 0xff;
-  const gif = b(0) === 0x47 && b(1) === 0x49 && b(2) === 0x46;
-  const webp = b(0) === 0x52 && b(1) === 0x49 && b(2) === 0x46 && b(3) === 0x46 && b(8) === 0x57 && b(9) === 0x45;
-  const avif = b(4) === 0x66 && b(5) === 0x74 && b(6) === 0x79 && b(7) === 0x70;
-  return png || jpg || gif || webp || avif;
-}
-
-function safeFileName(name: string): string {
-  const base = name.split(/[\\/]/).pop() ?? "upload";
-  const cleaned = base.replace(/[^a-zA-Z0-9._-]+/g, "-").replace(/-+/g, "-").slice(0, 100);
-  return cleaned || "upload";
-}
 
 export const Route = createFileRoute("/api/project-assets")({
   server: {
@@ -85,9 +66,18 @@ export const Route = createFileRoute("/api/project-assets")({
         if (file.size <= 0 || file.size > MAX_BYTES) {
           return Response.json({ error: "file_too_large" }, { status: 400 });
         }
-        // The browser-declared type is a hint, never proof: read the magic
-        // bytes so a renamed .svg or .html cannot slip through as "image/png".
-        if (!(await looksLikeImage(file))) {
+        // Shared upload validation: the browser-declared type is a hint,
+        // never proof — the magic bytes must be a real raster image of the
+        // declared type, so a renamed .svg / .html / executable cannot slip
+        // through as "image/png", and an MP4 (bare ftyp box) cannot pass
+        // as AVIF. The stored content type and extension come from the
+        // sniffed type, never the client claim or the filename.
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        const checked = validateImageBytes(bytes, {
+          declaredMime: file.type,
+          maxBytes: MAX_BYTES,
+        });
+        if (!checked.ok) {
           return Response.json({ error: "images_only" }, { status: 400 });
         }
 
@@ -99,11 +89,10 @@ export const Route = createFileRoute("/api/project-assets")({
           .maybeSingle();
         if (!project) return Response.json({ error: "project_not_found" }, { status: 404 });
 
-        const path = `${projectId}/${crypto.randomUUID()}-${safeFileName(file.name)}`;
-        const bytes = new Uint8Array(await file.arrayBuffer());
+        const path = `${projectId}/${crypto.randomUUID()}-${sanitizeStorageBaseName(file.name, 100)}.${checked.ext}`;
         const { error: uploadError } = await supabaseAdmin.storage
           .from(BUCKET)
-          .upload(path, bytes, { contentType: file.type, upsert: false });
+          .upload(path, bytes, { contentType: checked.mime, upsert: false });
         if (uploadError) {
           // Audit 5.6: log the raw error server-side, never return it.
           console.error("[project-assets] upload failed", uploadError.message);
