@@ -108,6 +108,10 @@ const CSS = `
 @media(prefers-reduced-motion:reduce){.bwx .mq div{animation:none}.bwx .rv{opacity:1;transform:none;filter:none;transition:none}}
 `;
 
+const HERO_CSS = `
+.bwhero{height:min(100svh,1040px);overflow:hidden;position:relative}
+`;
+
 function HomePage() {
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -136,9 +140,14 @@ function HomePage() {
 
   return (
     <main>
-      <BlackWholeLanding />
-      {/* The studio is the product. This is the real interface, full bleed and
-          interactive, instead of a picture of it inside a fixed-width frame. */}
+      {/* The hero animation is cut to its opening stage. Below the fold it used
+          to replay the studio as a static picture; the real studio now takes
+          that place, so the picture would only be a duplicate of something the
+          visitor can actually use. */}
+      <style>{HERO_CSS}</style>
+      <div className="bwhero">
+        <BlackWholeLanding />
+      </div>
       <LiveStudio />
       <div ref={root} className="bwx">
         <style>{CSS}</style>
