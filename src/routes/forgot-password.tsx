@@ -2,7 +2,8 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Loader2, ArrowLeft, MailCheck } from "lucide-react";
+import { ArrowLeft, MailCheck } from "lucide-react";
+import { Spinner } from "@/components/ui/spinner";
 import { supabase } from "@/integrations/supabase/client";
 import { WarpLogo } from "@/components/WarpLogo";
 import { changePasswordSecure, requestPasswordResetSecure } from "@/lib/security.functions";
@@ -131,7 +132,7 @@ function ForgotPasswordPage() {
                 className="flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold text-white disabled:opacity-70"
                 style={{ background: "linear-gradient(135deg,#6366f1,#7c3aed)" }}
               >
-                {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : "Update password"}
+                {loading ? <Spinner className="h-4 w-4 animate-spin" /> : "Update password"}
               </button>
             </form>
           </>
@@ -166,7 +167,7 @@ function ForgotPasswordPage() {
                 className="flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold text-white disabled:opacity-70"
                 style={{ background: "linear-gradient(135deg,#6366f1,#7c3aed)" }}
               >
-                {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : "Send reset link"}
+                {loading ? <Spinner className="h-4 w-4 animate-spin" /> : "Send reset link"}
               </button>
             </form>
           </>

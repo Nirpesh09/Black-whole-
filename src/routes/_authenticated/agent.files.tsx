@@ -11,10 +11,10 @@ import {
   Search,
   MoreHorizontal,
   ChevronLeft,
-  Loader2,
   Upload,
   X,
 } from "lucide-react";
+import { Spinner } from "@/components/ui/spinner";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -252,7 +252,7 @@ function FilesRoute() {
               disabled={saving}
               className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-mono font-semibold text-white transition hover:opacity-90 disabled:opacity-50 replit-run-btn"
             >
-              {saving && <Loader2 className="h-3.5 w-3.5 animate-spin" />} Save file
+              {saving && <Spinner className="h-3.5 w-3.5 animate-spin" />} Save file
             </button>
             <button
               type="button"
@@ -280,7 +280,7 @@ function FilesRoute() {
 
       {loading ? (
         <div className="flex justify-center py-12">
-          <Loader2 className="h-6 w-6 animate-spin text-primary" />
+          <Spinner className="h-6 w-6 animate-spin text-primary" />
         </div>
       ) : open ? (
         <ul className="space-y-2">

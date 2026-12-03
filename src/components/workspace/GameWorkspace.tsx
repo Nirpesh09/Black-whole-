@@ -21,12 +21,12 @@ import {
   Globe,
   Users,
   Check,
-  Loader2,
   Code2,
   ListChecks,
   Eye,
   GripVertical,
 } from "lucide-react";
+import { Spinner } from "@/components/ui/spinner";
 import { Button } from "@/components/ui/button";
 import { BuildChat, type BuiltSite } from "@/components/workspace/BuildChat";
 import { BuildLoader } from "@/components/workspace/BuildLoader";
@@ -370,7 +370,7 @@ export function GameWorkspace({
               title={isPublished ? "Game is published to arcade" : "Publish game to public arcade"}
             >
               {publishing ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                <Spinner className="h-3.5 w-3.5 animate-spin" />
               ) : isPublished ? (
                 <Globe className="h-3.5 w-3.5 text-emerald-400" />
               ) : (

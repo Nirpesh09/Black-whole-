@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowLeft, Check, Sparkles, Loader2, Crown, ShieldCheck, Zap, ChevronDown } from "lucide-react";
+import { ArrowLeft, Check, Sparkles, Crown, ShieldCheck, Zap, ChevronDown } from "lucide-react";
+import { Spinner } from "@/components/ui/spinner";
 import { WarpWordmark } from "@/components/WarpLogo";
 import { useCheckout } from "@/hooks/useCheckout";
 import { useSubscription } from "@/hooks/useSubscription";
@@ -190,7 +191,7 @@ function PricingPage() {
                   >
                     {loading && pending === plan.id ? (
                       <>
-                        <Loader2 className="h-4 w-4 animate-spin" /> Redirecting to payment…
+                        <Spinner className="h-4 w-4 animate-spin" /> Redirecting to payment…
                       </>
                     ) : (
                       <>
@@ -226,7 +227,7 @@ function PricingPage() {
            className="flex shrink-0 items-center justify-center gap-2 rounded-xl border border-primary/40 px-5 py-3 font-semibold text-primary transition hover:bg-primary/10 disabled:opacity-70"
         >
           {loading && pending === "credit_pack" ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
+            <Spinner className="h-4 w-4 animate-spin" />
           ) : (
             <Sparkles className="h-4 w-4" />
           )}

@@ -1,5 +1,6 @@
 import { useState as useReactState } from "react";
-import { Globe, ExternalLink, Loader2, Hand, Play } from "lucide-react";
+import { Globe, ExternalLink, Hand, Play } from "lucide-react";
+import { Spinner } from "@/components/ui/spinner";
 import { AdStrip } from "@/components/ads/AdStrip";
 import { Button } from "@/components/ui/button";
 import {
@@ -63,7 +64,7 @@ export function LiveBrowser({ pages }: { pages: BrowsedPage[] }) {
       <div className="flex items-center gap-2 border-b border-border px-3 py-2">
         <Globe className="h-4 w-4 text-primary" />
         <span className="text-sm font-semibold text-foreground">Live browser</span>
-        {current?.loading && <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground" />}
+        {current?.loading && <Spinner className="h-3.5 w-3.5 animate-spin text-muted-foreground" />}
         {liveUrl && (
           <div className="ml-2 flex rounded-full border border-border p-0.5 text-[11px]">
             <button

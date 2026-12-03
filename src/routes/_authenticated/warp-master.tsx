@@ -4,9 +4,10 @@ import { motion, AnimatePresence } from "framer-motion";
 import { useEffect, useRef, useState, useCallback } from "react";
 import {
   ArrowUp, CheckCircle2, ChevronDown, ChevronRight, Circle,
-  ClipboardList, Code2, Loader2, ShieldAlert, ShieldCheck, Terminal,
+  ClipboardList, Code2, ShieldAlert, ShieldCheck, Terminal,
   Trash2, XCircle, Zap, AlertTriangle,
 } from "lucide-react";
+import { Spinner } from "@/components/ui/spinner";
 import {
   executeWarpMasterPlan,
   planWarpMasterCommand,
@@ -272,7 +273,7 @@ function ProposalCard({
         {confirmed === null ? (
           autoRunning ? (
             <div className="flex items-center gap-2 text-sm text-white/50">
-              <Loader2 className="h-4 w-4 animate-spin text-indigo-400" />
+              <Spinner className="h-4 w-4 animate-spin text-indigo-400" />
               Auto-executing (read-only)…
             </div>
           ) : (
@@ -457,7 +458,7 @@ function ChatInput({
         style={{ background: "linear-gradient(135deg, #6366F1, #8B5CF6)" }}
         aria-label="Send"
       >
-        {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowUp className="h-4 w-4" />}
+        {busy ? <Spinner className="h-4 w-4 animate-spin" /> : <ArrowUp className="h-4 w-4" />}
       </button>
     </motion.div>
   );

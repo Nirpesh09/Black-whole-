@@ -2,7 +2,8 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
-import { CheckCircle2, Github, Loader2, XCircle } from "lucide-react";
+import { CheckCircle2, Github, XCircle } from "lucide-react";
+import { Spinner } from "@/components/ui/spinner";
 import { toast } from "sonner";
 import { WarpLogo } from "@/components/WarpLogo";
 import { supabase } from "@/integrations/supabase/client";
@@ -113,7 +114,7 @@ function GithubCallbackPage() {
         >
           {status === "working" && (
             <>
-              <Loader2 className="mx-auto h-6 w-6 animate-spin text-muted-foreground" />
+              <Spinner className="mx-auto h-6 w-6 animate-spin text-muted-foreground" />
               <h1 className="text-lg font-semibold">
                 {isLogin ? "Signing you in…" : "Connecting GitHub…"}
               </h1>

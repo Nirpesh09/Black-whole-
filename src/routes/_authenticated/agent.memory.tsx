@@ -9,9 +9,9 @@ import {
   ChevronDown,
   ChevronRight,
   ChevronLeft,
-  Loader2,
   CalendarDays,
 } from "lucide-react";
+import { Spinner } from "@/components/ui/spinner";
 import {
   listSavedFacts,
   addSavedFact,
@@ -127,7 +127,7 @@ function AiInstructions() {
       <div className="mt-4">
         {loading ? (
           <div className="flex justify-center py-6">
-            <Loader2 className="h-5 w-5 animate-spin text-primary" />
+            <Spinner className="h-5 w-5 animate-spin text-primary" />
           </div>
         ) : editing ? (
           <>
@@ -286,7 +286,7 @@ function SavedFacts({ agentId }: { agentId: string }) {
 
           {loading ? (
             <div className="flex justify-center py-8">
-              <Loader2 className="h-5 w-5 animate-spin text-primary" />
+              <Spinner className="h-5 w-5 animate-spin text-primary" />
             </div>
           ) : facts.length === 0 ? (
             <div className="flex flex-col items-center py-8 text-center">
@@ -458,7 +458,7 @@ function DailySessions({ agentId }: { agentId: string }) {
         <div className="mt-5 rounded-xl border border-white/10 bg-[#0d1219] p-4 font-mono text-xs">
           {loadingSummary ? (
             <div className="flex justify-center py-4">
-              <Loader2 className="h-5 w-5 animate-spin text-primary" />
+              <Spinner className="h-5 w-5 animate-spin text-primary" />
             </div>
           ) : summary ? (
             <>

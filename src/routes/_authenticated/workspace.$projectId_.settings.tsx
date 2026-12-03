@@ -5,9 +5,10 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import {
   Users, BarChart3, Database, KeyRound, Rocket, Plug, Search,
-  Globe, Lock, ChevronLeft, Loader2, Check, X, Plus, Trash2,
+  Globe, Lock, ChevronLeft, Check, X, Plus, Trash2,
   Eye, EyeOff, Copy, Crown, Sparkles, LogIn, Zap, CircleCheck, FolderCog, Github, History,
 } from "lucide-react";
+import { Spinner } from "@/components/ui/spinner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useMe } from "@/hooks/use-me";
@@ -275,7 +276,7 @@ function UsersSection({ projectId }: { projectId: string }) {
     <div>
       <SectionHead title="Users" desc="Everyone who signed up on your app — live." />
       {isLoading ? (
-        <Loader2 className="h-5 w-5 animate-spin text-zinc-500" />
+        <Spinner className="h-5 w-5 animate-spin text-zinc-500" />
       ) : !connected ? (
         <div className="rounded-xl border border-white/10 bg-white/[0.03] p-6 text-center">
           <Users className="mx-auto h-8 w-8 text-zinc-600" />
@@ -328,7 +329,7 @@ function AnalyticsSection({ projectId }: { projectId: string }) {
     <div>
       <SectionHead title="Analytics" desc="Real visits to your published site." />
       {isLoading ? (
-        <Loader2 className="h-5 w-5 animate-spin text-zinc-500" />
+        <Spinner className="h-5 w-5 animate-spin text-zinc-500" />
       ) : (
         <>
           <div className="grid grid-cols-2 gap-3">
@@ -466,7 +467,7 @@ function DatabaseSection({ projectId }: { projectId: string }) {
               </span>
             ) : (
               <Button size="sm" onClick={() => void createBlackHoleDb()} disabled={creating} className="bg-white text-black hover:bg-zinc-200">
-                {creating ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Zap className="h-3.5 w-3.5" />}
+                {creating ? <Spinner className="h-3.5 w-3.5 animate-spin" /> : <Zap className="h-3.5 w-3.5" />}
                 {creating ? "Creating…" : "Create database"}
               </Button>
             )}
@@ -520,7 +521,7 @@ function DatabaseSection({ projectId }: { projectId: string }) {
             <div className="mt-4 flex justify-end gap-2">
               <Button size="sm" variant="ghost" onClick={() => setShowSb(false)} disabled={busy}>Cancel</Button>
               <Button size="sm" onClick={() => void connectSupabase()} disabled={busy}>
-                {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />} Connect
+                {busy && <Spinner className="h-3.5 w-3.5 animate-spin" />} Connect
               </Button>
             </div>
           </div>
@@ -643,7 +644,7 @@ function AuthSection({ projectId }: { projectId: string }) {
                 Save only
               </Button>
               <Button size="sm" onClick={() => void saveSecrets(true)} disabled={saving}>
-                {saving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                {saving && <Spinner className="h-3.5 w-3.5 animate-spin" />}
                 <Sparkles className="h-3.5 w-3.5" /> Save & wire up
               </Button>
             </div>
@@ -827,7 +828,7 @@ function IntegrationsSection() {
             <div className="mt-4 flex justify-end gap-2">
               <Button size="sm" variant="ghost" onClick={() => setConnectFor(null)} disabled={saving}>Cancel</Button>
               <Button size="sm" onClick={() => void doConnect()} disabled={saving}>
-                {saving && <Loader2 className="h-3.5 w-3.5 animate-spin" />} Connect
+                {saving && <Spinner className="h-3.5 w-3.5 animate-spin" />} Connect
               </Button>
             </div>
           </div>
@@ -861,7 +862,7 @@ function SeoSection({ projectId }: { projectId: string }) {
           Titles, meta tags, sitemap, headings, alt text, social previews — the agent checks it all and fixes what it finds.
         </p>
         <Button className="mt-4" onClick={() => void improve()} disabled={working}>
-          {working ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
+          {working ? <Spinner className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
           {working ? "Starting…" : "Improve my SEO"}
         </Button>
       </div>
@@ -932,7 +933,7 @@ function DomainsSection({ projectId }: { projectId: string }) {
           <div className="mt-3 flex gap-2">
             <Input value={domain} onChange={(e) => setDomain(e.target.value)} placeholder="www.example.com" className="bg-white/5 font-mono text-xs" />
             <Button size="sm" onClick={() => void save()} disabled={saving}>
-              {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
+              {saving ? <Spinner className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
             </Button>
           </div>
           {saved && <p className="mt-2 text-xs text-zinc-500">Current: <span className="font-mono">{saved}</span></p>}
@@ -995,12 +996,12 @@ function SecretsSection({ projectId }: { projectId: string }) {
           </button>
         </div>
         <Button size="sm" onClick={() => void add()} disabled={saving}>
-          {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
+          {saving ? <Spinner className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
         </Button>
       </div>
       <div className="mt-4 space-y-1.5">
         {isLoading ? (
-          <Loader2 className="h-5 w-5 animate-spin text-zinc-500" />
+          <Spinner className="h-5 w-5 animate-spin text-zinc-500" />
         ) : secrets.length === 0 ? (
           <p className="text-sm text-zinc-600">No secrets yet.</p>
         ) : (

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useMotionValue } from "motion/react";
-import { Check, Loader2, SendHorizontal, Volume2, VolumeX, X } from "lucide-react";
+import { Check, SendHorizontal, Volume2, VolumeX, X } from "lucide-react";
+import { Spinner } from "@/components/ui/spinner";
 import { VoiceOrb as VoiceOrbVisual } from "@/components/ui/voice-orb";
 import { voiceAgentTurn, type VoiceAction } from "@/lib/voice-agent.functions";
 
@@ -585,7 +586,7 @@ export function VoiceOrb({
                   {s.state === "done" ? (
                     <Check size={14} className="shrink-0 text-emerald-400" />
                   ) : s.state === "active" ? (
-                    <Loader2 size={14} className="shrink-0 animate-spin text-amber-300" />
+                    <Spinner className="shrink-0 animate-spin text-amber-300" />
                   ) : (
                     <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-white/30" />
                   )}

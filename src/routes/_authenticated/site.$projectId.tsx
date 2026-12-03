@@ -8,7 +8,6 @@ import {
   ExternalLink,
   FileCode,
   Globe,
-  Loader2,
   Lock,
   Mail,
   Plus,
@@ -18,6 +17,7 @@ import {
   Trash2,
   TriangleAlert,
 } from "lucide-react";
+import { Spinner } from "@/components/ui/spinner";
 import {
   deleteSiteFile,
   getSiteConsole,
@@ -118,7 +118,7 @@ function SiteConsolePage() {
   if (!data) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#0b0b0c] text-white/60">
-        <Loader2 className="h-5 w-5 animate-spin" />
+        <Spinner className="h-5 w-5 animate-spin" />
       </div>
     );
   }
@@ -240,7 +240,7 @@ function SiteConsolePage() {
                     className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-xs font-medium text-black disabled:opacity-40"
                   >
                     {busy === "save" ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      <Spinner className="h-3.5 w-3.5 animate-spin" />
                     ) : (
                       <Save className="h-3.5 w-3.5" />
                     )}
@@ -359,7 +359,7 @@ function SiteConsolePage() {
                   className="ml-auto inline-flex items-center gap-1.5 rounded-lg border border-white/15 px-3 py-1.5 text-xs hover:bg-white/5"
                 >
                   {busy === `v${v.version}` ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    <Spinner className="h-3.5 w-3.5 animate-spin" />
                   ) : (
                     <RotateCcw className="h-3.5 w-3.5" />
                   )}
@@ -392,7 +392,7 @@ function SiteConsolePage() {
                 className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 px-3 py-1.5 text-xs hover:bg-white/5"
               >
                 {busy === "checks" ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  <Spinner className="h-3.5 w-3.5 animate-spin" />
                 ) : (
                   <ShieldCheck className="h-3.5 w-3.5" />
                 )}
@@ -530,7 +530,7 @@ function SettingsPanel({
         disabled={busy}
         className="inline-flex w-fit items-center gap-2 rounded-lg bg-white px-4 py-2 text-sm font-medium text-black disabled:opacity-50"
       >
-        {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
+        {busy ? <Spinner className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
         Save settings
       </button>
     </div>

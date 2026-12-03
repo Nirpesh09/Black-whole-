@@ -1,7 +1,8 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
-import { Loader2, LockKeyhole } from "lucide-react";
+import { LockKeyhole } from "lucide-react";
+import { Spinner } from "@/components/ui/spinner";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { WarpLogo } from "@/components/WarpLogo";
@@ -112,13 +113,13 @@ function ResetPasswordPage() {
             <Link to="/forgot-password" className="mt-4 inline-flex text-sm font-semibold text-primary hover:underline">Request a new link</Link>
           </div>
         ) : !ready ? (
-          <div className="mt-6 flex items-center justify-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Verifying recovery link…</div>
+          <div className="mt-6 flex items-center justify-center gap-2 text-sm text-muted-foreground"><Spinner className="h-4 w-4 animate-spin" /> Verifying recovery link…</div>
         ) : (
           <form onSubmit={submit} className="mt-6 space-y-3">
             <input type="password" required autoComplete="new-password" placeholder="New password" value={password} onChange={(e) => setPassword(e.target.value)} className="w-full rounded-md border border-input bg-background px-3 py-3 text-sm text-foreground outline-none focus:ring-2 focus:ring-ring" />
             <input type="password" required autoComplete="new-password" placeholder="Confirm new password" value={confirm} onChange={(e) => setConfirm(e.target.value)} className="w-full rounded-md border border-input bg-background px-3 py-3 text-sm text-foreground outline-none focus:ring-2 focus:ring-ring" />
             <button type="submit" disabled={loading} className="flex w-full items-center justify-center gap-2 rounded-md bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground disabled:opacity-60">
-              {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : "Update password"}
+              {loading ? <Spinner className="h-4 w-4 animate-spin" /> : "Update password"}
             </button>
           </form>
         )}

@@ -1,6 +1,6 @@
 import React, { useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { motion, useMotionValue, useSpring, useReducedMotion, AnimatePresence } from "framer-motion";
-import { Loader2 } from "lucide-react";
+import { Spinner } from "@/components/ui/spinner";
 
 export type AnimatedButtonVariant =
   | "primary"
@@ -272,9 +272,8 @@ export const AnimatedButton = React.forwardRef<HTMLButtonElement, AnimatedButton
                 transition={{ duration: 0.2 }}
                 className="flex items-center gap-2"
               >
-                <div className="relative flex items-center justify-center w-4 h-4">
-                  <Loader2 className="absolute inset-0 text-current opacity-40 animate-[spin_1s_linear_infinite]" style={{ animationDelay: '150ms' }} />
-                  <Loader2 className="absolute inset-0 text-current animate-[spin_1s_linear_infinite]" />
+                <div className="relative flex items-center justify-center">
+                  <Spinner />
                 </div>
                 {children && <span>{children}</span>}
               </motion.div>

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Check, ExternalLink, KeyRound, Loader2, PlugZap, Search } from "lucide-react";
+import { Check, ExternalLink, KeyRound, PlugZap, Search } from "lucide-react";
+import { Spinner } from "@/components/ui/spinner";
 import {
   INTEGRATIONS,
   INTEGRATION_CATEGORIES,
@@ -153,7 +154,7 @@ function IntegrationCard({
             disabled={busy}
             className="shrink-0 rounded-lg bg-foreground px-3 py-1.5 text-xs font-semibold text-black transition-opacity hover:opacity-90 disabled:opacity-60"
           >
-            {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : "Connect"}
+            {busy ? <Spinner className="h-3.5 w-3.5 animate-spin" /> : "Connect"}
           </button>
         ) : (
           <button
@@ -208,7 +209,7 @@ function IntegrationCard({
               disabled={busy}
               className="inline-flex items-center gap-1.5 rounded-lg bg-foreground px-3 py-1.5 text-xs font-semibold text-black transition-opacity hover:opacity-90 disabled:opacity-60"
             >
-              {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <PlugZap className="h-3.5 w-3.5" />}
+              {busy ? <Spinner className="h-3.5 w-3.5 animate-spin" /> : <PlugZap className="h-3.5 w-3.5" />}
               Save &amp; connect
             </button>
             {def.keyUrl && (

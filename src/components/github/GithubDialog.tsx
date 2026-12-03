@@ -5,7 +5,6 @@ import { toast } from "sonner";
 import {
   Github,
   ExternalLink,
-  Loader2,
   RefreshCw,
   Upload,
   Download,
@@ -13,6 +12,7 @@ import {
   GitPullRequest,
   GitMerge,
 } from "lucide-react";
+import { Spinner } from "@/components/ui/spinner";
 import {
   Dialog,
   DialogContent,
@@ -141,7 +141,7 @@ export function GithubDialog({
 
         {status.isLoading && (
           <div className="flex justify-center py-8">
-            <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+            <Spinner className="h-5 w-5 animate-spin text-muted-foreground" />
           </div>
         )}
 
@@ -158,7 +158,7 @@ export function GithubDialog({
               className="flex w-full items-center justify-center gap-2 rounded-lg bg-foreground px-4 py-2.5 text-sm font-medium text-background transition-opacity hover:opacity-90 disabled:opacity-50"
             >
               {busy === "oauth" ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
+                <Spinner className="h-4 w-4 animate-spin" />
               ) : (
                 <Github className="h-4 w-4" />
               )}{" "}
@@ -218,7 +218,7 @@ export function GithubDialog({
                 }
                 className="shrink-0 rounded-lg bg-gradient-cosmic px-4 py-2 text-sm font-medium text-white disabled:opacity-40"
               >
-                {busy === "connect" ? <Loader2 className="h-4 w-4 animate-spin" /> : "Connect"}
+                {busy === "connect" ? <Spinner className="h-4 w-4 animate-spin" /> : "Connect"}
               </button>
             </div>
           </div>
@@ -261,7 +261,7 @@ export function GithubDialog({
                     >
                       <span className="truncate">{r.fullName}</span>
                       {busy === `import:${r.fullName}` ? (
-                        <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
+                        <Spinner className="h-3.5 w-3.5 shrink-0 animate-spin" />
                       ) : (
                         r.private && <span className="text-[10px] uppercase">private</span>
                       )}
@@ -311,7 +311,7 @@ export function GithubDialog({
                       disabled={busy === "push"}
                     >
                       {busy === "push" ? (
-                        <Loader2 className="h-4 w-4 animate-spin" />
+                        <Spinner className="h-4 w-4 animate-spin" />
                       ) : (
                         <Upload className="h-4 w-4" />
                       )}
@@ -330,7 +330,7 @@ export function GithubDialog({
                       className="flex items-center justify-center gap-1.5 rounded-lg border border-border/60 px-3 py-2 text-sm font-medium disabled:opacity-40"
                     >
                       {busy === "pull" ? (
-                        <Loader2 className="h-4 w-4 animate-spin" />
+                        <Spinner className="h-4 w-4 animate-spin" />
                       ) : (
                         <Download className="h-4 w-4" />
                       )}
@@ -356,7 +356,7 @@ export function GithubDialog({
                       disabled={busy === "open-pr"}
                     >
                       {busy === "open-pr" ? (
-                        <Loader2 className="h-4 w-4 animate-spin" />
+                        <Spinner className="h-4 w-4 animate-spin" />
                       ) : (
                         <GitPullRequest className="h-4 w-4" />
                       )}
@@ -398,7 +398,7 @@ export function GithubDialog({
                               className="flex shrink-0 items-center gap-1 rounded-md bg-gradient-cosmic px-2.5 py-1 text-xs font-medium text-white disabled:opacity-40"
                             >
                               {busy === `merge:${pr.number}` ? (
-                                <Loader2 className="h-3 w-3 animate-spin" />
+                                <Spinner className="h-3 w-3 animate-spin" />
                               ) : (
                                 <GitMerge className="h-3 w-3" />
                               )}

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { Loader2, ShieldCheck, Users } from "lucide-react";
+import { ShieldCheck, Users } from "lucide-react";
+import { Spinner } from "@/components/ui/spinner";
 import { supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/join-room")({
@@ -100,7 +101,7 @@ function JoinRoomPage() {
         <div className="mt-6">
           {state === "checking" && (
             <p className="flex items-center justify-center gap-2 text-sm text-foreground/60">
-              <Loader2 className="h-4 w-4 animate-spin" /> Checking your invite…
+              <Spinner className="h-4 w-4 animate-spin" /> Checking your invite…
             </p>
           )}
 
@@ -123,7 +124,7 @@ function JoinRoomPage() {
 
           {state === "joining" && (
             <p className="flex items-center justify-center gap-2 text-sm text-foreground/60">
-              <Loader2 className="h-4 w-4 animate-spin" /> Adding you to the room…
+              <Spinner className="h-4 w-4 animate-spin" /> Adding you to the room…
             </p>
           )}
 

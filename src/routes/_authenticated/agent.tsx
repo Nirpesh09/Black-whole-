@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { Bell, ChevronDown, Crown, PanelLeft, Plug } from "lucide-react";
+import { Spinner } from "@/components/ui/spinner";
 import { WarpWordmark } from "@/components/WarpLogo";
 import { AgentSidebar } from "@/components/agent/AgentSidebar";
 import { AgentProvider } from "@/components/agent/agent-context";
@@ -104,7 +105,7 @@ function AgentShell() {
     return (
       <main className="flex min-h-screen items-center justify-center bg-[#F7F5F1]">
         <div className="flex flex-col items-center gap-4">
-          <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#E4DFD6] border-t-[#2F5BFF]" />
+          <Spinner />
         </div>
       </main>
     );

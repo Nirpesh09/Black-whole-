@@ -3,13 +3,13 @@ import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import {
   History,
-  Loader2,
   RotateCcw,
   Trash2,
   X,
   Check,
   FileStack,
 } from "lucide-react";
+import { Spinner } from "@/components/ui/spinner";
 import {
   listCheckpoints,
   getCheckpoint,
@@ -169,7 +169,7 @@ export function CheckpointHistory({
             <div className="flex-1 overflow-y-auto px-5 py-4">
               {loading ? (
                 <div className="flex items-center justify-center gap-2 py-12 text-sm text-white/40">
-                  <Loader2 className="h-4 w-4 animate-spin" /> Loading checkpoints…
+                  <Spinner className="h-4 w-4 animate-spin" /> Loading checkpoints…
                 </div>
               ) : rows.length === 0 ? (
                 <div className="flex flex-col items-center gap-2 py-12 text-center">
@@ -248,7 +248,7 @@ export function CheckpointHistory({
                                 >
                                   {restoring === row.id ? (
                                     <>
-                                      <Loader2 className="h-3.5 w-3.5 animate-spin" /> Restoring…
+                                      <Spinner className="h-3.5 w-3.5 animate-spin" /> Restoring…
                                     </>
                                   ) : (
                                     <>

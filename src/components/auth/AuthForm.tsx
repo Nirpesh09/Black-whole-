@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Eye, EyeOff, Loader2, Check } from "lucide-react";
+import { Eye, EyeOff, Check } from "lucide-react";
+import { Spinner } from "@/components/ui/spinner";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable/index";
 import { PasswordStrength } from "@/components/auth/PasswordStrength";
@@ -396,7 +397,7 @@ export function AuthForm({ redirectTo = "/dashboard" }: { redirectTo?: string })
             disabled={googleLoading}
             className="auth-oauth flex w-full items-center justify-center gap-2.5 px-4 py-3 text-sm font-medium disabled:opacity-60"
           >
-            {googleLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <GoogleIcon />}
+            {googleLoading ? <Spinner className="h-4 w-4 animate-spin" /> : <GoogleIcon />}
             Google
           </button>
           <button
@@ -512,7 +513,7 @@ export function AuthForm({ redirectTo = "/dashboard" }: { redirectTo?: string })
               </>
             ) : loading ? (
               <>
-                <Loader2 className="h-4 w-4 animate-spin" />{" "}
+                <Spinner className="h-4 w-4 animate-spin" />{" "}
                 {mode === "signin" ? "Signing in…" : "Creating account…"}
               </>
             ) : mode === "signin" ? (

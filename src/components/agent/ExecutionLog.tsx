@@ -3,7 +3,6 @@ import { motion, AnimatePresence } from "framer-motion";
 import {
   Check,
   X,
-  Loader2,
   Search,
   ChevronDown,
   ChevronRight,
@@ -13,6 +12,7 @@ import {
   Database,
   Sparkles,
 } from "lucide-react";
+import { Spinner } from "@/components/ui/spinner";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type AnyPart = any;
@@ -194,7 +194,7 @@ export function ExecutionLog({
         ) : errored && allDone ? (
           <X className="h-3.5 w-3.5 shrink-0" style={{ color: ERROR_TO }} />
         ) : (
-          <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" style={{ color: "#E4E4E7" }} />
+          <Spinner className="h-3.5 w-3.5 shrink-0 animate-spin" style={{ color: "#E4E4E7" }} />
         )}
         <span className="flex-1 font-medium" style={{ color: "#F4F4F5" }}>
           {summary}
@@ -372,7 +372,7 @@ function StepAnimation({ kind, status }: { kind: StepKind; status: Status }) {
       icon = <DataPulse color={color} />;
       break;
     default:
-      icon = <Loader2 className="h-3.5 w-3.5 animate-spin" style={{ color }} />;
+      icon = <Spinner className="h-3.5 w-3.5 animate-spin" style={{ color }} />;
   }
   return (
     <span className="flex items-center gap-1.5">

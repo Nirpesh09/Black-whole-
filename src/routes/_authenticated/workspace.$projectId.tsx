@@ -8,7 +8,6 @@ import {
   Code2,
   Crosshair,
   Eye,
-  Loader2,
   Rocket,
   Github,
   ExternalLink,
@@ -27,6 +26,7 @@ import {
   Smartphone,
   Gamepad2,
   Settings,} from "lucide-react";
+import { Spinner } from "@/components/ui/spinner";
 import { ShareDialog } from "@/components/workspace/ShareDialog";
 import { CosmicLogo } from "@/components/cosmic/cosmic-logo";
 import { WarpWordmark } from "@/components/WarpLogo";
@@ -1031,7 +1031,7 @@ function PublishDialog({
               className="flex w-full items-center justify-center gap-2 rounded-lg bg-primary py-3 font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {loading ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
+                <Spinner className="h-4 w-4 animate-spin" />
               ) : (
                 <Rocket className="h-4 w-4" />
               )}

@@ -2,7 +2,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
-import { Loader2, TerminalSquare } from "lucide-react";
+import { TerminalSquare } from "lucide-react";
+import { Spinner } from "@/components/ui/spinner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { runSuperagentCommand, type CommandRun } from "@/lib/superagent-commands.functions";
@@ -105,7 +106,7 @@ function CommandsPage() {
             disabled={run.isPending || !command.trim()}
             className="replit-run-btn flex items-center justify-center gap-2 rounded-lg px-5 py-2.5 text-xs font-bold disabled:opacity-50"
           >
-            {run.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
+            {run.isPending ? <Spinner className="h-3.5 w-3.5 animate-spin" /> : null}
             {run.isPending ? "Executing…" : "Execute"}
           </button>
         </form>

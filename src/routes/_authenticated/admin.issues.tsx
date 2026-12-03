@@ -2,7 +2,8 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Loader2, Check, X, Mail, ChevronDown, Flag, Clock, CheckCircle2, XCircle } from "lucide-react";
+import { Check, X, Mail, ChevronDown, Flag, Clock, CheckCircle2, XCircle } from "lucide-react";
+import { Spinner } from "@/components/ui/spinner";
 import { amIAdmin } from "@/lib/admin.functions";
 import {
   listIssueReports,
@@ -238,7 +239,7 @@ function ReportCard({
               className="inline-flex items-center gap-1.5 rounded-lg px-4 py-1.5 text-xs font-semibold text-white disabled:opacity-60"
               style={{ background: "#6366F1" }}
             >
-              {busy === "email" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Mail className="h-3.5 w-3.5" />}
+              {busy === "email" ? <Spinner className="h-3.5 w-3.5 animate-spin" /> : <Mail className="h-3.5 w-3.5" />}
               Send via Resend
             </button>
             <button onClick={() => setShowEmail(false)} className="rounded-lg border px-3 py-1.5 text-xs" style={{ borderColor: "#C7D2FE", color: "#6B6B6B" }}>
@@ -305,7 +306,7 @@ function AdminIssuesPage() {
   if (isAdmin === null) {
     return (
       <div className="flex min-h-[50vh] items-center justify-center">
-        <Loader2 className="h-6 w-6 animate-spin" style={{ color: "#6366F1" }} />
+        <Spinner className="h-6 w-6 animate-spin" style={{ color: "#6366F1" }} />
       </div>
     );
   }
@@ -353,7 +354,7 @@ function AdminIssuesPage() {
 
       {loading ? (
         <div className="flex justify-center py-16">
-          <Loader2 className="h-6 w-6 animate-spin" style={{ color: "#6366F1" }} />
+          <Spinner className="h-6 w-6 animate-spin" style={{ color: "#6366F1" }} />
         </div>
       ) : reports.length === 0 ? (
         <div className="rounded-2xl border p-12 text-center" style={{ borderColor: "#E5E5E0", background: "#FAFAF8" }}>

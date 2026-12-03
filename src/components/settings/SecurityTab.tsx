@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Loader2, ShieldCheck, ShieldAlert, Copy, Fingerprint } from "lucide-react";
+import { ShieldCheck, ShieldAlert, Copy, Fingerprint } from "lucide-react";
+import { Spinner } from "@/components/ui/spinner";
 import { startRegistration } from "@simplewebauthn/browser";
 import {
   listMyBiometrics,
@@ -245,7 +246,7 @@ export function SecurityTab() {
         />
         <PasswordStrength password={password} />
         <Button className="mt-4" onClick={savePassword} disabled={!password || savingPassword}>
-          {savingPassword ? <Loader2 className="h-4 w-4 animate-spin" /> : "Update password"}
+          {savingPassword ? <Spinner className="h-4 w-4 animate-spin" /> : "Update password"}
         </Button>
       </section>
     </div>
@@ -325,7 +326,7 @@ function BiometricSection() {
         </ul>
       )}
       <Button className="mt-4" onClick={add} disabled={busy}>
-        {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : "Add this device"}
+        {busy ? <Spinner className="h-4 w-4 animate-spin" /> : "Add this device"}
       </Button>
     </section>
   );

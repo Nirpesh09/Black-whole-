@@ -2,7 +2,8 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { toast } from "sonner";
-import { Check, Loader2 } from "lucide-react";
+import { Check } from "lucide-react";
+import { Spinner } from "@/components/ui/spinner";
 import { completeOnboarding } from "@/lib/security.functions";
 import { getBwTheme, applyBwTheme, type BwTheme } from "@/lib/theme";
 import { Button } from "@/components/ui/button";
@@ -146,7 +147,7 @@ function Onboarding() {
         </div>
 
         <Button type="submit" className="mt-7 w-full" disabled={!valid || saving}>
-          {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : "Start building"}
+          {saving ? <Spinner className="h-4 w-4 animate-spin" /> : "Start building"}
         </Button>
       </form>
     </div>

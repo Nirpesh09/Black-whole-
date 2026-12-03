@@ -2,7 +2,8 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Check, ExternalLink, Gift, Loader2, Plus, Search, Trash2, X } from "lucide-react";
+import { Check, ExternalLink, Gift, Plus, Search, Trash2, X } from "lucide-react";
+import { Spinner } from "@/components/ui/spinner";
 import {
   listProviderConnections,
   connectProvider,
@@ -325,7 +326,7 @@ export function ProviderModal({ open, onClose }: { open: boolean; onClose: () =>
               onClick={submit}
               className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50"
             >
-              {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
+              {busy ? <Spinner className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
               Test & connect
             </button>
             {def?.dashboard && (

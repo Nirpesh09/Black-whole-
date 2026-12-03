@@ -15,12 +15,12 @@ import {
   Plus,
   Trash2,
   Play,
-  Loader2,
   Sun,
   Moon,
   Monitor,
   Check,
 } from "lucide-react";
+import { Spinner } from "@/components/ui/spinner";
 import { supabase } from "@/integrations/supabase/client";
 import {
   getAgentConfig,
@@ -152,13 +152,6 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
   );
 }
 
-function Spinner() {
-  return (
-    <div className="flex justify-center py-10">
-      <Loader2 className="h-6 w-6 animate-spin" style={{ color: "#6366F1" }} />
-    </div>
-  );
-}
 
 function useConfig() {
   const { agentId } = useAgentContext();
@@ -247,7 +240,12 @@ function GeneralTab() {
     }
   }
 
-  if (loading) return <Spinner />;
+  if (loading)
+    return (
+      <div className="flex justify-center py-10">
+        <Spinner />
+      </div>
+    );
 
   return (
     <div className="max-w-2xl space-y-6">
@@ -394,7 +392,12 @@ function SharingTab() {
     toast.success(`Invited ${e}`);
   }
 
-  if (loading) return <Spinner />;
+  if (loading)
+    return (
+      <div className="flex justify-center py-10">
+        <Spinner />
+      </div>
+    );
 
   return (
     <div className="max-w-2xl space-y-4">
@@ -481,7 +484,12 @@ function PersonalizationTab() {
     }
   }, [config]);
 
-  if (loading) return <Spinner />;
+  if (loading)
+    return (
+      <div className="flex justify-center py-10">
+        <Spinner />
+      </div>
+    );
 
   async function save() {
     setSaving(true);
@@ -574,7 +582,12 @@ function ChannelsTab() {
     }
   }
 
-  if (loading) return <Spinner />;
+  if (loading)
+    return (
+      <div className="flex justify-center py-10">
+        <Spinner />
+      </div>
+    );
 
   return (
     <div className="max-w-2xl space-y-3">
@@ -678,7 +691,9 @@ function SecurityTab() {
         </div>
         {showLog &&
           (loading ? (
-            <Spinner />
+            <div className="flex justify-center py-10">
+              <Spinner />
+            </div>
           ) : log.length === 0 ? (
             <p className="mt-3 text-sm" style={{ color: "#9A9A94" }}>No tool calls recorded yet.</p>
           ) : (
@@ -782,7 +797,9 @@ function SecretsTab() {
         </div>
       </div>
       {loading ? (
-        <Spinner />
+        <div className="flex justify-center py-10">
+          <Spinner />
+        </div>
       ) : secrets.length === 0 ? (
         <p className="text-sm" style={{ color: "#9A9A94" }}>No secrets stored yet.</p>
       ) : (
@@ -815,7 +832,12 @@ function DeveloperTab() {
     if (config) setStatus(config.status);
   }, [config]);
 
-  if (loading || !config) return <Spinner />;
+  if (loading || !config)
+    return (
+      <div className="flex justify-center py-10">
+        <Spinner />
+      </div>
+    );
 
   async function toggleStatus() {
     const next = status === "active" ? "paused" : "active";

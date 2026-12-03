@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ExternalLink, Loader2, Triangle } from "lucide-react";
+import { ExternalLink, Triangle } from "lucide-react";
+import { Spinner } from "@/components/ui/spinner";
 import { toast } from "sonner";
 import {
   getVercelConnection,
@@ -111,7 +112,7 @@ export function VercelPublish({ projectId }: { projectId: string }) {
             disabled={busy}
             className="mt-2 flex w-full items-center justify-center gap-2 rounded-lg bg-foreground py-2 text-xs font-semibold text-background disabled:opacity-50"
           >
-            {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+            {busy && <Spinner className="h-3.5 w-3.5 animate-spin" />}
             {busy ? `Deploying… ${state ?? ""}` : "Deploy to Vercel"}
           </button>
           {url && (

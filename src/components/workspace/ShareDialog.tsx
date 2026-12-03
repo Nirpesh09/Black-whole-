@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Loader2, Mail, Trash2, UserPlus, Users } from "lucide-react";
+import { Mail, Trash2, UserPlus, Users } from "lucide-react";
+import { Spinner } from "@/components/ui/spinner";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -120,7 +121,7 @@ export function ShareDialog({
           </Select>
           <Button type="submit" disabled={inviteM.isPending || !email.trim()}>
             {inviteM.isPending ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
+              <Spinner className="h-4 w-4 animate-spin" />
             ) : (
               <UserPlus className="h-4 w-4" />
             )}

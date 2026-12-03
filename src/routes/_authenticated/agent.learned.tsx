@@ -1,7 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Brain, Check, Trash2, Pencil, Plus, Loader2 } from "lucide-react";
+import { Brain, Check, Trash2, Pencil, Plus } from "lucide-react";
+import { Spinner } from "@/components/ui/spinner";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 
@@ -101,7 +102,7 @@ function LearnedPage() {
       </div>
 
       {rows === null ? (
-        <div className="mt-10 flex justify-center"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>
+        <div className="mt-10 flex justify-center"><Spinner className="h-5 w-5 animate-spin text-muted-foreground" /></div>
       ) : (
         <>
           {pending.length > 0 && (

@@ -1,4 +1,5 @@
-import { Check, Loader2, Sparkles, Zap, Crown } from "lucide-react";
+import { Check, Sparkles, Zap, Crown } from "lucide-react";
+import { Spinner } from "@/components/ui/spinner";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { useCheckout } from "@/hooks/useCheckout";
 import { useSubscription } from "@/hooks/useSubscription";
@@ -111,7 +112,7 @@ export function PremiumModal({
                     </>
                   ) : loading && pending === plan.id ? (
                     <>
-                      <Loader2 className="h-4 w-4 animate-spin" /> Opening checkout…
+                      <Spinner className="h-4 w-4 animate-spin" /> Opening checkout…
                     </>
                   ) : (
                     <>Get {plan.name}</>
@@ -142,7 +143,7 @@ export function PremiumModal({
             className="flex shrink-0 items-center justify-center gap-2 rounded-xl border border-primary/40 bg-card px-4 py-2.5 text-sm font-semibold text-primary transition hover:bg-primary/10 disabled:opacity-60"
           >
             {loading && pending === "credit_pack" ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
+              <Spinner className="h-4 w-4 animate-spin" />
             ) : (
               <Sparkles className="h-4 w-4" />
             )}

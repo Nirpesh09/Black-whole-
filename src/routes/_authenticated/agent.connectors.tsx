@@ -2,7 +2,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Blocks, Sparkles, BarChart3, Loader2 } from "lucide-react";
+import { Blocks, Sparkles, BarChart3 } from "lucide-react";
+import { Spinner } from "@/components/ui/spinner";
 import { getEnabledSkills, setSkillEnabled } from "@/lib/agent-workspace.functions";
 import { useAgentContext } from "@/components/agent/agent-context";
 import { IconRail } from "@/components/dashboard-shell/IconRail";
@@ -137,7 +138,7 @@ function SkillsTab() {
       </p>
       {loading ? (
         <div className="flex justify-center py-12">
-          <Loader2 className="h-6 w-6 animate-spin text-zinc-500" />
+          <Spinner className="h-6 w-6 animate-spin text-zinc-500" />
         </div>
       ) : (
         <div className="grid gap-3 sm:grid-cols-2">

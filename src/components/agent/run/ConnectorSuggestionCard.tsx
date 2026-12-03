@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowRight, Loader2 } from "lucide-react";
+import { ArrowRight } from "lucide-react";
+import { Spinner } from "@/components/ui/spinner";
 import { beginGithubOAuth } from "@/lib/github.functions";
 import {
   CONNECTOR_META,
@@ -100,7 +101,7 @@ export function ConnectorSuggestionCard({
                 }}
                 className="shrink-0 rounded-lg bg-[#6366F1] px-2.5 py-1.5 text-[11.5px] font-semibold text-white transition hover:opacity-90 disabled:opacity-60"
               >
-                {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : "Connect"}
+                {busy ? <Spinner className="h-3.5 w-3.5 animate-spin" /> : "Connect"}
               </button>
             ) : (
               <Link

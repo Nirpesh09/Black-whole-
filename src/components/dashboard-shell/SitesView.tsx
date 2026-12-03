@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { Loader2, Plus, Search } from "lucide-react";
+import { Plus, Search } from "lucide-react";
+import { Spinner } from "@/components/ui/spinner";
 import {
   WEBSITE_CATEGORIES,
   WEBSITE_TEMPLATES,
@@ -138,7 +139,7 @@ export function SitesView({
         >
           <span className="flex h-12 w-12 items-center justify-center rounded-full border border-border text-foreground transition-colors group-hover:border-foreground/40 group-hover:text-foreground">
             {startingId === "scratch" ? (
-              <Loader2 className="h-5 w-5 animate-spin" />
+              <Spinner className="h-5 w-5 animate-spin" />
             ) : (
               <Plus className="h-5 w-5" />
             )}
@@ -193,7 +194,7 @@ export function SitesView({
                     {c.name} · {c.count} templates
                   </p>
                 </div>
-                {busy && <Loader2 className="h-4 w-4 shrink-0 animate-spin text-muted-foreground" />}
+                {busy && <Spinner className="h-4 w-4 shrink-0 animate-spin text-muted-foreground" />}
               </div>
             </div>
           );

@@ -6,8 +6,9 @@ import { motion, AnimatePresence } from "framer-motion";
 import {
   Wrench, KeyRound, Settings2, Database, Activity, ShieldCheck,
   Rocket, Plug, X, Plus, Pencil, Trash2, Eye, EyeOff, Copy, Check,
-  RefreshCw, Globe, Lock, ChevronRight, ExternalLink, Loader2, LogIn,
+  RefreshCw, Globe, Lock, ChevronRight, ExternalLink, LogIn,
 } from "lucide-react";
+import { Spinner } from "@/components/ui/spinner";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -447,7 +448,7 @@ function DatabaseSection({ projectId }: { projectId: string }) {
             <div className="mt-4 flex justify-end gap-2">
               <Button size="sm" variant="ghost" onClick={() => setShowDialog(false)} disabled={testing || saving}>Cancel</Button>
               <Button size="sm" onClick={doConnect} disabled={testing || saving}>
-                {(testing || saving) && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                {(testing || saving) && <Spinner className="h-3.5 w-3.5 animate-spin" />}
                 {testing ? "Testing…" : saving ? "Saving…" : "Connect"}
               </Button>
             </div>
@@ -600,12 +601,12 @@ function MonitoringSection({ projectId }: { projectId: string }) {
         <div className="rounded-lg border border-border bg-muted p-3">
           <p className="text-[11px] uppercase tracking-wide text-muted-foreground">API latency</p>
           <p className="mt-1 text-sm font-medium text-foreground">
-            {checking ? <Loader2 className="h-4 w-4 animate-spin" /> : latency !== null ? `${latency} ms` : "—"}
+            {checking ? <Spinner className="h-4 w-4 animate-spin" /> : latency !== null ? `${latency} ms` : "—"}
           </p>
         </div>
       </div>
       <Button size="sm" variant="outline" className="mt-3" onClick={ping} disabled={checking}>
-        <RefreshCw className={`h-3.5 w-3.5 ${checking ? "animate-spin" : ""}`} /> Re-check
+        {checking ? <Spinner className="h-3.5 w-3.5" /> : <RefreshCw className="h-3.5 w-3.5" />} Re-check
       </Button>
       <p className="mt-3 text-[11px] text-zinc-600">Full 24/7 monitoring runs automatically and alerts on failures.</p>
       <VisitorsCard projectId={projectId} />
@@ -630,7 +631,7 @@ function VisitorsCard({ projectId }: { projectId: string }) {
       <p className="mt-1 text-xs text-muted-foreground">Visits to your published site.</p>
       {isLoading || !data ? (
         <p className="mt-4 flex items-center gap-2 text-xs text-muted-foreground">
-          <Loader2 className="h-3.5 w-3.5 animate-spin" /> Loading visits…
+          <Spinner className="h-3.5 w-3.5 animate-spin" /> Loading visits…
         </p>
       ) : data.total === 0 ? (
         <p className="mt-4 rounded-lg border border-border bg-muted p-3 text-xs text-muted-foreground">
@@ -708,7 +709,7 @@ function SecuritySection() {
         ))}
       </div>
       <Button size="sm" variant="outline" className="mt-3" onClick={runScan} disabled={scanning}>
-        {scanning ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ShieldCheck className="h-3.5 w-3.5" />}
+        {scanning ? <Spinner className="h-3.5 w-3.5 animate-spin" /> : <ShieldCheck className="h-3.5 w-3.5" />}
         {scanning ? "Scanning…" : "Run scan"}
       </Button>
       {lastScan && <p className="mt-2 text-[11px] text-zinc-600">Last scan: {lastScan}</p>}
@@ -821,7 +822,7 @@ function PublishingSection({ projectId }: { projectId: string }) {
           <div className="mt-1.5 flex gap-2">
             <Input value={domain} onChange={(e) => setDomain(e.target.value)} placeholder="www.example.com" className="bg-muted font-mono text-xs" />
             <Button size="sm" onClick={() => void saveDomain()} disabled={savingDomain}>
-              {savingDomain ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
+              {savingDomain ? <Spinner className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
             </Button>
           </div>
           {savedDomain && (
@@ -845,7 +846,7 @@ function PublishingSection({ projectId }: { projectId: string }) {
               <div className="mt-3 flex items-center gap-2">
                 <Button size="sm" variant="outline" onClick={() => void verifyDns()} disabled={dns.state === "checking"}>
                   {dns.state === "checking" ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    <Spinner className="h-3.5 w-3.5 animate-spin" />
                   ) : (
                     <RefreshCw className="h-3.5 w-3.5" />
                   )}

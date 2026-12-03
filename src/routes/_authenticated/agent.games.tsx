@@ -8,7 +8,6 @@ import {
   ArrowUpRight,
   ChevronDown,
   Gamepad2,
-  Loader2,
   Play,
   Plus,
   RefreshCw,
@@ -17,6 +16,7 @@ import {
   Trophy,
   PenLine,
 } from "lucide-react";
+import { Spinner } from "@/components/ui/spinner";
 import {
   createGameProject,
   listGames,
@@ -614,7 +614,7 @@ export function GameBuilderPage() {
   if (subLoading) {
     return (
       <div className="flex min-h-[60vh] items-center justify-center bg-[#111111]">
-        <Loader2 className="h-5 w-5 animate-spin text-zinc-500" />
+        <Spinner className="h-5 w-5 animate-spin text-zinc-500" />
       </div>
     );
   }
@@ -715,7 +715,7 @@ export function GameBuilderPage() {
                   aria-label="Create game"
                 >
                   {starting ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
+                    <Spinner className="h-4 w-4 animate-spin" />
                   ) : (
                     <ArrowRight className="h-4 w-4" />
                   )}
@@ -1053,7 +1053,7 @@ export function GameBuilderPage() {
                 >
                   {starting ? (
                     <>
-                      <Loader2 className="h-4 w-4 animate-spin" /> Building…
+                      <Spinner className="h-4 w-4 animate-spin" /> Building…
                     </>
                   ) : (
                     <>

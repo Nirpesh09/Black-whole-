@@ -3,7 +3,8 @@ import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Loader2, Fingerprint, ScanFace, ShieldAlert, ShieldCheck } from "lucide-react";
+import { Fingerprint, ScanFace, ShieldAlert, ShieldCheck } from "lucide-react";
+import { Spinner } from "@/components/ui/spinner";
 import { startRegistration, startAuthentication } from "@simplewebauthn/browser";
 import {
   startBiometricRegistration,
@@ -256,7 +257,7 @@ function SecureAdminAccess() {
     return (
       <Shell>
         <p className="flex items-center gap-2 text-sm text-[#6B6B6B]">
-          <Loader2 className="h-4 w-4 animate-spin" /> Checking access…
+          <Spinner className="h-4 w-4 animate-spin" /> Checking access…
         </p>
       </Shell>
     );
@@ -329,7 +330,7 @@ function SecureAdminAccess() {
           autoComplete="one-time-code"
         />
         <Button className="mt-3 w-full" onClick={submitEmailCode} disabled={busy || emailCode.length < 4}>
-          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : "Verify"}
+          {busy ? <Spinner className="h-4 w-4 animate-spin" /> : "Verify"}
         </Button>
       </Shell>
     );
@@ -380,7 +381,7 @@ function SecureAdminAccess() {
             }}
           />
           <Button className="w-full" onClick={submitCode} disabled={busy || code.length < 6}>
-            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : "Unlock with code"}
+            {busy ? <Spinner className="h-4 w-4 animate-spin" /> : "Unlock with code"}
           </Button>
         </div>
       ) : (
@@ -416,7 +417,7 @@ function SecureAdminAccess() {
           onClick={enrolDevice}
           disabled={busy || support?.ready === false}
         >
-          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : (<><Fingerprint className="mr-2 h-4 w-4" /> Scan face or fingerprint</>)}
+          {busy ? <Spinner className="h-4 w-4 animate-spin" /> : (<><Fingerprint className="mr-2 h-4 w-4" /> Scan face or fingerprint</>)}
         </Button>
         {NotSupported}
         {CodeFallback}
@@ -436,7 +437,7 @@ function SecureAdminAccess() {
         onClick={verifyDevice}
         disabled={busy || support?.ready === false}
       >
-        {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : (<><Fingerprint className="mr-2 h-4 w-4" /> Verify and open console</>)}
+        {busy ? <Spinner className="h-4 w-4 animate-spin" /> : (<><Fingerprint className="mr-2 h-4 w-4" /> Verify and open console</>)}
       </Button>
       {NotSupported}
       <p className="mt-3 text-center text-[11px] text-[#94a3b8]">

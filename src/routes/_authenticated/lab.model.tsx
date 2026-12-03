@@ -2,7 +2,8 @@ import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { FlaskConical, Sparkles, Loader2, ExternalLink } from "lucide-react";
+import { FlaskConical, Sparkles, ExternalLink } from "lucide-react";
+import { Spinner } from "@/components/ui/spinner";
 import { getModelRuns, type ModelRun } from "@/lib/model-lab.functions";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -185,7 +186,7 @@ function ModelLab() {
               disabled={busy || !prompt.trim()}
               className="flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50"
             >
-              {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+              {busy ? <Spinner className="h-4 w-4 animate-spin" /> : null}
               {busy ? "Thinking…" : "Send"}
             </button>
             <a
