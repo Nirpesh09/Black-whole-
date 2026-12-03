@@ -10,6 +10,18 @@
 --   select proname, proacl from pg_proc where proname = 'increment_game_plays';
 --     -- anon must be absent from the ACL
 --
+-- NOTE (2026-12-03): the watcher policy drops in section 2 are guarded by
+-- DO blocks that check information_schema.tables first. The live DB has no
+-- visitor_sessions table, so a bare DROP POLICY errors with 42P01
+-- (relation does not exist) and aborts the whole migration — DROP POLICY
+-- IF EXISTS only guards a missing policy, not a missing table. The guards
+-- make this migration genuinely idempotent; re-running it is safe.
+-- Also (2026-12-03): the storage policies compare owner to
+-- auth.uid()::text, but on the live DB storage.objects.owner is a uuid
+-- column, so uuid = text errors with 42883 — owner is now compared to
+-- auth.uid() directly. And storage.foldername(name) returns text[], so
+-- the avatars policy now compares it to ARRAY[auth.uid()::text].
+--
 -- 1. issue_reports_public (4.5, Medium): the view was security_invoker =
 --    false with SELECT granted to anon, so any unauthenticated visitor
 --    could read every issue report. Recreate it invoker-side (the
@@ -56,8 +68,8 @@ GRANT SELECT ON public.issue_reports_public TO service_role;
 
 -- ── 2. Watcher: drop the unauthenticated INSERT policies ─────────────────
 
-DROP POLICY IF EXISTS "watcher_public_insert_sessions" ON public.visitor_sessions;
-DROP POLICY IF EXISTS "watcher_public_insert_errors" ON public.watcher_errors;
+DO $$ BEGIN IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'visitor_sessions') THEN DROP POLICY IF EXISTS "watcher_public_insert_sessions" ON public.visitor_sessions; END IF; END $$;
+DO $$ BEGIN IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'watcher_errors') THEN DROP POLICY IF EXISTS "watcher_public_insert_errors" ON public.watcher_errors; END IF; END $$;
 
 -- ── 3. increment_game_plays: authenticated callers only ──────────────────
 
@@ -72,8 +84,8 @@ CREATE POLICY "Users upload their own avatars"
   TO authenticated
   WITH CHECK (
     bucket_id = 'avatars'
-    AND owner = auth.uid()::text
-    AND storage.foldername(name) = auth.uid()::text
+    AND owner = auth.uid()
+    AND storage.foldername(name) = ARRAY[auth.uid()::text]
   );
 
 DROP POLICY IF EXISTS "Users upload their own screenshots" ON storage.objects;
@@ -82,7 +94,7 @@ CREATE POLICY "Users upload their own screenshots"
   TO authenticated
   WITH CHECK (
     bucket_id = 'screenshots'
-    AND owner = auth.uid()::text
+    AND owner = auth.uid()
     AND (string_to_array(name, '/'))[1] IN ('agent', 'browser')
     AND (string_to_array(name, '/'))[2] = auth.uid()::text
   );
