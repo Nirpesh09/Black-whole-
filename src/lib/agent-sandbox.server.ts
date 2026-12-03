@@ -453,6 +453,17 @@ export function projectRoot(): string {
   return PROJECT_ROOT;
 }
 
+/**
+ * POSIX single-quote a value for the sandbox shell. Security (warning,
+ * 2026-12-03): the old fallback commands used ${JSON.stringify(abs)} —
+ * double quotes still allow `$(...)` and backtick substitution, so a
+ * crafted path could run commands inside the sandbox. Single quotes
+ * allow no substitution at all.
+ */
+function shellQuote(value: string): string {
+  return `'${value.replace(/'/g, `'\\''`)}'`;
+}
+
 /** Read a file that lives on the machine (build output, generated assets). */
 export async function readSandboxFile(
   sandbox: Sbx,
@@ -465,7 +476,7 @@ export async function readSandboxFile(
   if (typeof sandbox.files.read !== "function") {
     const res = await runInSandbox({
       session: { sandbox, sandboxId: sandbox.sandboxId, reused: true, synced: false },
-      command: `head -c ${maxBytes} ${JSON.stringify(abs)}`,
+      command: `head -c ${maxBytes} ${shellQuote(abs)}`,
     });
     if (res.exitCode !== 0) return { path: abs, error: res.stderr || `Could not read ${abs}.` };
     return { path: abs, content: res.stdout, truncated: res.truncated };
@@ -507,7 +518,7 @@ export async function listSandboxDir(
   }
   const res = await runInSandbox({
     session: { sandbox, sandboxId: sandbox.sandboxId, reused: true, synced: false },
-    command: `ls -1Ap ${JSON.stringify(abs)} 2>/dev/null`,
+    command: `ls -1Ap ${shellQuote(abs)} 2>/dev/null`,
   });
   if (res.exitCode !== 0) return { path: abs, error: res.stderr || `Could not list ${abs}.` };
   return {

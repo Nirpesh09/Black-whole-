@@ -86,3 +86,47 @@ Lovable's `query_database` needs a `projects:write` scope the current
 connection does not have. If they were applied, the scanner should clear
 those findings on its next scan after this change is published; if not,
 apply them with the steps above.
+
+## Re-check (3 Dec 2026, ~15:45 IST) — fresh scan still lists all 16
+
+Lovable ran a FRESH scan (last run 3:00:49 PM IST) after the 06a27907
+publish and still lists all 16 findings (Critical 6, Warning 10),
+unchanged in titles/counts. 15 of 16 are marked "Outdated finding"; the
+Critical warp-master finding has no Outdated badge in the list view
+(its detail dialog still says Status "Outdated"). Every finding was
+re-verified against the code at head `378de922` before changing
+anything. Lyra's `d0c0f26b` (public studio) and the strip-logos push
+(`378de922`) did not touch the fixed code. Newly found in this round:
+
+| # | Finding | Verdict |
+|---|---|---|
+| C1 | Any signed-in user can run paid Superagent commands | **Still fixed in code (no change).** `runSuperagentCommand` gates on `resolveUserPlan()` (subscriptions only, fail-closed) + admin role. |
+| C2 | Submitted text can change DB queries / run commands (warp-master, 8 paths) | **Hardened further in this change.** The 3 Dec gate is real (all 4 exported fns call `assertOwner` → `requireStaff(super_admin)` + live admin-portal grant; the only caller is the authenticated route). But three reachable holes remained: (1) `list_files` ran `find ${dir}` in a shell — a dir starting with `-` (`-exec id {} +`, `-delete`) was parsed as a find expression; listing is now pure Node, no shell. (2) `git commit -m ${JSON.stringify(msg)}` ran through a shell, where `$(...)`/backticks still execute inside double quotes — all git/npm calls now go through `execFile` with argv (`runFile`), no shell. (3) `write_file`/`delete_file` could overwrite the auth gate itself — `src/lib/staff.server.ts` and `src/lib/admin-session.server.ts` are now in `AUTH_PROTECTED_FILES`. (4) Paths were confined only lexically — `assertPathInsideRoot` now also checks the realpath, so symlinks cannot escape the root. `run_shell`/`run_sql` remain admin-only by design: the scanner will likely keep flagging those two patterns because it cannot prove the runtime gate. |
+| C3 | Anyone can see private project prompts | **Still fixed in code (no change).** `getShowcase` no longer fetches or returns prompts. |
+| C4 | Staff privileges through a false email | **Still fixed in code (no change).** `respondToInvite` requires `verifiedMembershipEmail()` and only ever sets status/user_id/accepted_at (never role); `grantAdmin` is owner-only. The 0025 migration must still be applied live to close the direct-client path. |
+| C5 | Server can be made to visit any website (SSRF) | **Still fixed in code (no change).** Every redirect hop is re-validated through `safeWebsiteUrl`. |
+| C6 | Self-assign paid plans on profiles | **Still fixed in code (no change).** No plan gate reads `profiles.plan` anymore except the removed games fallback (see W9). DB freeze still needs live apply (step 1 above). |
+| W1 | Private project snapshots readable by another user | **Already fixed in code (no change).** `getCheckpoint` filters `user_id = caller`, and the 0001 RLS policy is user-scoped (`auth.uid() = user_id`). |
+| W2 | Former collaborators can still read their own messages | **Needs live apply only (no code change).** Migration 0027 exists (drizzle + identical Supabase mirror); it has not been applied live. Step 4 above. |
+| W3 | Anyone can inflate public game play counts | **Still mitigated in code (no change).** `incrementGamePlays` is per-IP throttled (60/min); the anon RPC grant revoke lives in `20261115000003` (step 3 above). Residual: distributed inflation at 60/min/IP. |
+| W4 | Checkout redirect to arbitrary subdomains | **Still fixed in code (no change).** `safeReturn` allow-lists only `blackwhole.online`, its subdomains, and the project's own preview host. Still needs the edge-function redeploy (step 5 above). |
+| W5 | Signed-in user can read files outside their project | **Hardened further in this change.** `resolveSandboxPath` confinement confirmed. The `head`/`ls` fallback commands used `${JSON.stringify(abs)}` — double quotes still allow `$(...)`/backtick substitution, so a crafted path could run commands inside the sandbox; both now use POSIX single-quote escaping (`shellQuote`). |
+| W6 | Markup injection into watcher alert emails | **Still fixed in code (no change).** `escapeHtml` verified as a real escaper; all three alert call sites escape caller-supplied values. |
+| W7 | Maintenance access with a false owner email | **Still fixed in code (no change).** The static `?key=` bypass is gone; minting requires a Supabase-verified owner Bearer token. |
+| W8 | Model-role history injection into Gemini prompt | **Still fixed in code (no change).** All caller history is delivered as `user` turns. |
+| W9 | Past-due users can create paid game projects | **Fixed further in this change (code).** The gate required a paid plan AND live status, but it still fell back to `profiles.plan` when the user had NO subscription row — and that column was client-writable before the freeze, which has not been verified as applied live. Any user without a subscription row could set plan='pro' from devtools and build paid games. The fallback is removed: the gate now reads `subscriptions` only, like `resolveUserPlan` everywhere else. No legitimate grant is lost — the admin console's "Make Pro" (`ownerSetUserPlan`) already mirrors every grant into a live `subscriptions` row. |
+| W10 | Signed-in user can set the model's instructions | **Still fixed in code (no change).** Caller `system` messages are dropped; only the fixed platform policy is used. |
+
+### Honest note on the scanner
+
+Fixing code does not guarantee Lovable's list clears. The scanner is
+static: it flags the *patterns* (`exec` with interpolated input, raw
+SQL, `profiles.plan` reads) and cannot verify runtime gates
+(`assertOwner` + live admin-portal grant) or that a migration was
+applied to the live database. After this change is published, the
+remaining live steps are still 1–5 above, then a fresh "Run checks".
+Expect C2 (and possibly the migration-backed W2/W3/C4/C6 items, if the
+SQL is still unapplied live) to keep appearing until those live steps
+are done — and C2's `run_shell`/`run_sql` may keep appearing even
+after, because those two actions are the owner's tool working as
+designed, behind the owner-only gate.

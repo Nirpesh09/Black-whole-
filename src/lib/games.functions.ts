@@ -168,11 +168,16 @@ export const createGameProject = createServerFn({ method: "POST" })
     // as paid (`status === "active"` alone) and treated a `plan === "pro"`
     // row as paid without checking status, so past-due / canceled Pro
     // users could still build paid games. A paid plan now requires BOTH
-    // a paid plan name AND a live status. The profiles.plan fallback is
-    // only consulted when the user has NO subscription row at all (the
-    // admin console's "Make Pro" writes profiles.plan directly); a user
-    // WITH a subscription row cannot bypass a past-due/canceled status
-    // through profiles.plan, which was client-writable before the freeze.
+    // a paid plan name AND a live status, read ONLY from `subscriptions`
+    // — the same source as resolveUserPlan everywhere else.
+    // Security (critical, 2026-12-03): the previous code fell back to
+    // `profiles.plan` when the user had no subscription row at all. That
+    // column was client-writable before the plan-freeze migration, and
+    // the freeze has not been verified as applied live — so any user
+    // without a subscription row could set plan='pro' from devtools and
+    // build paid games. The fallback is removed: the admin console's
+    // "Make Pro" (ownerSetUserPlan) already mirrors every grant into a
+    // live `subscriptions` row, so no legitimate grant needs it.
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     {
       const { data: sub } = await supabaseAdmin
@@ -183,19 +188,8 @@ export const createGameProject = createServerFn({ method: "POST" })
       const planName = String(sub?.plan ?? "").toLowerCase();
       const status = String(sub?.status ?? "").toLowerCase();
       const live = status === "active" || status === "trialing";
-      let paid =
+      const paid =
         (planName === "pro" || planName === "premium" || planName === "ultra") && live;
-      // Fallback: the admin console ("Make Pro") writes profiles.plan directly.
-      // Only when there is no subscription row at all.
-      if (!paid && !sub) {
-        const { data: profile } = await supabaseAdmin
-          .from("profiles")
-          .select("plan")
-          .eq("id", userId)
-          .maybeSingle();
-        const p = String(profile?.plan ?? "").toLowerCase();
-        paid = p === "pro" || p === "premium" || p === "ultra";
-      }
       if (!paid) throw new Error("PRO_REQUIRED");
     }
 

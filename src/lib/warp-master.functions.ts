@@ -2,6 +2,36 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 import path from "node:path";
+import { execFile } from "node:child_process";
+import { realpathSync } from "node:fs";
+import { promisify } from "node:util";
+
+const execFileAsync = promisify(execFile);
+
+// Run a program WITHOUT a shell: arguments are passed verbatim, so no
+// interpolated value can ever be interpreted as shell syntax ($(), backticks,
+// `;`, `|`, ...). Security (critical, 2026-12-03): `git commit -m
+// ${JSON.stringify(msg)}` used to run through a shell, and inside double
+// quotes `$()` and backticks still execute — a commit message (or a file
+// path, or a package name) could run commands. Every git/npm invocation
+// in this file goes through runFile now.
+async function runFile(
+  file: string,
+  args: string[],
+  timeout = 120_000,
+): Promise<{ ok: boolean; out: string }> {
+  try {
+    const r = await execFileAsync(file, args, {
+      cwd: process.cwd(),
+      timeout,
+      maxBuffer: 20 * 1024 * 1024,
+    });
+    return { ok: true, out: `${r.stdout}${r.stderr}` };
+  } catch (err: unknown) {
+    const e = err as { stdout?: string; stderr?: string; message?: string };
+    return { ok: false, out: `${e.stdout ?? ""}${e.stderr ?? e.message ?? ""}` };
+  }
+}
 
 type OwnerRpcClient = {
   rpc: (fn: "is_owner", args: { _user_id: string }) => PromiseLike<{ data: boolean | null }>;
@@ -47,6 +77,12 @@ type JsonValue = string | number | boolean | null | JsonValue[] | { [k: string]:
 const AUTH_PROTECTED_FILES = [
   "src/lib/warp-master.functions.ts",
   "src/lib/admin.functions.ts",
+  // The auth gate itself: requireStaff (role) and hasValidGrant (live
+  // admin-portal grant) live here. Overwriting either file would remove
+  // the check that keeps this whole tool owner-only, so they are protected
+  // exactly like the files above.
+  "src/lib/staff.server.ts",
+  "src/lib/admin-session.server.ts",
 ];
 
 // Shell patterns that would tamper with the auth boundary
@@ -55,7 +91,12 @@ const AUTH_PROTECTED_SHELL_PATTERNS = [
   /\bsed\b[\s\S]*admin\.functions/,
   /\brm\b[\s\S]*warp-master\.functions/,
   /\brm\b[\s\S]*admin\.functions/,
+  /\bsed\b[\s\S]*staff\.server/,
+  /\bsed\b[\s\S]*admin-session\.server/,
+  /\brm\b[\s\S]*staff\.server/,
+  /\brm\b[\s\S]*admin-session\.server/,
   /assertOwner/,
+  /requireStaff/,
   /amIOwner/,
 ];
 
@@ -89,16 +130,46 @@ function checkProtectedBoundary(plan: WarpMasterPlan) {
 // calls (`find ${dir}`, `npm install ${name}`, `git reset --hard ${hash}`,
 // `fs.readFile(path)`), so a crafted plan could change database queries,
 // run commands, or read/overwrite/delete server files outside the
-// project. Validate every interpolated value before execution:
-// file paths stay inside the project root, package names match npm's
-// name grammar, and rollback hashes are hex SHAs. run_shell / run_sql
-// stay admin-only by design (assertOwner) and are not validated here.
+// project. The shell interpolations are now gone (list_files is pure
+// Node, git/npm go through execFile with no shell — see runFile), and
+// every path is confined to the project root, including through
+// symlinks. run_shell / run_sql stay admin-only by design (assertOwner)
+// and are not validated here.
 function assertPathInsideRoot(filePath: string | null | undefined, what: string): void {
   if (!filePath) throw new Error(`Specify a ${what}.`);
   const root = path.resolve(process.cwd());
   const abs = path.resolve(root, filePath);
   if (abs !== root && !abs.startsWith(root + path.sep)) {
     throw new Error(`${what} must stay inside the project (${filePath}).`);
+  }
+  // Symlink escape: a path inside the project may be (or sit under) a
+  // symlink pointing outside it, and path.resolve does not see that.
+  // Resolve the real path — of the file itself when it exists, else of
+  // the nearest existing ancestor plus the remaining segments — and
+  // require that to stay inside the real project root too. Fail closed
+  // on any resolution error other than "does not exist yet".
+  const realRoot = realpathSync(root);
+  let cur = abs;
+  const rest: string[] = [];
+  for (;;) {
+    try {
+      const real = realpathSync(cur);
+      const resolved = rest.length ? path.join(real, ...rest) : real;
+      if (resolved !== realRoot && !resolved.startsWith(realRoot + path.sep)) {
+        throw new Error(`${what} must stay inside the project (${filePath}).`);
+      }
+      return;
+    } catch (e) {
+      const code = (e as NodeJS.ErrnoException)?.code;
+      if (code === "ENOENT") {
+        const parent = path.dirname(cur);
+        if (parent === cur) return; // Filesystem root: lexical check above already passed.
+        rest.unshift(path.basename(cur));
+        cur = parent;
+        continue;
+      }
+      throw new Error(`${what} must stay inside the project (${filePath}).`);
+    }
   }
 }
 
@@ -727,19 +798,25 @@ Fix every error. ${EDIT_RULES}`);
   }
 
   // 6. Commit + push only the touched files
-  const paths = [...touched].map((p) => JSON.stringify(p)).join(" ");
+  // No shell (see runFile): the old steps interpolated JSON.stringify'd
+  // paths and the LLM-written summary into `git commit -m "..."`, where
+  // `$(...)` and backticks still execute inside double quotes.
   const msg = `Black Whole Master: ${(first.summary || request).slice(0, 120)}`;
-  const steps = [`git add -A -- ${paths}`, `git commit -m ${JSON.stringify(msg)}`, "git push origin HEAD"];
+  const steps: Array<[string, string[]]> = [
+    ["git", ["add", "-A", "--", ...touched]],
+    ["git", ["commit", "-m", msg]],
+    ["git", ["push", "origin", "HEAD"]],
+  ];
   let gitOk = true;
-  for (const cmd of steps) {
-    const r = await sh(cmd, 90_000);
-    log.push(`$ ${cmd}\n${r.out.trim()}`);
+  for (const [file, args] of steps) {
+    const r = await runFile(file, args, 90_000);
+    log.push(`$ ${file} ${args.join(" ")}\n${r.out.trim()}`);
     if (!r.ok) {
       gitOk = false;
       break;
     }
   }
-  const hash = (await sh("git rev-parse HEAD", 10_000)).out.trim();
+  const hash = (await runFile("git", ["rev-parse", "HEAD"], 10_000)).out.trim();
 
   return {
     action: "implement_change",
@@ -1221,18 +1298,37 @@ export const executeWarpMasterPlan = createServerFn({ method: "POST" })
       // ── File: list ───────────────────────────────────────────────────────
       case "list_files": {
         const dir = plan.file_path ?? ".";
-        const { exec } = await import("child_process");
-        const { promisify } = await import("util");
-        const execAsync = promisify(exec);
-        const { stdout } = await execAsync(`find ${dir} -maxdepth 3 -not -path '*/node_modules/*' -not -path '*/.git/*' | sort | head -200`, {
-          timeout: 15000,
-          cwd: process.cwd(),
-        });
+        // Security (critical, 2026-12-03): the old code ran
+        // `find ${dir} -maxdepth 3 ...` in a shell. A directory starting
+        // with `-` (`-exec id {} +`, `-delete`) was parsed by find as an
+        // expression, not a path — command execution through the dir
+        // parameter (`+` is a valid -exec terminator and was not blocked).
+        // Listing is now pure Node: no shell, no find, no interpolation.
+        const fs = await import("fs/promises");
+        const absDir = path.resolve(process.cwd(), dir);
+        const found: string[] = [];
+        const walk = async (d: string, depth: number): Promise<void> => {
+          if (found.length >= 5000) return;
+          let entries;
+          try {
+            entries = await fs.readdir(d, { withFileTypes: true });
+          } catch {
+            return;
+          }
+          for (const e of entries) {
+            if (found.length >= 5000) break;
+            if (e.name === "node_modules" || e.name === ".git") continue;
+            const rel = path.relative(absDir, path.join(d, e.name)).split(path.sep).join("/");
+            found.push(rel);
+            if (e.isDirectory() && depth < 3) await walk(path.join(d, e.name), depth + 1);
+          }
+        };
+        await walk(absDir, 1);
         result = {
           action: "list_files",
           ok: true,
           summary: `Listed files in "${dir}".`,
-          output: stdout,
+          output: found.sort().slice(0, 200).join("\n"),
         };
         break;
       }
@@ -1377,31 +1473,12 @@ export const executeWarpMasterPlan = createServerFn({ method: "POST" })
       case "install_package":
       case "remove_package": {
         if (!plan.package_name) throw new Error("Specify a package name.");
-        const cmd =
-          plan.action === "install_package"
-            ? `npm install ${plan.package_name}`
-            : `npm uninstall ${plan.package_name}`;
-        const { exec } = await import("child_process");
-        const { promisify } = await import("util");
-        const execAsync = promisify(exec);
-        let stdout = "";
-        let stderr = "";
-        let ok = true;
-        try {
-          const out = await execAsync(cmd, {
-            timeout: 120_000,
-            cwd: process.cwd(),
-            env: process.env,
-          });
-          stdout = out.stdout;
-          stderr = out.stderr;
-        } catch (err: unknown) {
-          ok = false;
-          const e = err as { stdout?: string; stderr?: string; message?: string };
-          stdout = e.stdout ?? "";
-          stderr = e.stderr ?? e.message ?? "npm command failed";
-        }
-        const output = [stdout, stderr].filter(Boolean).join("\n").slice(0, 6000);
+        // No shell: the package name is a single argv element, so even a
+        // name that slipped past the grammar check could not inject.
+        const verb = plan.action === "install_package" ? "install" : "uninstall";
+        const r = await runFile("npm", [verb, plan.package_name], 120_000);
+        const ok = r.ok;
+        const output = r.out.slice(0, 6000);
         result = {
           action: plan.action,
           ok,
@@ -1416,36 +1493,26 @@ export const executeWarpMasterPlan = createServerFn({ method: "POST" })
       // ── Git: commit + push ───────────────────────────────────────────────
       case "git_commit_push": {
         const msg = plan.commit_message ?? "Black Whole Master update";
-        const { exec } = await import("child_process");
-        const { promisify } = await import("util");
-        const execAsync = promisify(exec);
-        const gitCmds = [
-          "git add -A",
-          `git commit -m ${JSON.stringify(msg)} --allow-empty`,
-          "git push origin HEAD --force-with-lease",
+        // No shell (see runFile): the old `git commit -m ${JSON.stringify(msg)}`
+        // ran through sh, and inside double quotes `$(...)` and backticks
+        // still execute — a commit message could run commands.
+        const gitCmds: Array<[string, string[]]> = [
+          ["git", ["add", "-A"]],
+          ["git", ["commit", "-m", msg, "--allow-empty"]],
+          ["git", ["push", "origin", "HEAD", "--force-with-lease"]],
         ];
         let output = "";
         let ok = true;
-        for (const cmd of gitCmds) {
-          try {
-            const { stdout, stderr } = await execAsync(cmd, {
-              timeout: 60_000,
-              cwd: process.cwd(),
-            });
-            output += `$ ${cmd}\n${stdout}${stderr}\n`;
-          } catch (err: unknown) {
-            const e = err as { stdout?: string; stderr?: string; message?: string };
-            output += `$ ${cmd}\nERROR: ${e.stderr ?? e.message}\n`;
+        for (const [file, args] of gitCmds) {
+          const r = await runFile(file, args, 60_000);
+          output += `$ ${file} ${args.join(" ")}\n${r.out}\n`;
+          if (!r.ok) {
             ok = false;
             break;
           }
         }
         // Get the commit hash
-        let commitHash = "";
-        try {
-          const { stdout } = await execAsync("git rev-parse HEAD", { timeout: 10_000, cwd: process.cwd() });
-          commitHash = stdout.trim();
-        } catch {}
+        const commitHash = (await runFile("git", ["rev-parse", "HEAD"], 10_000)).out.trim();
         result = {
           action: "git_commit_push",
           ok,
@@ -1461,25 +1528,18 @@ export const executeWarpMasterPlan = createServerFn({ method: "POST" })
       // ── Git: rollback ────────────────────────────────────────────────────
       case "git_rollback": {
         if (!plan.commit_hash) throw new Error("Specify a commit hash to roll back to.");
-        const { exec } = await import("child_process");
-        const { promisify } = await import("util");
-        const execAsync = promisify(exec);
+        // No shell (see runFile): the hash is validated to hex, but argv
+        // passing removes the shell from the picture entirely.
         let output = "";
         let ok = true;
-        const rollbackCmds = [
-          `git reset --hard ${plan.commit_hash}`,
-          "git push origin HEAD --force",
+        const rollbackCmds: Array<[string, string[]]> = [
+          ["git", ["reset", "--hard", plan.commit_hash]],
+          ["git", ["push", "origin", "HEAD", "--force"]],
         ];
-        for (const cmd of rollbackCmds) {
-          try {
-            const { stdout, stderr } = await execAsync(cmd, {
-              timeout: 60_000,
-              cwd: process.cwd(),
-            });
-            output += `$ ${cmd}\n${stdout}${stderr}\n`;
-          } catch (err: unknown) {
-            const e = err as { stdout?: string; stderr?: string; message?: string };
-            output += `$ ${cmd}\nERROR: ${e.stderr ?? e.message}\n`;
+        for (const [file, args] of rollbackCmds) {
+          const r = await runFile(file, args, 60_000);
+          output += `$ ${file} ${args.join(" ")}\n${r.out}\n`;
+          if (!r.ok) {
             ok = false;
             break;
           }
