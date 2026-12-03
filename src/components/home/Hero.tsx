@@ -10,11 +10,24 @@ import { ArrowDown, FileText, Info, LayoutGrid, Newspaper, User } from "lucide-r
  * grass are background layers (the same artwork, used as a backdrop only),
  * every word is real text, and every control is a real link.
  *
+ * The studio card sits the way the old design had it: it rises from behind
+ * the grass hill at the bottom of the hero. The grass layer is z-index 3,
+ * above the card (z-index 2), exactly like the old `.fld .grass` — the top
+ * ~40% of the grass artwork is transparent sky, so the card's header and
+ * stats show above the hill crest and its lower part is tucked behind the
+ * hill. The grass is pointer-events:none, so the whole card stays clickable.
+ *
  * Destinations are all real routes in this app: "/" (home), "/docs",
  * "/blog", "/about", "/auth" (sign in / start building) and "#live-studio"
  * (the working studio section directly below the hero). The old pill's
  * Instagram / Threads / X icons had no destination anywhere in the repo, so
  * the pill now holds the site's real pages instead of dead social icons.
+ *
+ * BuiltWithStrip below the hero is the infinite "Built with" strip from the
+ * old homepage. Its exact items were not found anywhere in the repo (the
+ * old landing file has no "Built with" strip; "Amazon Bedrock" appears only
+ * as a provider name), so it uses the items the user named: AWS, Amazon
+ * Bedrock, Replit, Lovable, Claude Code.
  */
 
 const SKY_URL =
@@ -26,7 +39,7 @@ const CSS = `
 .bwh{position:relative;width:100%;min-height:100svh;overflow:hidden;background:linear-gradient(180deg,#a7cbe0 0%,#c3d9ec 55%,#e7f0fc 100%);color:#141414;font-family:Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased;letter-spacing:-.01em}
 .bwh *{box-sizing:border-box}
 .bwh-sky{position:absolute;inset:0;background-image:url(${SKY_URL});background-size:cover;background-position:center top;pointer-events:none}
-.bwh-grass{position:absolute;left:0;right:0;bottom:0;height:min(42%,420px);background-image:url(${GRASS_URL});background-size:cover;background-position:center bottom;pointer-events:none}
+.bwh-grass{position:absolute;left:0;right:0;bottom:0;height:min(42%,420px);background-image:url(${GRASS_URL});background-size:cover;background-position:center bottom;pointer-events:none;z-index:3}
 .bwh-inner{position:relative;z-index:2;max-width:1120px;margin:0 auto;padding:28px 24px 56px;display:flex;flex-direction:column;align-items:center;text-align:center}
 .bwh-nav{width:100%;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
 .bwh-logo{display:flex;align-items:center;gap:10px;color:#121212;text-decoration:none;font-size:20px;font-weight:500;letter-spacing:-.04em;line-height:1}
@@ -76,8 +89,18 @@ const CSS = `
   .bwh-studio-cell .nums{gap:20px}
   .bwh-studio-head .page{display:none}
 }
-@media(prefers-reduced-motion:reduce){.bwh-cta,.bwh-studio{transition:none}}
+@media(prefers-reduced-motion:reduce){.bwh-cta,.bwh-studio{transition:none}.bws-track{animation:none}}
+.bws{overflow:hidden;background:#fdfdfd;border-bottom:1px solid #ececec;padding:20px 0;mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent);font-family:Inter,system-ui,sans-serif}
+.bws-track{display:flex;gap:56px;width:max-content;animation:bws 30s linear infinite}
+.bws:hover .bws-track{animation-play-state:paused}
+.bws-track span{font-family:Newsreader,'Times New Roman',serif;font-weight:450;letter-spacing:-.04em;font-size:26px;white-space:nowrap;color:#2a2a2a}
+.bws-track span::after{content:"✦";margin-left:56px;color:#d97757;font-size:13px;vertical-align:middle}
+.bws-track span.lab{font-family:'JetBrains Mono',monospace;font-size:11px;text-transform:uppercase;letter-spacing:.12em;color:#627e4a;align-self:center}
+.bws-track span.lab::after{content:"✦";margin-left:56px;color:#d97757;font-size:13px;vertical-align:middle}
+@keyframes bws{to{transform:translateX(-50%)}}
 `;
+
+const BUILT_WITH = ["AWS", "Amazon Bedrock", "Replit", "Lovable", "Claude Code"];
 
 export function Hero() {
   return (
@@ -189,6 +212,33 @@ export function Hero() {
         </a>
       </div>
     </section>
+  );
+}
+
+/**
+ * Infinite "Built with" strip, rendered directly below the hero (before the
+ * live studio). The track holds two identical copies of the item list and
+ * animates translateX(-50%), so the loop is seamless — the second copy takes
+ * over exactly where the first ends. Pauses on hover; disabled entirely for
+ * reduced-motion users. Same pattern as the features marquee in
+ * src/routes/index.tsx, so the two strips behave identically.
+ */
+export function BuiltWithStrip() {
+  // One copy = label + brands; the track holds two identical copies so the
+  // -50% loop is seamless.
+  const copy = [{ t: "Built with", lab: true }, ...BUILT_WITH.map((t) => ({ t, lab: false }))];
+  const items = [...copy, ...copy];
+  return (
+    <div className="bws" aria-hidden="true">
+      <style>{CSS}</style>
+      <div className="bws-track">
+        {items.map((w, i) => (
+          <span key={i} className={w.lab ? "lab" : undefined}>
+            {w.t}
+          </span>
+        ))}
+      </div>
+    </div>
   );
 }
 

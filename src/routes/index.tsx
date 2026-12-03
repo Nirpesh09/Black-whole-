@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
-import { Hero } from "@/components/home/Hero";
+import { BuiltWithStrip, Hero } from "@/components/home/Hero";
 import { LiveStudio } from "@/components/home/LiveStudio";
 import { useAuth } from "@/hooks/use-auth";
 import { isAppHost } from "@/lib/app-host";
@@ -141,6 +141,7 @@ function HomePage() {
           HTML, so on a phone it shrank into a picture and its icon pill was
           dead. The real studio below it is untouched. */}
       <Hero />
+      <BuiltWithStrip />
       <LiveStudio />
       <div ref={root} className="bwx">
         <style>{CSS}</style>
