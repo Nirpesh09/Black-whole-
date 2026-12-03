@@ -27,7 +27,20 @@ import { ArrowDown, FileText, Info, LayoutGrid, Newspaper, User } from "lucide-r
  * old homepage. Its exact items were not found anywhere in the repo (the
  * old landing file has no "Built with" strip; "Amazon Bedrock" appears only
  * as a provider name), so it uses the items the user named: AWS, Amazon
- * Bedrock, Replit, Lovable, Claude Code.
+ * Bedrock, Replit, Lovable, Claude Code. (A later commit briefly swapped the
+ * list for React / TypeScript / TanStack Start / Supabase / Lovable; the
+ * user's five are restored here, since that is the list live on the site
+ * and the one the user asked to add logos to.)
+ *
+ * Every strip item carries its brand logo. Replit and Claude Code use their
+ * official Simple Icons SVGs (cdn.simpleicons.org — verified to load).
+ * AWS, Amazon Bedrock and Lovable have no Simple Icons entry, so they use
+ * small inline marks drawn in the brands' own colours: the AWS smile arrow,
+ * layered strata for Bedrock, and Lovable's gradient heart (its real mark —
+ * an orange-to-pink-to-red-to-blue gradient heart beside the wordmark).
+ * No logo is hotlinked from a random host and no expiring URL is used.
+ * Logos bob gently on a staggered delay and lift with a soft glow on hover;
+ * all of that is disabled for prefers-reduced-motion users.
  */
 
 const SKY_URL =
@@ -88,19 +101,108 @@ const CSS = `
   .bwh-studio-grid{grid-template-columns:1fr}
   .bwh-studio-cell .nums{gap:20px}
   .bwh-studio-head .page{display:none}
+  .bws{padding:14px 0}
+  .bws-track{gap:36px}
+  .bws-track>span{font-size:20px}
+  .bws-logo img,.bws-logo svg{width:22px;height:22px}
 }
-@media(prefers-reduced-motion:reduce){.bwh-cta,.bwh-studio{transition:none}.bws-track{animation:none}}
+@media(prefers-reduced-motion:reduce){.bwh-cta,.bwh-studio{transition:none}.bws-track{animation:none}.bws-logo{animation:none}.bws-logo img,.bws-logo svg{transition:none}}
 .bws{overflow:hidden;background:#fdfdfd;border-bottom:1px solid #ececec;padding:20px 0;mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent);font-family:Inter,system-ui,sans-serif}
 .bws-track{display:flex;gap:56px;width:max-content;animation:bws 30s linear infinite}
 .bws:hover .bws-track{animation-play-state:paused}
-.bws-track span{font-family:Newsreader,'Times New Roman',serif;font-weight:450;letter-spacing:-.04em;font-size:26px;white-space:nowrap;color:#2a2a2a}
-.bws-track span::after{content:"✦";margin-left:56px;color:#d97757;font-size:13px;vertical-align:middle}
-.bws-track span.lab{font-family:'JetBrains Mono',monospace;font-size:11px;text-transform:uppercase;letter-spacing:.12em;color:#627e4a;align-self:center}
-.bws-track span.lab::after{content:"✦";margin-left:56px;color:#d97757;font-size:13px;vertical-align:middle}
+.bws-track>span{font-family:Newsreader,'Times New Roman',serif;font-weight:450;letter-spacing:-.04em;font-size:26px;white-space:nowrap;color:#2a2a2a}
+.bws-track>span::after{content:"✦";margin-left:56px;color:#d97757;font-size:13px}
+.bws-track>span.lab{font-family:'JetBrains Mono',monospace;font-size:11px;text-transform:uppercase;letter-spacing:.12em;color:#627e4a;align-self:center}
+.bws-item{display:inline-flex;align-items:center;gap:12px}
+.bws-logo{display:inline-flex;align-items:center;justify-content:center;animation:bws-bob 2.6s ease-in-out infinite}
+.bws-logo img,.bws-logo svg{display:block;width:28px;height:28px;transition:transform .25s,filter .25s}
+.bws-item:hover .bws-logo img,.bws-item:hover .bws-logo svg{transform:scale(1.18);filter:drop-shadow(0 2px 8px rgba(217,119,87,.45))}
 @keyframes bws{to{transform:translateX(-50%)}}
+@keyframes bws-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
 `;
 
-const BUILT_WITH = ["React", "TypeScript", "TanStack Start", "Supabase", "Lovable"];
+/**
+ * The five brands in the "Built with" strip, each with its logo.
+ * kind "img" = the brand's official Simple Icons SVG, hotlinked from the
+ * stable cdn.simpleicons.org host (verified to return a real SVG).
+ * kind "svg" = a small inline mark drawn in the brand's own colours, used
+ * only where Simple Icons has no entry for the brand (AWS, Amazon Bedrock
+ * and Lovable all 404 there — checked, not guessed).
+ */
+type BuiltWithBrand = {
+  name: string;
+  kind: "img" | "svg";
+  /** Simple Icons URL, for kind "img". */
+  src?: string;
+  /** Which inline mark to draw, for kind "svg". */
+  mark?: "aws" | "bedrock" | "lovable";
+};
+
+const BUILT_WITH: BuiltWithBrand[] = [
+  { name: "AWS", kind: "svg", mark: "aws" },
+  { name: "Amazon Bedrock", kind: "svg", mark: "bedrock" },
+  { name: "Replit", kind: "img", src: "https://cdn.simpleicons.org/replit" },
+  { name: "Lovable", kind: "svg", mark: "lovable" },
+  { name: "Claude Code", kind: "img", src: "https://cdn.simpleicons.org/claude" },
+];
+
+/** The logo mark for one strip brand. `uid` keeps the Lovable gradient id unique across the two loop copies. */
+function BrandMark({ brand, uid }: { brand: BuiltWithBrand; uid: string }) {
+  if (brand.kind === "img") {
+    return (
+      <img
+        src={brand.src}
+        alt={`${brand.name} logo`}
+        width={28}
+        height={28}
+        loading="lazy"
+        draggable={false}
+      />
+    );
+  }
+  if (brand.mark === "aws") {
+    // The AWS smile arrow, in AWS orange — the name beside it reads "AWS".
+    return (
+      <svg viewBox="0 0 24 24" width={28} height={28} role="img" aria-label="AWS logo">
+        <path
+          d="M3 14.5 Q12 20.5 21 14.5"
+          fill="none"
+          stroke="#FF9900"
+          strokeWidth="2.4"
+          strokeLinecap="round"
+        />
+        <path d="M21 14.5 L17.2 13.6 L19.4 16.6 Z" fill="#FF9900" />
+      </svg>
+    );
+  }
+  if (brand.mark === "bedrock") {
+    // Layered strata in Amazon's colours, suggesting bedrock layers.
+    return (
+      <svg viewBox="0 0 24 24" width={28} height={28} role="img" aria-label="Amazon Bedrock logo">
+        <rect x="3" y="4" width="18" height="4" rx="1.5" fill="#FF9900" />
+        <rect x="3" y="10" width="18" height="4" rx="1.5" fill="#146EB4" />
+        <rect x="3" y="16" width="18" height="4" rx="1.5" fill="#232F3E" />
+      </svg>
+    );
+  }
+  // Lovable's real mark: a gradient heart (orange → pink → red → blue).
+  return (
+    <svg viewBox="0 0 24 24" width={28} height={28} role="img" aria-label="Lovable logo">
+      <defs>
+        <linearGradient id={uid} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#FE7B02" />
+          <stop offset="0.45" stopColor="#FF66F4" />
+          <stop offset="0.75" stopColor="#FF0105" />
+          <stop offset="1" stopColor="#4B73FF" />
+        </linearGradient>
+      </defs>
+      <path
+        d="M12 21 C7 16.5 3 13.3 3 9.3 C3 6.4 5.2 4.5 7.8 4.5 C9.6 4.5 11.2 5.6 12 7 C12.8 5.6 14.4 4.5 16.2 4.5 C18.8 4.5 21 6.4 21 9.3 C21 13.3 17 16.5 12 21 Z"
+        fill={`url(#${uid})`}
+      />
+    </svg>
+  );
+}
 
 export function Hero() {
   return (
@@ -232,19 +334,42 @@ export function Hero() {
  * over exactly where the first ends. Pauses on hover; disabled entirely for
  * reduced-motion users. Same pattern as the features marquee in
  * src/routes/index.tsx, so the two strips behave identically.
+ *
+ * Every brand item is its logo plus its name. The logos bob gently
+ * (staggered delay per position, so the wave travels along the strip) and
+ * lift with a soft glow on hover; the bob and the hover lift are on
+ * different elements, so they never fight. The strip itself is decorative
+ * and duplicated for the loop, so it stays aria-hidden like before — the
+ * alt / aria-label on each logo is still in the DOM for the day that
+ * changes, and for any tooling that reads the markup.
  */
 export function BuiltWithStrip() {
   // One copy = label + brands; the track holds two identical copies so the
   // -50% loop is seamless.
-  const copy = [{ t: "Built with", lab: true }, ...BUILT_WITH.map((t) => ({ t, lab: false }))];
+  const copy: Array<{ t: string; lab: boolean; brand?: BuiltWithBrand }> = [
+    { t: "Built with", lab: true },
+    ...BUILT_WITH.map((brand) => ({ t: brand.name, lab: false, brand })),
+  ];
   const items = [...copy, ...copy];
   return (
     <div className="bws" aria-hidden="true">
       <style>{CSS}</style>
       <div className="bws-track">
         {items.map((w, i) => (
-          <span key={i} className={w.lab ? "lab" : undefined}>
-            {w.t}
+          <span key={i} className={w.lab ? "lab" : "bws-item"}>
+            {w.brand ? (
+              <>
+                <span
+                  className="bws-logo"
+                  style={{ animationDelay: `${(i % copy.length) * 0.3}s` }}
+                >
+                  <BrandMark brand={w.brand} uid={`bws-love-${i}`} />
+                </span>
+                {w.t}
+              </>
+            ) : (
+              w.t
+            )}
           </span>
         ))}
       </div>
