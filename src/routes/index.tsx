@@ -110,6 +110,10 @@ const CSS = `
 
 const HERO_CSS = `
 .bwhero{height:min(100svh,1040px);overflow:hidden;position:relative}
+/* The hero artwork drew the studio as a static card. The real studio sits
+   directly below, full bleed and clickable, so the drawing is hidden rather
+   than shipped as a picture of something the visitor can use for real. */
+.bwhero .crm,.bwhero .glass,.bwhero .cur,.bwhero .lookup,.bwhero .found{display:none!important}
 `;
 
 function HomePage() {
