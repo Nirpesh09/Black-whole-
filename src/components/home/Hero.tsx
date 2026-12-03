@@ -100,7 +100,7 @@ const CSS = `
 @keyframes bws{to{transform:translateX(-50%)}}
 `;
 
-const BUILT_WITH = ["AWS", "Amazon Bedrock", "Replit", "Lovable", "Claude Code"];
+const BUILT_WITH = ["React", "TypeScript", "TanStack Start", "Supabase", "Lovable"];
 
 export function Hero() {
   return (
@@ -113,7 +113,16 @@ export function Hero() {
           <Link to="/" className="bwh-logo" aria-label="Black Whole home">
             <svg className="tile" viewBox="0 0 24 24" aria-hidden="true">
               <rect width="24" height="24" rx="6.5" fill="#0b0b0f" />
-              <ellipse cx="12" cy="12" rx="9" ry="3.4" transform="rotate(-20 12 12)" fill="none" stroke="#fafafa" strokeWidth="1.8" />
+              <ellipse
+                cx="12"
+                cy="12"
+                rx="9"
+                ry="3.4"
+                transform="rotate(-20 12 12)"
+                fill="none"
+                stroke="#fafafa"
+                strokeWidth="1.8"
+              />
               <circle cx="12" cy="12" r="4.2" fill="#0b0b0f" stroke="#fafafa" strokeWidth=".6" />
             </svg>
             <span>Black Whole</span>
@@ -141,7 +150,10 @@ export function Hero() {
         </header>
 
         <p className="bwh-badge">
-          Works with <span className="mk" aria-hidden="true">✦</span>
+          Works with{" "}
+          <span className="mk" aria-hidden="true">
+            ✦
+          </span>
           <span className="mono">Claude Code</span>
         </p>
 
@@ -159,51 +171,49 @@ export function Hero() {
 
         <a className="bwh-studio" href="#live-studio" aria-label="Try the live studio below">
           <div className="bwh-studio-head">
-            <span className="dot" aria-hidden="true">B</span>
+            <span className="dot" aria-hidden="true">
+              B
+            </span>
             <div>
               <b>Black Whole studio</b>
-              <small>team space</small>
+              <small>pottery workshop example</small>
             </div>
             <span className="page">
-              <em>Page:</em>Landing
+              <em>Page:</em>Timetable
             </span>
           </div>
           <div className="bwh-studio-grid">
             <div className="bwh-studio-cell">
-              <span className="lb">Frames · 23</span>
+              <span className="lb">Starter project</span>
               <div className="nums">
                 <span className="num">
-                  <b>12</b>
-                  <small>ready for dev</small>
+                  <b>2</b>
+                  <small>days</small>
                 </span>
                 <span className="num">
-                  <b>10</b>
-                  <small>in review</small>
+                  <b>4</b>
+                  <small>classes</small>
                 </span>
                 <span className="num">
-                  <b>1</b>
-                  <small>draft</small>
+                  <b>3</b>
+                  <small>web files</small>
                 </span>
               </div>
             </div>
             <div className="bwh-studio-cell">
-              <span className="lb">Agent edits · today</span>
-              <div className="big">1 284</div>
+              <span className="lb">First Saturday class</span>
+              <div className="big">10:00</div>
             </div>
           </div>
           <div className="bwh-studio-chat">
             <div className="bwh-msg">
-              <div className="t">
-                Maya <span>#hero-v2</span>
-              </div>
-              <p>
-                <b>@agent</b> can the hero feel calmer?
-              </p>
+              <div className="t">Workshop brief</div>
+              <p>Show the weekend classes one day at a time.</p>
             </div>
             <div className="bwh-msg done">
-              <p>Done ✅</p>
-              <p>Softer sky, serif headline, one CTA.</p>
-              <p>Every save is a version. Restore any of them.</p>
+              <p>Try the filter</p>
+              <p>Choose Sunday to see Hand building and Firing day.</p>
+              <p>Download your edited timetable to open it offline.</p>
             </div>
           </div>
           <span className="bwh-studio-try">

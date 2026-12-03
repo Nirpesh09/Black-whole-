@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Weekend pottery</title>
+    <meta name="description" content="An editable two-day class timetable from the Black Whole public studio." />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <main>
+      <p class="kicker">Black Whole studio example</p>
+      <h1>Weekend pottery</h1>
+      <p class="intro">Pick a day to explore a fictional ceramics workshop. Class times are sample data.</p>
+      <div id="filters" role="group" aria-label="Filter classes by day" hidden>
+        <button type="button" data-day="saturday" aria-pressed="true">Saturday</button>
+        <button type="button" data-day="sunday" aria-pressed="false">Sunday</button>
+      </div>
+      <p id="result" role="status"></p>
+      <section id="saturday" aria-labelledby="saturday-label">
+        <h2 id="saturday-label">Saturday classes</h2>
+        <ul>
+          <li><time datetime="10:00">10:00</time><span>Wheel basics</span></li>
+          <li><time datetime="14:00">14:00</time><span>Glazing</span></li>
+        </ul>
+      </section>
+      <section id="sunday" aria-labelledby="sunday-label">
+        <h2 id="sunday-label">Sunday classes</h2>
+        <ul id="sunday-classes">
+          <li><time datetime="10:00">10:00</time><span>Hand building</span></li>
+          <li><time datetime="14:00">14:00</time><span>Firing day</span></li>
+        </ul>
+      </section>
+    </main>
+    <script src="app.js"></script>
+  </body>
+</html>

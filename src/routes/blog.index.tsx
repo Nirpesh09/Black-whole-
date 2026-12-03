@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowRight, Clock } from "lucide-react";
 import { PageShell, P } from "@/components/site/PageShell";
-import { BLOG_POSTS } from "@/lib/blog-posts";
+import { BLOG_LAST_UPDATED, BLOG_POSTS } from "@/lib/blog-posts";
 
 const BLOG_URL = "https://blackwhole.online/blog";
 
@@ -44,6 +44,7 @@ function BlogIndex() {
       description: p.description,
       url: `${BLOG_URL}/${p.slug}`,
       datePublished: p.datePublished,
+      dateModified: p.dateModified ?? p.datePublished,
     })),
   };
 
@@ -51,8 +52,8 @@ function BlogIndex() {
     <PageShell
       eyebrow="Blog"
       title="Guides to building websites with AI"
-      intro="Long-form, practical articles on the parts of AI website building that actually determine the outcome: writing a brief the AI understands, choosing a builder, getting found on Google, pricing the work honestly, writing copy that converts, and keeping the site healthy after launch. No filler, no listicles-for-clicks — each article is written to be genuinely useful."
-      updated="October 12, 2026"
+      intro="Guides and engineering notes on writing a website brief, reviewing generated files, diagnosing failed builds and maintaining a published site."
+      updated={BLOG_LAST_UPDATED}
     >
       <script
         type="application/ld+json"

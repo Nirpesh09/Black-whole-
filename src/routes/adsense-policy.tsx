@@ -40,16 +40,16 @@ function AdsensePolicy() {
         Google AdSense &amp; Advertising Policy
       </h1>
       <p className="mt-3 text-sm text-muted-foreground">
-        Last updated: 10 August 2026. This policy explains how advertising works on Black Whole and the
+        Updated 3 December 2026. This policy explains how advertising works on Black Whole and the
         rules we and our advertising partners follow.
       </p>
 
       <div className="mt-10 space-y-10">
         <Section title="1. Advertising on Black Whole">
           <p>
-            Black Whole is free to start. To keep the free tier available we show advertising supplied
-            by Google AdSense on some pages. Ads are clearly separated from product content and are
-            never disguised as agent output, build results or navigation.
+            Black Whole is free to start. When ad serving is enabled, eligible editorial articles
+            may show Google AdSense advertising after the visitor allows advertising cookies.
+            The public studio and its downloadable example contain no ad placements.
           </p>
           <p>Pro subscribers browse Black Whole without AdSense advertising.</p>
         </Section>

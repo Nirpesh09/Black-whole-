@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import type {} from "@tanstack/react-start";
+import { BLOG_LAST_UPDATED, BLOG_POSTS } from "@/lib/blog-posts";
 
 const BASE_URL = "https://blackwhole.online";
 
@@ -14,24 +15,15 @@ export const Route = createFileRoute("/sitemap.xml")({
   server: {
     handlers: {
       GET: async () => {
-        // Only pages with real, substantive content go here. Empty/thin
-        // pages (showcase before it has published sites, auth/login forms)
-        // are deliberately excluded — Google flagged the site for "low
-        // value content" partly because those were the pages submitted.
-        //
-        // Everything listed must also be crawlable: `/agent` used to appear here
-        // while `robots.txt` carried `Disallow: /agent/`, and the route sits behind
-        // auth + ProGate so a crawler could never render it. A URL that is both
-        // submitted and blocked is a Search Console coverage error, not a ranking
-        // signal. Keep this list and `public/robots.txt` in sync.
+        // Include canonical public reading pages and derive article dates from their source.
         const entries: SitemapEntry[] = [
-          { path: "/", changefreq: "weekly", priority: "1.0" },
+          { path: "/", lastmod: "2026-12-03", changefreq: "weekly", priority: "1.0" },
           { path: "/about", changefreq: "monthly", priority: "0.8" },
           { path: "/features", changefreq: "monthly", priority: "0.8" },
           { path: "/how-it-works", changefreq: "monthly", priority: "0.8" },
           { path: "/use-cases", changefreq: "monthly", priority: "0.8" },
           { path: "/guides", changefreq: "monthly", priority: "0.8" },
-          { path: "/examples", changefreq: "monthly", priority: "0.7" },
+          { path: "/examples", lastmod: "2026-12-03", changefreq: "monthly", priority: "0.7" },
           { path: "/refunds", changefreq: "yearly", priority: "0.4" },
           { path: "/pricing", changefreq: "monthly", priority: "0.9" },
           { path: "/docs", changefreq: "weekly", priority: "0.8" },
@@ -49,26 +41,14 @@ export const Route = createFileRoute("/sitemap.xml")({
           { path: "/docs/games", changefreq: "monthly", priority: "0.7" },
           { path: "/guides/how-to-build-a-website-with-ai", lastmod: "2026-09-23", changefreq: "monthly", priority: "0.9" },
           { path: "/guides/vibe-coding-tools", lastmod: "2026-10-07", changefreq: "weekly", priority: "0.95" },
-          { path: "/blog", lastmod: "2026-11-01", changefreq: "weekly", priority: "0.9" },
-          { path: "/blog/vibe-coding-floor-builder-game-agent-superagent", lastmod: "2026-10-30", changefreq: "monthly", priority: "0.8" },
-          { path: "/blog/how-to-write-a-website-brief-ai-understands", lastmod: "2026-10-12", changefreq: "monthly", priority: "0.8" },
-          { path: "/blog/ai-website-builders-compared-what-to-look-for", lastmod: "2026-10-12", changefreq: "monthly", priority: "0.8" },
-          { path: "/blog/prompt-to-published-complete-workflow", lastmod: "2026-10-12", changefreq: "monthly", priority: "0.8" },
-          { path: "/blog/seo-basics-for-ai-generated-websites", lastmod: "2026-10-12", changefreq: "monthly", priority: "0.8" },
-          { path: "/blog/how-much-does-ai-website-generation-cost", lastmod: "2026-10-12", changefreq: "monthly", priority: "0.8" },
-          { path: "/blog/ai-builder-vs-templates-vs-agency", lastmod: "2026-10-12", changefreq: "monthly", priority: "0.8" },
-          { path: "/blog/landing-page-copy-that-converts", lastmod: "2026-10-12", changefreq: "monthly", priority: "0.8" },
-          { path: "/blog/website-mistakes-small-businesses-make", lastmod: "2026-10-12", changefreq: "monthly", priority: "0.8" },
-          { path: "/blog/what-is-vibe-coding", lastmod: "2026-10-12", changefreq: "monthly", priority: "0.8" },
-          { path: "/blog/maintaining-your-ai-built-website", lastmod: "2026-10-12", changefreq: "monthly", priority: "0.8" },
+          { path: "/blog", lastmod: BLOG_LAST_UPDATED, changefreq: "weekly", priority: "0.9" },
+          ...BLOG_POSTS.map((post) => ({
+            path: `/blog/${encodeURIComponent(post.slug)}`,
+            lastmod: post.dateModified ?? post.datePublished,
+            changefreq: "monthly" as const,
+            priority: "0.8",
+          })),
           { path: "/editorial", lastmod: "2026-11-01", changefreq: "monthly", priority: "0.7" },
-          { path: "/blog/ai-agent-changed-live-site", lastmod: "2026-10-28", changefreq: "monthly", priority: "0.8" },
-          { path: "/blog/godot-web-export-bundle-size-2026", lastmod: "2026-10-29", changefreq: "monthly", priority: "0.8" },
-          { path: "/blog/npm-ci-build-failures-ai-platforms", lastmod: "2026-10-30", changefreq: "monthly", priority: "0.8" },
-          { path: "/blog/why-ai-agents-lose-context", lastmod: "2026-10-31", changefreq: "monthly", priority: "0.8" },
-          { path: "/blog/adsense-low-value-content-ai-built-sites", lastmod: "2026-10-30", changefreq: "monthly", priority: "0.8" },
-          { path: "/blog/serving-a-38mb-wasm-build", lastmod: "2026-10-31", changefreq: "monthly", priority: "0.8" },
-          { path: "/blog/automating-your-own-browser-safely", lastmod: "2026-11-01", changefreq: "monthly", priority: "0.8" },
           { path: "/faq", changefreq: "monthly", priority: "0.8" },
           { path: "/contact", changefreq: "monthly", priority: "0.7" },
           { path: "/adsense-policy", changefreq: "yearly", priority: "0.4" },

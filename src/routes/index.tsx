@@ -15,7 +15,7 @@ export const Route = createFileRoute("/")({
     scripts: [
       {
         // FAQPage structured data: the homepage FAQ is real visible content,
-        // so it qualifies for FAQ rich results.
+        // and must match the visible answers.
         type: "application/ld+json",
         children: JSON.stringify({
           "@context": "https://schema.org",
@@ -76,8 +76,9 @@ const CSS = `
 .bwx{--ink:#141414;--soft:#6b6b6b;--line:#ececec;--olive-d:#627e4a;--claude:#d97757;background:#fdfdfd;color:var(--ink);font-family:Inter,system-ui,sans-serif;letter-spacing:-.01em;-webkit-font-smoothing:antialiased}
 .bwx .serif{font-family:Newsreader,'Times New Roman',serif;font-variation-settings:'opsz' 72;font-weight:450;letter-spacing:-.04em}
 .bwx .wrap{max-width:1120px;margin:0 auto;padding:0 24px}
-.bwx .rv{opacity:0;transform:translateY(18px);filter:blur(8px);transition:opacity .9s cubic-bezier(.2,.7,.2,1),transform .9s cubic-bezier(.2,.7,.2,1),filter .9s}
-.bwx .rv.in{opacity:1;transform:none;filter:none}
+.bwx .rv{opacity:1}
+@media(prefers-reduced-motion:no-preference){.bwx .rv.in{animation:bwreveal .65s ease-out backwards}}
+@keyframes bwreveal{from{opacity:.65;transform:translateY(10px)}to{opacity:1;transform:none}}
 .bwx .mq{overflow:hidden;border-block:1px solid var(--line);padding:22px 0;mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent)}
 .bwx .mq div{display:flex;gap:56px;width:max-content;animation:bwmq 28s linear infinite}
 .bwx .mq span{font-size:28px;white-space:nowrap;color:#2a2a2a}
@@ -125,6 +126,7 @@ function HomePage() {
 
   // Sections fade up as they scroll into view.
   useEffect(() => {
+    if (typeof IntersectionObserver === "undefined") return;
     const els = root.current?.querySelectorAll(".rv") ?? [];
     const io = new IntersectionObserver(
       (entries) => entries.forEach((e) => e.isIntersecting && (e.target.classList.add("in"), io.unobserve(e.target))),
@@ -135,7 +137,7 @@ function HomePage() {
   }, []);
 
   return (
-    <main>
+    <main id="main-content">
       {/* The hero is a real, full-bleed, interactive section now. It used to
           be a fixed 1440px design scaled down with `zoom` and injected as raw
           HTML, so on a phone it shrank into a picture and its icon pill was
@@ -158,7 +160,7 @@ function HomePage() {
           <h2 className="serif rv" style={{ marginTop: 16 }}>From one sentence<br />to a live website.</h2>
           <div className="steps">
             {STEPS.map((s, i) => (
-              <div key={s.n} className="step rv" style={{ transitionDelay: `${i * 120}ms` }}>
+              <div key={s.n} className="step rv" style={{ animationDelay: `${i * 120}ms` }}>
                 <b>{s.n}</b>
                 <h3 className="serif">{s.t}</h3>
                 <p>{s.d}</p>
@@ -190,11 +192,15 @@ function HomePage() {
 
         <footer>
           <span>© {new Date().getFullYear()} Black Whole · support@blackwhole.online</span>
-          <nav style={{ display: "flex", gap: 24, flexWrap: "wrap" }}>
+          <nav aria-label="Resources" style={{ display: "flex", gap: 24, flexWrap: "wrap" }}>
+            <Link to="/examples">Worked examples</Link>
+            <Link to="/guides">Guides</Link>
             <Link to="/docs">Docs</Link>
             <Link to="/blog">Blog</Link>
             <Link to="/about">About</Link>
             <Link to="/contact">Contact</Link>
+            <Link to="/privacy">Privacy</Link>
+            <Link to="/terms">Terms</Link>
           </nav>
         </footer>
       </div>

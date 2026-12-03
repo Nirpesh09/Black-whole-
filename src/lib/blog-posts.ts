@@ -1099,12 +1099,12 @@ export const BLOG_POSTS: BlogPost[] = [
   },
   {
     "slug": "adsense-low-value-content-ai-built-sites",
-    "dateModified": "2026-11-29",
+    "dateModified": "2026-12-03",
     "title": "What we found in Black Whole’s public content review",
     "description": "A page-level audit of repeated paragraphs, conflicting plan descriptions and the links readers follow.",
     "date": "October 30, 2026",
     "datePublished": "2026-10-30",
-    "readingMinutes": 2,
+    "readingMinutes": 3,
     "tags": [
       "AdSense",
       "Publishing"
@@ -1129,6 +1129,13 @@ export const BLOG_POSTS: BlogPost[] = [
         "heading": "Compare the route a new visitor takes",
         "paragraphs": [
           "The homepage gave a different build cost from the pricing page. The getting-started guide described custom domains as part of Free, while the plan catalog listed the hosted custom-domain feature under Pro. We changed the introductory material to point readers to the maintained plan details."
+        ]
+      },
+      {
+        "heading": "Try the promise on the homepage",
+        "paragraphs": [
+          "On 3 December we opened the public studio signed out at a 390-pixel phone width. We chose the warmer-background suggestion and compared the preview document before and after the success message. The two documents were identical. The Publish control then claimed it had published a preview without returning an address. A visitor could read plenty of pages and still leave without the promised result.",
+          "The pottery timetable now has a public starter and a local editor. A repeatable check is to add the Sunday evening class, switch to Sunday and count three entries. Download the edited HTML and repeat that check with your network connection off. The unedited starter should still contain two Sunday classes. This also checks that one visitor’s edits leave the shared example intact."
         ]
       },
       {
@@ -1349,6 +1356,11 @@ export const BLOG_POSTS: BlogPost[] = [
     ]
   }
 ];
+
+// ISO calendar dates sort chronologically without a locale or timezone.
+export const BLOG_LAST_UPDATED = BLOG_POSTS.map((post) => post.dateModified ?? post.datePublished)
+  .sort()
+  .at(-1);
 
 export function getPost(slug: string): BlogPost | undefined {
   return BLOG_POSTS.find((p) => p?.slug === slug);

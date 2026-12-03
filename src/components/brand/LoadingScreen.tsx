@@ -40,50 +40,52 @@ function readUserTheme(): "black" | "white" {
 }
 
 export function LoadingScreen() {
-  const [visible, setVisible] = useState(true);
+  const [visible, setVisible] = useState(false);
   const [theme, setTheme] = useState<"black" | "white">("black");
   const [orbIndex, setOrbIndex] = useState(0);
   const reduceMotion = useReducedMotion();
 
-  // Sync the stored theme after hydration so the first paint always matches
-  // the server-rendered overlay (avoids a React #418 hydration mismatch).
+  // The server sends readable content. A boot animation can start once the client runs.
   useEffect(() => {
     setTheme(readUserTheme());
   }, []);
 
   // One bot avatar at a time: step through the shapes, changing on a timer.
   useEffect(() => {
-    if (reduceMotion) return;
+    if (!visible || reduceMotion) return;
     const id = window.setInterval(() => {
       setOrbIndex((i) => (i + 1) % ORB_STATES.length);
     }, ORB_CHANGE_MS);
     return () => window.clearInterval(id);
-  }, [reduceMotion]);
+  }, [visible, reduceMotion]);
 
   useEffect(() => {
+    if (document.readyState === "complete") {
+      window.dispatchEvent(new CustomEvent("bw:boot-done"));
+      return;
+    }
+    setVisible(true);
     const startedAt = Date.now();
+    let finishTimer: number | undefined;
     let finished = false;
 
     const hide = () => {
       if (finished) return;
       finished = true;
       const remaining = Math.max(0, MIN_VISIBLE_MS - (Date.now() - startedAt));
-      window.setTimeout(() => {
+      finishTimer = window.setTimeout(() => {
         setVisible(false);
         // Let pages coordinate entrance animations with the loader lifting.
         window.dispatchEvent(new CustomEvent("bw:boot-done"));
       }, remaining);
     };
 
-    if (document.readyState === "complete") {
-      hide();
-      return;
-    }
     window.addEventListener("load", hide);
     const fallback = window.setTimeout(hide, FALLBACK_HIDE_MS);
     return () => {
       window.removeEventListener("load", hide);
       window.clearTimeout(fallback);
+      window.clearTimeout(finishTimer);
     };
   }, []);
 

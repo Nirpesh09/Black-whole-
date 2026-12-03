@@ -13,6 +13,7 @@ export const P = {
 const NAV = [
   { to: "/", label: "Home" },
   { to: "/features", label: "Features" },
+  { to: "/examples", label: "Examples" },
   { to: "/how-it-works", label: "How it works" },
   { to: "/use-cases", label: "Use cases" },
   { to: "/about", label: "About" },
@@ -46,6 +47,7 @@ const FOOTER: { label: string; to: string }[] = [
   { label: "Cookie Policy", to: "/cookies" },
   { label: "Terms of Service", to: "/terms" },
   { label: "Billing and refunds", to: "/refunds" },
+  { label: "Editorial policy", to: "/editorial" },
   { label: "Advertising policy", to: "/adsense-policy" },
   { label: "Report an issue", to: "/issue" },
 ];
@@ -76,12 +78,12 @@ export function PageShell({
           borderBottom: `1px solid ${P.border}`,
         }}
       >
-        <div className="mx-auto flex h-14 max-w-5xl items-center gap-5 px-6">
+        <div className="mx-auto flex h-14 max-w-7xl items-center gap-3 px-4 sm:px-6">
           <Link to="/" className="flex items-center gap-2" style={{ textDecoration: "none", color: P.text }}>
             <WarpLogo size={26} animated={false} />
             <span className="text-[15px] font-extrabold tracking-tight">Black Whole</span>
           </Link>
-          <nav className="ml-auto hidden items-center gap-1 md:flex">
+          <nav aria-label="Main navigation" className="ml-auto hidden items-center xl:flex">
             {NAV.map((n) => (
               <Link
                 key={n.to}
@@ -93,10 +95,21 @@ export function PageShell({
               </Link>
             ))}
           </nav>
+          <details className="relative ml-auto xl:hidden">
+            <summary className="cursor-pointer rounded-lg px-3 py-2 text-sm font-semibold">Menu</summary>
+            <nav aria-label="Mobile navigation" className="absolute right-0 z-50 mt-2 grid max-h-[70vh] w-48 overflow-y-auto rounded-xl border border-stone-200 bg-white p-2 shadow-lg">
+              {NAV.map((item) => (
+                <Link key={item.to} to={item.to} className="rounded-md px-3 py-2 text-sm hover:bg-stone-100"
+                  onClick={(event) => event.currentTarget.closest("details")?.removeAttribute("open")}>
+                  {item.label}
+                </Link>
+              ))}
+            </nav>
+          </details>
           <Link
             to="/auth"
             search={{ redirect: undefined }}
-            className="ml-auto rounded-lg px-3.5 py-1.5 text-[13.5px] font-semibold text-white md:ml-0"
+            className="shrink-0 rounded-lg px-3.5 py-1.5 text-[13.5px] font-semibold text-white"
             style={{ background: P.orange, textDecoration: "none" }}
           >
             Get started

@@ -1,5 +1,28 @@
 # AdSense Root Cause Report — blackwhole.online
 
+## Public site check on 3 December 2026
+
+The account screenshot confirms a **Low value content** finding and successful ownership verification. It gives no rejected URL. The table records what a signed-out visitor could reproduce on the published site before this repair. Google’s review decision and internal assessment remain private.
+
+| Area | Observed on production | Site change |
+| --- | --- | --- |
+| Homepage studio | At a 390-pixel viewport, selecting the warmer-background suggestion reported success. The preview document was identical before and after. The Publish button reported a preview URL without generating an address. | Guided changes edit the project source. Visitors can inspect their changes and download an HTML file that works offline. |
+| Public examples | The examples page contained five links to other articles. It offered no direct link to a runnable starter. The homepage did not link directly to the examples page. | The examples page now includes the same first-party timetable used by the studio, public source assets, an edit walkthrough and expected results. The homepage links directly to both. |
+| Reading on a phone | The shared article header hid its navigation below the desktop breakpoint. Homepage sections started at zero opacity and needed JavaScript to become visible. A full-screen boot element was in the original HTML. | A native mobile menu exposes the public pages. Reading content starts visible, and the boot animation can start only after the client is running. |
+| Editorial maintenance | The blog header said 12 October. Five posts reported a 29 November revision while their sitemap entries still listed October dates. | Article metadata now supplies the blog index update and sitemap dates. The dated studio retest is recorded in the original content-review article. |
+| Crawlability | All 49 advertised sitemap addresses returned HTTP 200 and one matching canonical each. The public ads.txt seller record and the ownership tag were present. | Keep the already working ownership and public access configuration. |
+
+### What the Google guidance adds
+
+- AdSense reviews whether a visitor can reach original, useful material and navigate the site. A tool that produces a usable result and a walkthrough that lets a reader verify it directly address those questions. [AdSense content and user experience](https://support.google.com/adsense/answer/10015918?hl=en) and [site readiness](https://support.google.com/adsense/answer/12176698?hl=en).
+- Publisher policies exclude empty, low-value and navigation-only screens from Google ad inventory. The public example and editor are available without an ad placement. [Inventory value](https://support.google.com/publisherpolicies/answer/11112688?hl=en) and [replicated content](https://support.google.com/publisherpolicies/answer/11190248?hl=en).
+- Search guidance asks whether someone can accomplish their goal and whether a page demonstrates first-hand experience. Here readers can compare the two-day source with their own edit and test a saved copy offline. [People-first content](https://developers.google.com/search/docs/fundamentals/creating-helpful-content) and [Search spam policies](https://developers.google.com/search/docs/essentials/spam-policies).
+- The sitemap modification date should describe a significant update to its page. Each published article now supplies its own recorded revision or original publication date. [Google sitemap guidance](https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap).
+
+These fixes can be checked in a signed-out browser. Genuine audience interest needs evidence from actual visitors over time. A crawl, a browser test and a passing build cannot establish how Google will decide the next review.
+
+## Archived November investigation
+
 **Prepared:** 23 November 2026 · **Re-verified live:** 24 November 2026
 **Scope:** Why Google AdSense returned **"Low value content"** and marked the site *Needs attention*, and which of those causes are now repaired.
 **Constraint restated:** Google alone decides approval. Nothing in this document claims that approval is guaranteed, and no review is to be requested before **29 November 2026**.
