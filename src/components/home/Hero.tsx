@@ -1,0 +1,195 @@
+import { Link } from "@tanstack/react-router";
+import { ArrowDown, FileText, Info, LayoutGrid, Newspaper, User } from "lucide-react";
+
+/**
+ * Homepage hero — a real, interactive, full-bleed section.
+ *
+ * The previous hero was a fixed 1440px design scaled down with `zoom` and
+ * injected as raw HTML, so on a phone it shrank into a picture and its icon
+ * pill was dead spans. This version is live DOM at every width: the sky and
+ * grass are background layers (the same artwork, used as a backdrop only),
+ * every word is real text, and every control is a real link.
+ *
+ * Destinations are all real routes in this app: "/" (home), "/docs",
+ * "/blog", "/about", "/auth" (sign in / start building) and "#live-studio"
+ * (the working studio section directly below the hero). The old pill's
+ * Instagram / Threads / X icons had no destination anywhere in the repo, so
+ * the pill now holds the site's real pages instead of dead social icons.
+ */
+
+const SKY_URL =
+  "https://cdn.21st.dev/assets/mirror/11/11c45a6d4420c8c16a29142d3752c02cb4036f56744dcbbbd028bbae1dbed0b1.jpg";
+const GRASS_URL =
+  "https://cdn.21st.dev/assets/mirror/f0/f0a14beb1df62be62358a7bbc2d92f0f96c1d00acf14fe52683dcebd3fd3e7d0.png";
+
+const CSS = `
+.bwh{position:relative;width:100%;min-height:100svh;overflow:hidden;background:linear-gradient(180deg,#a7cbe0 0%,#c3d9ec 55%,#e7f0fc 100%);color:#141414;font-family:Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased;letter-spacing:-.01em}
+.bwh *{box-sizing:border-box}
+.bwh-sky{position:absolute;inset:0;background-image:url(${SKY_URL});background-size:cover;background-position:center top;pointer-events:none}
+.bwh-grass{position:absolute;left:0;right:0;bottom:0;height:min(42%,420px);background-image:url(${GRASS_URL});background-size:cover;background-position:center bottom;pointer-events:none}
+.bwh-inner{position:relative;z-index:2;max-width:1120px;margin:0 auto;padding:28px 24px 56px;display:flex;flex-direction:column;align-items:center;text-align:center}
+.bwh-nav{width:100%;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.bwh-logo{display:flex;align-items:center;gap:10px;color:#121212;text-decoration:none;font-size:20px;font-weight:500;letter-spacing:-.04em;line-height:1}
+.bwh-logo .tile{width:28px;height:28px;display:block;border-radius:8px;box-shadow:0 1px 2px rgba(10,20,30,.12)}
+.bwh-pill{display:flex;gap:5px;background:#fff;border-radius:13px;padding:4px;box-shadow:0 1px 2px rgba(20,30,40,.06)}
+.bwh-pill a{width:46px;height:48px;border-radius:10px;display:grid;place-items:center;color:#151515;transition:background .2s;text-decoration:none}
+.bwh-pill a:hover{background:#f3f3ef}
+.bwh-pill a.on{background:#1b1b1b;color:#fff}
+.bwh-pill a.user{background:#f6f6f1}
+.bwh-pill svg{width:18px;height:18px}
+.bwh-getstarted{display:grid;place-items:center;height:48px;padding:0 20px;border-radius:7px;background:#fff;color:#151515;font-size:13px;text-decoration:none;box-shadow:0 1px 2px rgba(20,30,40,.05)}
+.bwh-badge{margin-top:clamp(48px,9vh,96px);display:flex;align-items:center;gap:6px;background:#fff;border-radius:4px;padding:8px 10px;font-size:13px;color:#161616}
+.bwh-badge .mk{color:#d97757;display:grid;place-items:center}
+.bwh-badge .mono{font-family:'JetBrains Mono',monospace;font-size:12px}
+.bwh-h1{font-family:Newsreader,'Times New Roman',serif;font-variation-settings:'opsz' 72;font-weight:450;letter-spacing:-.04em;font-size:clamp(44px,8vw,96px);line-height:1.04;margin:28px 0 0}
+.bwh-cta{margin-top:36px;display:inline-grid;place-items:center;height:56px;padding:0 30px;border-radius:9px;background:#1e1e1e;color:#fff;font-size:15px;text-decoration:none;transition:transform .2s}
+.bwh-cta:hover{transform:translateY(-2px)}
+.bwh-studio{margin-top:56px;display:block;width:100%;max-width:880px;background:#fff;border-radius:18px;box-shadow:0 24px 60px rgba(10,20,30,.18);text-align:left;color:#141414;text-decoration:none;overflow:hidden;transition:transform .25s,box-shadow .25s}
+.bwh-studio:hover{transform:translateY(-3px);box-shadow:0 32px 70px rgba(10,20,30,.22)}
+.bwh-studio-head{display:flex;align-items:center;gap:10px;padding:18px 22px;border-bottom:1px solid #ececec}
+.bwh-studio-head .dot{width:28px;height:28px;border-radius:8px;background:#0b0b0f;display:grid;place-items:center;color:#fafafa;font-size:13px;font-weight:600}
+.bwh-studio-head b{font-size:15px;font-weight:600}
+.bwh-studio-head small{display:block;font-size:11px;color:#6b6b6b;font-weight:400}
+.bwh-studio-head .page{margin-left:auto;font-size:13px;color:#3c3c3c}
+.bwh-studio-head .page em{font-style:normal;color:#6b6b6b;margin-right:4px}
+.bwh-studio-grid{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:#ececec}
+.bwh-studio-cell{background:#fff;padding:20px 22px}
+.bwh-studio-cell .lb{font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:#6b6b6b}
+.bwh-studio-cell .nums{display:flex;gap:28px;margin-top:12px}
+.bwh-studio-cell .num b{display:block;font-size:26px;font-weight:600}
+.bwh-studio-cell .num small{font-size:11px;color:#6b6b6b}
+.bwh-studio-cell .big{font-size:34px;font-weight:600;margin-top:8px}
+.bwh-studio-chat{padding:20px 22px;border-top:1px solid #ececec;display:grid;gap:12px}
+.bwh-msg{background:#f4f4f4;border-radius:9px;padding:10px 12px;font-size:13px;line-height:1.45}
+.bwh-msg .t{display:flex;gap:6px;font-weight:600;font-size:12px}
+.bwh-msg .t span{font-weight:400;color:#9a9a9a}
+.bwh-msg p{margin-top:4px;color:#262626}
+.bwh-msg p b{font-weight:500;color:#3b55f0}
+.bwh-msg.done{background:#fff;border:1px solid #ececec}
+.bwh-studio-try{display:flex;align-items:center;justify-content:center;gap:8px;padding:14px;border-top:1px solid #ececec;font-size:13px;font-weight:600;color:#1e1e1e}
+.bwh-studio-try svg{width:15px;height:15px}
+@media(max-width:640px){
+  .bwh-inner{padding:20px 16px 40px}
+  .bwh-pill{order:3;margin:4px auto 0}
+  .bwh-pill a{width:42px;height:44px}
+  .bwh-studio-grid{grid-template-columns:1fr}
+  .bwh-studio-cell .nums{gap:20px}
+  .bwh-studio-head .page{display:none}
+}
+@media(prefers-reduced-motion:reduce){.bwh-cta,.bwh-studio{transition:none}}
+`;
+
+export function Hero() {
+  return (
+    <section className="bwh" aria-label="Black Whole">
+      <style>{CSS}</style>
+      <div className="bwh-sky" aria-hidden="true" />
+      <div className="bwh-grass" aria-hidden="true" />
+      <div className="bwh-inner">
+        <header className="bwh-nav">
+          <Link to="/" className="bwh-logo" aria-label="Black Whole home">
+            <svg className="tile" viewBox="0 0 24 24" aria-hidden="true">
+              <rect width="24" height="24" rx="6.5" fill="#0b0b0f" />
+              <ellipse cx="12" cy="12" rx="9" ry="3.4" transform="rotate(-20 12 12)" fill="none" stroke="#fafafa" strokeWidth="1.8" />
+              <circle cx="12" cy="12" r="4.2" fill="#0b0b0f" stroke="#fafafa" strokeWidth=".6" />
+            </svg>
+            <span>Black Whole</span>
+          </Link>
+          <nav className="bwh-pill" aria-label="Site">
+            <Link to="/" className="on" aria-label="Home" title="Home" aria-current="page">
+              <LayoutGrid />
+            </Link>
+            <Link to="/docs" aria-label="Docs" title="Docs">
+              <FileText />
+            </Link>
+            <Link to="/blog" aria-label="Blog" title="Blog">
+              <Newspaper />
+            </Link>
+            <Link to="/about" aria-label="About" title="About">
+              <Info />
+            </Link>
+            <Link to="/auth" className="user" aria-label="Sign in" title="Sign in">
+              <User />
+            </Link>
+          </nav>
+          <Link to="/auth" className="bwh-getstarted">
+            Get started
+          </Link>
+        </header>
+
+        <p className="bwh-badge">
+          Works with <span className="mk" aria-hidden="true">✦</span>
+          <span className="mono">Claude Code</span>
+        </p>
+
+        <h1 className="bwh-h1">
+          The AI builder
+          <br />
+          for people and AI agents.
+          <br />
+          Build together, live
+        </h1>
+
+        <Link to="/auth" className="bwh-cta">
+          Start building
+        </Link>
+
+        <a className="bwh-studio" href="#live-studio" aria-label="Try the live studio below">
+          <div className="bwh-studio-head">
+            <span className="dot" aria-hidden="true">B</span>
+            <div>
+              <b>Black Whole studio</b>
+              <small>team space</small>
+            </div>
+            <span className="page">
+              <em>Page:</em>Landing
+            </span>
+          </div>
+          <div className="bwh-studio-grid">
+            <div className="bwh-studio-cell">
+              <span className="lb">Frames · 23</span>
+              <div className="nums">
+                <span className="num">
+                  <b>12</b>
+                  <small>ready for dev</small>
+                </span>
+                <span className="num">
+                  <b>10</b>
+                  <small>in review</small>
+                </span>
+                <span className="num">
+                  <b>1</b>
+                  <small>draft</small>
+                </span>
+              </div>
+            </div>
+            <div className="bwh-studio-cell">
+              <span className="lb">Agent edits · today</span>
+              <div className="big">1 284</div>
+            </div>
+          </div>
+          <div className="bwh-studio-chat">
+            <div className="bwh-msg">
+              <div className="t">
+                Maya <span>#hero-v2</span>
+              </div>
+              <p>
+                <b>@agent</b> can the hero feel calmer?
+              </p>
+            </div>
+            <div className="bwh-msg done">
+              <p>Done ✅</p>
+              <p>Softer sky, serif headline, one CTA.</p>
+              <p>Every save is a version. Restore any of them.</p>
+            </div>
+          </div>
+          <span className="bwh-studio-try">
+            Try the live studio <ArrowDown />
+          </span>
+        </a>
+      </div>
+    </section>
+  );
+}
+
+export default Hero;

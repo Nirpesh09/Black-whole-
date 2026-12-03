@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
-import { BlackWholeLanding } from "@/components/home/BlackWholeLanding";
+import { Hero } from "@/components/home/Hero";
 import { LiveStudio } from "@/components/home/LiveStudio";
 import { useAuth } from "@/hooks/use-auth";
 import { isAppHost } from "@/lib/app-host";
@@ -108,14 +108,6 @@ const CSS = `
 @media(prefers-reduced-motion:reduce){.bwx .mq div{animation:none}.bwx .rv{opacity:1;transform:none;filter:none;transition:none}}
 `;
 
-const HERO_CSS = `
-.bwhero{height:min(100svh,1040px);overflow:hidden;position:relative}
-/* The hero artwork drew the studio as a static card. The real studio sits
-   directly below, full bleed and clickable, so the drawing is hidden rather
-   than shipped as a picture of something the visitor can use for real. */
-.bwhero .crm,.bwhero .glass,.bwhero .cur,.bwhero .lookup,.bwhero .found{display:none!important}
-`;
-
 function HomePage() {
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -144,14 +136,11 @@ function HomePage() {
 
   return (
     <main>
-      {/* The hero animation is cut to its opening stage. Below the fold it used
-          to replay the studio as a static picture; the real studio now takes
-          that place, so the picture would only be a duplicate of something the
-          visitor can actually use. */}
-      <style>{HERO_CSS}</style>
-      <div className="bwhero">
-        <BlackWholeLanding />
-      </div>
+      {/* The hero is a real, full-bleed, interactive section now. It used to
+          be a fixed 1440px design scaled down with `zoom` and injected as raw
+          HTML, so on a phone it shrank into a picture and its icon pill was
+          dead. The real studio below it is untouched. */}
+      <Hero />
       <LiveStudio />
       <div ref={root} className="bwx">
         <style>{CSS}</style>

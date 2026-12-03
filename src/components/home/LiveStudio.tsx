@@ -204,7 +204,7 @@ export function LiveStudio() {
   }, []);
 
   return (
-    <section className="bwlive" aria-label="Live studio demo">
+    <section id="live-studio" className="bwlive" aria-label="Live studio demo">
       <style>{CSS_TEXT}</style>
 
       <header className="bwlive-bar">
