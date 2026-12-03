@@ -149,7 +149,8 @@ export const getPublishedSite = createServerFn({ method: "GET" })
       .eq("user_id", project.user_id)
       .maybeSingle();
     const active = sub && ["active", "trialing"].includes(String(sub.status ?? ""));
-    const owner_plan = active ? String(sub.plan ?? "free") : "free";
+    // Only expose whether the badge shows, never the owner's actual plan.
+    const owner_plan = active && String(sub.plan ?? "free") !== "free" ? "pro" : "free";
     const seo = extractPublishedHead(project.published_html);
     return {
       owner_plan,

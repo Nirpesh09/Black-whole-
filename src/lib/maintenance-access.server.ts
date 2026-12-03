@@ -23,12 +23,13 @@ export const ACCESS_DEFAULT_MINUTES = 30;
 /** Secret used to sign links. Falls back to the service role key, which is
  *  already present on the server, so no extra configuration is required. */
 function signingSecret(): string {
-  return (
+  const secret =
     process.env["MAINTENANCE_LINK_SECRET"] ||
-    process.env["BW_SERVICE_ROLE_KEY"] ||
     process.env["SUPABASE_SERVICE_ROLE_KEY"] ||
-    MAINTENANCE.bypassToken
-  );
+    process.env["BW_SERVICE_ROLE_KEY"];
+  // Fail closed: never sign with a value published in source.
+  if (!secret) throw new Error("Maintenance links are not configured.");
+  return secret;
 }
 
 function sign(expiry: string): string {

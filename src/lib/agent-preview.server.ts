@@ -97,15 +97,19 @@ const server = createServer(async (req, res) => {
         const { readdir } = await import("node:fs/promises");
         const entries = await readdir(target, { withFileTypes: true });
         const rows = entries
-          .map((e) => '<li><a href="' + e.name + (e.isDirectory() ? "/" : "") + '">' + e.name + "</a></li>")
+          .map((e) => {
+            const name = escapeHtml(e.name);
+            const href = escapeHtml(encodeURIComponent(e.name) + (e.isDirectory() ? "/" : ""));
+            return '<li><a href="' + href + '">' + name + "</a></li>";
+          })
           .join("");
         return send(
           res,
           200,
           "<!doctype html><meta charset=utf-8><title>Index of " +
-            (req.url || "/") +
+            escapeHtml(req.url || "/") +
             '</title><body style="font:14px ui-monospace,monospace;padding:24px"><h2>Index of ' +
-            (req.url || "/") +
+            escapeHtml(req.url || "/") +
             "</h2><ul>" + rows + "</ul>",
           { "content-type": "text/html; charset=utf-8" },
         );
@@ -349,4 +353,8 @@ export async function detectPreviewKind(
     devCommand: `npm run ${devScript} --silent -- --host 0.0.0.0 --port ${DEV_PORT}`,
     reason: `running the project's real "${devScript}" script`,
   };
+}
+
+function escapeHtml(v: string): string {
+  return v.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 }

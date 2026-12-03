@@ -72,7 +72,9 @@ export const searchProfiles = createServerFn({ method: "GET" })
       .order("activity_streak", { ascending: false })
       .limit(48);
 
-    const q = (data.q ?? "").trim();
+    const qRaw = (data.q ?? "").trim();
+    // Strip PostgREST filter syntax so the text can't change the query.
+    const q = qRaw.replace(/[^\p{L}\p{N}\s_-]/gu, "").slice(0, 60);
     if (q) query = query.or(`username.ilike.%${q}%,display_name.ilike.%${q}%,tagline.ilike.%${q}%`);
 
     const { data: rows } = await query;
@@ -128,7 +130,7 @@ export const getPublicProfile = createServerFn({ method: "GET" })
         .eq("user_id", profile.id),
       supabaseAdmin
         .from("projects")
-        .select("id, name, slug, prompt, updated_at")
+        .select("id, name, slug, updated_at")
         .eq("user_id", profile.id)
         .eq("published", true)
         .order("updated_at", { ascending: false })

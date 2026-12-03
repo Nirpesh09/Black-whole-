@@ -44,7 +44,14 @@ export const startVercelConnect = createServerFn({ method: "POST" })
       .from("vercel_oauth_states")
       .insert({ state, user_id: context.userId });
     if (error) return { ok: false as const, error: error.message };
-    const redirect = `${data.origin.replace(/\/$/, "")}/api/public/vercel/callback`;
+    // Only our own hosts may receive the OAuth callback.
+    const origin = new URL(data.origin);
+    const host = origin.hostname;
+    const trusted =
+      origin.protocol === "https:" &&
+      (host === "blackwhole.online" || host.endsWith(".blackwhole.online") || host.endsWith(".lovable.app"));
+    if (!trusted) return { ok: false as const, error: "Untrusted return address." };
+    const redirect = `${origin.origin}/api/public/vercel/callback`;
     const url = `https://vercel.com/integrations/${clientId}/new?state=${state}&redirect_uri=${encodeURIComponent(redirect)}`;
     return { ok: true as const, url };
   });

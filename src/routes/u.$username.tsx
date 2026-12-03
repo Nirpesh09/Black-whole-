@@ -57,7 +57,7 @@ function Fallback({ message }: { message: string }) {
 }
 
 type ProfileBadge = { key: string; tier: string; name: string };
-type ProfileSite = { id: string; slug: string | null; name: string; prompt: string | null };
+type ProfileSite = { id: string; slug: string | null; name: string };
 
 function ProfilePage() {
   const { profile, badges, sites } = Route.useLoaderData();
@@ -184,7 +184,6 @@ function ProfilePage() {
                   className="rounded-2xl border border-border bg-card p-4 transition-shadow hover:shadow-md"
                 >
                   <p className="font-semibold text-foreground">{s.name}</p>
-                  <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{s.prompt}</p>
                 </a>
               ))}
             </div>

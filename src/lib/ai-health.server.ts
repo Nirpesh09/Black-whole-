@@ -71,7 +71,7 @@ export async function probePool(
         tools: {
           ping: tool({
             description: "Health-check ping. Call it once with the word OK.",
-            parameters: z.object({ word: z.string() }),
+            inputSchema: z.object({ word: z.string() }),
             execute: async () => "pong",
           }),
         },

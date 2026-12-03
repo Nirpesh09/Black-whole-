@@ -36,3 +36,5 @@
 - Badge listing filters owner-only achievements using the server-validated owner result; client visibility is not the authorization boundary.
 - Agent provider streams must be explicitly consumed before fallback decisions and measured summaries; SDK writer.merge schedules consumption and is not awaitable.
 - Workspace publishing reads the active durable file set server-side; a re-opened preview document is never assumed to contain all destination pages.
+- Chat endpoints keep only assistant turns matching server-stored replies (src/lib/trusted-history.ts); client-sent history must never inject assistant messages.
+- OAuth and checkout return URLs are allowlisted to our own hosts; X-Ray picks fill the composer and never auto-send, because preview code can forge frame messages.

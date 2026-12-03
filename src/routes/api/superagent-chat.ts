@@ -1,3 +1,4 @@
+import { keepTrustedAssistantTurns } from "@/lib/trusted-history";
 // Superagent chat — the feeling, thinking, executing agent.
 //
 // Same real streaming engine as the workspace agent, but not scoped to a
@@ -167,7 +168,7 @@ async function superagentChat(
         const parsed = superagentBodySchema.safeParse(raw.body);
         if (!parsed.success) return err("invalid_body", "The request body failed validation.", 422);
         const body = parsed.data as unknown as Body;
-        const messages = Array.isArray(body.messages) ? body.messages : [];
+        let messages = Array.isArray(body.messages) ? body.messages : [];
 
         // Telegram bridge auth: the user's own VM poller acting for a linked
         // Telegram user. Trust chain: shared secret (server + VM only) ->
@@ -244,6 +245,17 @@ async function superagentChat(
         const isPro = (sub as { status?: string } | null)?.status === "pro";
         if (!isPro && !isOwner) {
           return new Response("Superagent needs a Pro plan.", { status: 402 });
+        }
+        {
+          // Only replies this server stored may appear as assistant turns.
+          let q = supabase.from("agent_messages").select("content")
+            .eq("user_id", userId).eq("role", "assistant");
+          if (body.threadId) q = q.eq("thread_id", body.threadId);
+          const { data: storedReplies } = await q.order("created_at", { ascending: false }).limit(200);
+          messages = keepTrustedAssistantTurns(
+            messages,
+            (storedReplies ?? []).map((r: { content: string | null }) => r.content ?? ""),
+          );
         }
         const queueRequested = !job && new URL(request.url).searchParams.get("background") === "1";
         if (queueRequested || job) {

@@ -139,8 +139,20 @@ Deno.serve(async (req) => {
 
     const body = await req.json().catch(() => ({}));
     const plan: string = body.plan ?? "pro";
-    const successUrl = body.successUrl;
-    const cancelUrl = body.cancelUrl;
+    // Only our own hosts may be used as checkout return addresses.
+    const safeReturn = (raw: unknown, fallback: string): string => {
+      try {
+        const u = new URL(String(raw ?? ""));
+        const h = u.hostname;
+        const ok = u.protocol === "https:" &&
+          (h === "blackwhole.online" || h.endsWith(".blackwhole.online") || h.endsWith(".lovable.app"));
+        return ok ? u.toString() : fallback;
+      } catch {
+        return fallback;
+      }
+    };
+    const successUrl = safeReturn(body.successUrl, "https://app.blackwhole.online/dashboard?checkout=success");
+    const cancelUrl = safeReturn(body.cancelUrl, "https://app.blackwhole.online/pricing");
 
     let customerId: string;
     const { data: ex } = await sb

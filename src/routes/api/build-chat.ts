@@ -1,3 +1,4 @@
+import { keepTrustedAssistantTurns } from "@/lib/trusted-history";
 // Normal Agent (workspace builder) — a real engineering agent scoped to one
 // project. It owns a persistent machine: it reads and writes real files, installs
 // real packages, runs real builds and tests, reads the actual compiler output when
@@ -626,7 +627,7 @@ export const Route = createFileRoute("/api/build-chat")({
         // Diagnostics, opt-in only: the project owner can ask for the raw
         // failure text by sending x-bh-diag: 1. Nothing changes for anyone else.
         const diagRequested = request.headers.get("x-bh-diag") === "1";
-        const messages = Array.isArray(body.messages) ? body.messages : [];
+        let messages = Array.isArray(body.messages) ? body.messages : [];
         const projectId = body.projectId;
         if (!projectId) return new Response("Missing projectId", { status: 400 });
 
@@ -686,6 +687,20 @@ export const Route = createFileRoute("/api/build-chat")({
         // it runs before credits, routing or streaming.
         {
           const { enforceModeration, screenMessage } = await import("@/lib/moderation.server");
+          {
+            // Only replies this server stored may appear as assistant turns.
+            const { data: storedReplies } = await supabase
+              .from("messages")
+              .select("content")
+              .eq("project_id", projectId)
+              .eq("role", "assistant")
+              .order("created_at", { ascending: false })
+              .limit(200);
+            messages = keepTrustedAssistantTurns(
+              messages,
+              (storedReplies ?? []).map((r: { content: string | null }) => r.content ?? ""),
+            );
+          }
           const blocked = await enforceModeration(supabase, userId as string);
           if (blocked) return blocked;
 
@@ -2746,15 +2761,26 @@ export const Route = createFileRoute("/api/build-chat")({
               };
             },
           }),
-          fetch_url: tool({
+          fetch_url: (() => {
+            // Per-run bound: outbound fetches are capped so one request
+            // cannot turn the server into a crawler.
+            let fetchCalls = 0;
+            return tool({
             description:
               "Fetch the raw content of a URL (HTML, JSON, text) when the task genuinely needs external data. Real HTTP request, 8s timeout, 200 KB limit.",
             inputSchema: z.object({ url: z.string() }),
             execute: async ({ url }: { url: string }) => {
+              fetchCalls += 1;
+              if (fetchCalls > 12) {
+                return { url, error: "Fetch limit reached", summary: "Fetch blocked: this run already fetched 12 pages." };
+              }
               setPhase("research", `Fetching ${url}`);
               let safe: URL;
               try {
                 safe = await safeWebsiteUrl(url);
+                if (safe.port && safe.port !== "80" && safe.port !== "443") {
+                  throw new Error("Only standard web ports are allowed");
+                }
               } catch (e) {
                 const message = e instanceof Error ? e.message : "Blocked URL";
                 return { url, error: message, summary: `Fetch blocked: ${message}` };
@@ -2846,7 +2872,8 @@ export const Route = createFileRoute("/api/build-chat")({
                 clearTimeout(timer);
               }
             },
-          }),
+          });
+          })(),
           list_files: tool({
             description: "List the files that currently exist in this project.",
             inputSchema: z.object({}),

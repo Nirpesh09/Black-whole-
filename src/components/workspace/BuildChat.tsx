@@ -577,15 +577,15 @@ export function BuildChat({
   }, [busy, onBusyChange]);
 
   // X-Ray pick: the user described a change on a preview element and pressed
-  // send — post it as the next chat message right away.
+  // send. The preview frame runs project code that could forge this message,
+  // so it only fills the composer; the user must press Send themselves.
   const xrayNonceRef = useRef(0);
   useEffect(() => {
-    if (!xrayRequest || busy) return;
+    if (!xrayRequest) return;
     if (xrayRequest.nonce === xrayNonceRef.current) return;
     xrayNonceRef.current = xrayRequest.nonce;
-    setRunStart(Date.now());
-    void sendMessage({ text: xrayRequest.text });
-  }, [xrayRequest, busy, sendMessage]);
+    setInput(xrayRequest.text.slice(0, 4000));
+  }, [xrayRequest]);
 
   // A brand-new project runs its brief automatically. This has to be
   // self-healing: a discarded first mount can leave the brief posted but never
