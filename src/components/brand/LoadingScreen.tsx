@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { BotAvatar, BOT_AVATAR_TYPES } from "./BotAvatar";
+import { isMarketingHost } from "@/lib/app-host";
 
 // ─── Full-page loading screen ─────────────────────────────────────────────────
 // Mounted once in the app root. Shows on initial page load, stays for a minimum
@@ -60,7 +61,8 @@ export function LoadingScreen() {
   }, [visible, reduceMotion]);
 
   useEffect(() => {
-    if (document.readyState === "complete") {
+    // Public pages are already readable and interactive at first paint.
+    if (isMarketingHost() || document.readyState === "complete") {
       window.dispatchEvent(new CustomEvent("bw:boot-done"));
       return;
     }

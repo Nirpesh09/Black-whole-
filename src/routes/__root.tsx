@@ -26,6 +26,7 @@ import { SiteGate } from "@/components/global/SiteGate";
 import { VisitorTracker } from "@/components/watcher/VisitorTracker";
 import { PageTransition } from "@/components/animations";
 import { ShutdownPage } from "@/components/maintenance/ShutdownPage";
+import { maintenanceDocumentHeaders } from "@/lib/maintenance-response";
 import { useMaintenanceAccess } from "@/hooks/use-maintenance-access";
 import {
   MAINTENANCE,
@@ -79,6 +80,7 @@ function ErrorComponent({ error, reset }: { error: unknown; reset: () => void })
 }
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
+  headers: () => maintenanceDocumentHeaders(),
   head: () => ({
     meta: [
       { charSet: "utf-8" },
