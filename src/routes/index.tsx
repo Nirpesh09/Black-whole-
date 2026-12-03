@@ -2,6 +2,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
 import { BuiltWithStrip, Hero } from "@/components/home/Hero";
 import { LiveStudio } from "@/components/home/LiveStudio";
+import { WatchItBuild } from "@/components/home/WatchItBuild";
 import { useAuth } from "@/hooks/use-auth";
 import { isAppHost } from "@/lib/app-host";
 
@@ -144,6 +145,7 @@ function HomePage() {
           dead. The real studio below it is untouched. */}
       <Hero />
       <BuiltWithStrip />
+      <WatchItBuild />
       <LiveStudio />
       <div ref={root} className="bwx">
         <style>{CSS}</style>
