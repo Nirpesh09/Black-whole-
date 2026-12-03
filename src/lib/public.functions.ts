@@ -25,14 +25,12 @@ export const getShowcase = createServerFn({ method: "GET" }).handler(async () =>
   const userIds = [...new Set(projects.map((p) => p.user_id))];
   // Read only non-sensitive author fields via the service role (profiles are not publicly readable).
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  // Prompts ride along on the same privileged read: the anon-facing grants
-  // intentionally exclude the prompt column (full AI build prompts are not
-  // public API data), so the showcase fetches them server-side instead.
-  const { data: promptRows } = await supabaseAdmin
-    .from("projects")
-    .select("id, prompt")
-    .in("id", projects.map((p) => p.id));
-  const promptMap = new Map((promptRows ?? []).map((r) => [r.id, r.prompt]));
+  // Security (critical, 2026-12-03): full AI build prompts are NOT public
+  // API data and no UI ever renders them — the showcase only shows the
+  // site name and author. The old code fetched every published project's
+  // prompt through the service role and returned it to anyone, so any
+  // visitor could read private project prompts. Prompts are no longer
+  // fetched or returned here at all.
   const { data: profiles } = await supabaseAdmin
     .from("profiles")
     .select("id, display_name, avatar_url")
@@ -56,7 +54,6 @@ export const getShowcase = createServerFn({ method: "GET" }).handler(async () =>
     id: p.id,
     name: p.name,
     slug: p.slug,
-    prompt: promptMap.get(p.id) ?? "",
     updated_at: p.updated_at,
     author: profileMap.get(p.user_id)?.display_name ?? "Black Whole Builder",
   }));

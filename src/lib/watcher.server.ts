@@ -84,8 +84,23 @@ export function parseUserAgent(ua: string): ParsedUA {
   return { browser, os, device };
 }
 
+/**
+ * Escape text for interpolation into an HTML email body. Security
+ * (warning, 2026-12-03): watcher alerts interpolate caller-supplied
+ * text (error messages, URLs, reasons) into HTML mail — unescaped,
+ * anyone could inject markup into the owner's alert emails.
+ */
+export function escapeHtml(s: string): string {
+  return s
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 function esc(s: string): string {
-  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  return escapeHtml(s);
 }
 
 async function sendMail(from: string, to: string, subject: string, html: string): Promise<boolean> {

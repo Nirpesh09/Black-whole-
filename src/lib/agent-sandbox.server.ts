@@ -428,6 +428,19 @@ export function resolveCwd(cwd?: string | null): string {
   return `${PROJECT_ROOT}/${clean}`;
 }
 
+/**
+ * Resolve any caller-supplied path (absolute or relative) inside the
+ * project root. Security (warning, 2026-12-03): the old readSandboxFile
+ * used an absolute path verbatim, so the build agent — whose `path`
+ * comes from model tool input, which a user prompt can steer — could
+ * read files OUTSIDE the project on the machine (other projects'
+ * files, system files). Absolute paths are now treated as relative to
+ * the project root, exactly like relative ones, so nothing can escape.
+ */
+export function resolveSandboxPath(path: string): string {
+  return resolveCwd(path);
+}
+
 /** The same containment applied to a project-relative file path. */
 export function safeRelativePath(path: string): string {
   return path
@@ -448,7 +461,7 @@ export async function readSandboxFile(
 ): Promise<
   { path: string; content: string; truncated: boolean } | { path: string; error: string }
 > {
-  const abs = path.startsWith("/") ? path : resolveCwd(path);
+  const abs = resolveSandboxPath(path);
   if (typeof sandbox.files.read !== "function") {
     const res = await runInSandbox({
       session: { sandbox, sandboxId: sandbox.sandboxId, reused: true, synced: false },

@@ -34,3 +34,55 @@ the code was read and the fix verified.
 
 Migrations are mirrored into `drizzle/migrations/0025_*` and `0026_*` so whichever pipeline runs, the SQL applies. Both files are idempotent and safe to run twice.
 Run the two new SQL files against the live Supabase project. The code in this repo does not apply them.
+
+## Re-check (3 Dec 2026) — Lovable's 16 findings (Critical 6 + Warning 10)
+
+Lovable's Findings page (last run 3 Dec 2026, 1:08 PM IST) lists 16 findings,
+almost all marked "Outdated finding". Each was verified against the code at
+head `b15fd9a9` before changing anything. Corrections to the notes above:
+there is NO `drizzle/migrations/0026_*` file in the repo (only 0025) — the
+plan-freeze mirror is created in this change as `0026_profile_plan_freeze.sql`.
+
+| # | Finding | Verdict |
+|---|---|---|
+| C1 | Any signed-in user can run paid Superagent commands | **Fixed in this change (code).** Root cause was C6: the gate read `profiles.plan`. It now gates on `resolveUserPlan()` (subscriptions only, fail-closed). |
+| C2 | Submitted text can change DB queries / run commands (warp-master, 8 paths) | **Admin-only by design + hardened in this change.** All three entry points require owner/super_admin + a live admin-portal grant. Defense in depth added: file paths confined to the project root, npm names validated, rollback hashes must be hex SHAs. `run_shell`/`run_sql` stay admin-only. |
+| C3 | Anyone can see private project prompts | **Fixed in this change (code).** `getShowcase` fetched every published project's prompt and returned it to anyone; no UI ever renders it. Prompts are no longer fetched or returned. |
+| C4 | Staff privileges through a false email | **Already fixed in code.** `respondToInvite` requires `verifiedMembershipEmail()` (confirmed mailbox + verified OAuth identity); `grantAdmin` is owner-only; migration 0025 dropped the vulnerable UPDATE policy. The 0025 migration must still be applied live to close the direct-client path. |
+| C5 | Server can be made to visit any website (SSRF) | **Partly fixed already; redirect hole fixed in this change.** `safeWebsiteUrl` blocks private IPs, but `fetchCloneReference` followed redirects unchecked. It now re-validates every redirect hop. |
+| C6 | Self-assign paid plans on profiles | **Fixed in this change (code) + migration mirror added.** Plan gates now use `resolveUserPlan()` / subscriptions with live-status checks; `drizzle/migrations/0026_profile_plan_freeze.sql` mirrors the Supabase freeze (which must still be applied live — see below). |
+| W1 | Private project snapshots readable by another user | **Already fixed in code.** `getCheckpoint` filters `user_id = caller`, and the RLS policy is user-scoped. No change. |
+| W2 | Former collaborators can still read their own messages | **Fixed in this change (migration).** New `0027_messages_membership_policy` (drizzle + Supabase mirror): reads/updates/deletes additionally require current membership (owner or accepted collaborator). Must be applied live. |
+| W3 | Anyone can inflate public game play counts | **Already mitigated in code.** The RPC's anon grant was revoked in repo migration `20261115000003` (needs live apply), and the `incrementGamePlays` server fn is per-IP throttled (60/min). Residual: distributed inflation at 60/min/IP. No change. |
+| W4 | Checkout redirect to arbitrary subdomains | **Fixed in this change (code).** `safeReturn` no longer accepts any `*.lovable.app` host — only `blackwhole.online`, its subdomains, and this project's own preview host. The edge function must be redeployed (`supabase functions deploy create-checkout`) for this to take effect. |
+| W5 | Signed-in user can read files outside their project | **Fixed in this change (code).** `readSandboxFile` used absolute paths verbatim; the build-chat tool's path comes from model input. All paths are now confined to the project root. |
+| W6 | Markup injection into watcher alert emails | **Fixed in this change (code).** `reportWatcherError` is public and its message/URL went raw into HTML mail. All interpolated values are now HTML-escaped at the three alert call sites. |
+| W7 | Maintenance access with a false owner email | **Fixed in this change (code).** The bearer-token path was sound (Supabase-verified email), but minting also accepted `?key=` with a static token shipped in the client bundle. That path is removed — minting now requires a signed-in owner token only. |
+| W8 | Model-role history injection into Gemini prompt | **Fixed in this change (code).** Caller history is now delivered entirely as `user` turns; nothing caller-supplied can impersonate the `model` role. |
+| W9 | Past-due users can create paid game projects | **Fixed in this change (code).** The gate treated any `status === "active"` as paid and never checked status for `plan === "pro"`. Now requires a paid plan AND a live status (`active`/`trialing`); the `profiles.plan` fallback applies only when no subscription row exists. |
+| W10 | Signed-in user can set the model's instructions | **Fixed in this change (code).** Caller `system` messages are now dropped; the endpoint's system prompt is only the fixed platform policy. Behaviour change: clients must move instructions into user messages. |
+
+### Still needs a live apply (code alone cannot do it)
+
+These repo changes only take effect in production when applied to the live
+Supabase project — run them in Lovable Cloud → SQL editor (or the matching
+pipeline), in this order:
+
+1. `supabase/migrations/20261115000002_profile_plan_freeze.sql` — freezes
+   `profiles.plan` (C1/C6 DB layer). Idempotent; safe to re-run.
+2. `drizzle/migrations/0025_lock_collaborator_self_promotion.sql` (mirror:
+   `supabase/migrations/20261202180000_lock_collaborator_self_promotion.sql`)
+   — drops the vulnerable collaborator UPDATE policy (C4 DB layer).
+3. `supabase/migrations/20261115000003_rls_storage_fixes.sql` — revokes the
+   anon grant on `increment_game_plays` (W3 DB layer).
+4. `supabase/migrations/20261203130000_messages_membership_policy.sql` — the
+   new messages-membership policy (W2). Idempotent.
+5. Redeploy the `create-checkout` edge function (W4): the code fix in
+   `supabase/functions/create-checkout/index.ts` only takes effect after
+   `supabase functions deploy create-checkout`.
+
+Whether 1–3 were already applied live could NOT be verified from here —
+Lovable's `query_database` needs a `projects:write` scope the current
+connection does not have. If they were applied, the scanner should clear
+those findings on its next scan after this change is published; if not,
+apply them with the steps above.

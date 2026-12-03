@@ -164,6 +164,15 @@ export const createGameProject = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     // Pro-gate: building games is a paid feature (planning is free).
+    // Security (2026-12-03): the old gate treated ANY active subscription
+    // as paid (`status === "active"` alone) and treated a `plan === "pro"`
+    // row as paid without checking status, so past-due / canceled Pro
+    // users could still build paid games. A paid plan now requires BOTH
+    // a paid plan name AND a live status. The profiles.plan fallback is
+    // only consulted when the user has NO subscription row at all (the
+    // admin console's "Make Pro" writes profiles.plan directly); a user
+    // WITH a subscription row cannot bypass a past-due/canceled status
+    // through profiles.plan, which was client-writable before the freeze.
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     {
       const { data: sub } = await supabaseAdmin
@@ -171,15 +180,21 @@ export const createGameProject = createServerFn({ method: "POST" })
         .select("plan, status")
         .eq("user_id", userId)
         .maybeSingle();
-      let paid = sub?.plan === "pro" || sub?.plan === "premium" || sub?.status === "active";
+      const planName = String(sub?.plan ?? "").toLowerCase();
+      const status = String(sub?.status ?? "").toLowerCase();
+      const live = status === "active" || status === "trialing";
+      let paid =
+        (planName === "pro" || planName === "premium" || planName === "ultra") && live;
       // Fallback: the admin console ("Make Pro") writes profiles.plan directly.
-      if (!paid) {
+      // Only when there is no subscription row at all.
+      if (!paid && !sub) {
         const { data: profile } = await supabaseAdmin
           .from("profiles")
           .select("plan")
           .eq("id", userId)
           .maybeSingle();
-        paid = profile?.plan === "pro" || profile?.plan === "premium";
+        const p = String(profile?.plan ?? "").toLowerCase();
+        paid = p === "pro" || p === "premium" || p === "ultra";
       }
       if (!paid) throw new Error("PRO_REQUIRED");
     }

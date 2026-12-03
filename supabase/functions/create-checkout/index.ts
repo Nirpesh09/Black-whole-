@@ -140,12 +140,19 @@ Deno.serve(async (req) => {
     const body = await req.json().catch(() => ({}));
     const plan: string = body.plan ?? "pro";
     // Only our own hosts may be used as checkout return addresses.
+    // Security (warning, 2026-12-03): the old check also accepted ANY
+    // `*.lovable.app` host — anyone can publish an app on a Lovable
+    // subdomain, so a caller could redirect checkout users to an
+    // attacker-controlled page after payment. Only Black Whole's own
+    // domain (and this project's own Lovable preview host) are allowed.
     const safeReturn = (raw: unknown, fallback: string): string => {
       try {
         const u = new URL(String(raw ?? ""));
         const h = u.hostname;
         const ok = u.protocol === "https:" &&
-          (h === "blackwhole.online" || h.endsWith(".blackwhole.online") || h.endsWith(".lovable.app"));
+          (h === "blackwhole.online" ||
+            h.endsWith(".blackwhole.online") ||
+            h === "id-preview--efcd0ef4-0b3d-49c5-9d9f-4d10bff3be8b.lovable.app");
         return ok ? u.toString() : fallback;
       } catch {
         return fallback;

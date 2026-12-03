@@ -3,10 +3,11 @@
 //
 // Mints a time-limited access link for a closed site. Owner only.
 //
-// Two ways to authorise, both server-side:
-//   1. `Authorization: Bearer <supabase access token>` from an owner account.
-//   2. `?key=<bypass token>` — the same token used for `?bw_bypass=`, so the
-//      owner can mint a link from a phone without signing in.
+// One way to authorise, server-side:
+//   `Authorization: Bearer <supabase access token>` from an owner account.
+//   (A previous `?key=<bypass token>` path was removed 2026-12-03: the
+//   bypass token is a static string in the client bundle, so it proved
+//   nothing — anyone could mint links with it.)
 //
 // Links are unlimited in number but each one dies at its own expiry. Duration
 // defaults to 30 minutes and is clamped to 5 minutes … 24 hours.
@@ -14,7 +15,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { ok, err, assertMethod, internalError } from "@/lib/api";
 import { checkRateLimit, rateLimited } from "@/lib/rate-limit";
-import { MAINTENANCE } from "@/lib/maintenance";
 import {
   ACCESS_DEFAULT_MINUTES,
   OWNER_EMAILS,
@@ -23,9 +23,12 @@ import {
 } from "@/lib/maintenance-access.server";
 
 async function isOwnerRequest(request: Request): Promise<boolean> {
-  const url = new URL(request.url);
-  if (url.searchParams.get("key") === MAINTENANCE.bypassToken) return true;
-
+  // Security (warning, 2026-12-03): minting used to also accept
+  // `?key=<bypass token>`, and that token is a static string shipped in
+  // the client bundle ("bw-owner-look-2026"), so anyone who read it could
+  // mint maintenance access links with no account at all. Minting now
+  // requires a signed-in owner account ONLY — a Bearer token whose email
+  // (verified server-side against Supabase Auth) is an owner email.
   const header = request.headers.get("authorization") ?? "";
   const bearer = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
   if (!bearer) return false;

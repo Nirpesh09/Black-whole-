@@ -32,18 +32,39 @@ export async function fetchCloneReference(url: string): Promise<CloneReference |
     } catch {
       return null;
     }
+    // Security (critical, 2026-12-03): the first URL is SSRF-checked by
+    // safeWebsiteUrl, but `redirect: "follow"` would let a public page
+    // 302-redirect the fetch to a private/internal address (169.254.x,
+    // localhost, cloud metadata) with no further check. Follow redirects
+    // manually and re-validate EVERY hop through safeWebsiteUrl, exactly
+    // like browsePage does.
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 12000);
-    const res = await fetch(safeUrl, {
-      headers: {
-        "User-Agent": "Mozilla/5.0 (compatible; WarpBot/1.0; +https://warpbuilder.app)",
-        Accept: "text/html,application/xhtml+xml",
-      },
-      redirect: "follow",
-      signal: controller.signal,
-    });
-    clearTimeout(timeout);
-    if (!res.ok) return null;
+    let current = safeUrl;
+    let res: Response | null = null;
+    try {
+      for (let hop = 0; hop < 5; hop++) {
+        const r = await fetch(current, {
+          headers: {
+            "User-Agent": "Mozilla/5.0 (compatible; WarpBot/1.0; +https://warpbuilder.app)",
+            Accept: "text/html,application/xhtml+xml",
+          },
+          redirect: "manual",
+          signal: controller.signal,
+        });
+        const location = r.headers.get("location");
+        if (r.status >= 300 && r.status < 400 && location) {
+          await r.arrayBuffer().catch(() => null);
+          current = (await safeWebsiteUrl(new URL(location, current).toString())).toString();
+          continue;
+        }
+        res = r;
+        break;
+      }
+    } finally {
+      clearTimeout(timeout);
+    }
+    if (!res || !res.ok) return null;
     let html = await res.text();
 
     const titleMatch = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);

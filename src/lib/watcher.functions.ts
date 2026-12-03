@@ -16,6 +16,7 @@ import {
   parseUserAgent,
   sendWatcherAlert,
   sendBanEmail,
+  escapeHtml,
 } from "./watcher.server";
 
 const clip = (v: unknown, n: number) => (typeof v === "string" ? v.slice(0, n) : "");
@@ -293,12 +294,16 @@ export const reportWatcherError = createServerFn({ method: "POST" })
     );
     if (!alreadySent) {
       const page = clip(data.url, 200) || "unknown page";
+      // Security (warning, 2026-12-03): reportWatcherError is public
+      // (no sign-in) and `message`/`url` are caller-supplied — escape
+      // them before they reach the owner's HTML alert email, or anyone
+      // could inject markup into it.
       await sendWatcherAlert(
         `👁️ Watcher: ${data.errorType} on Black Whole`,
-        `<p><strong>Type:</strong> ${data.errorType}</p>
-         <p><strong>Page:</strong> ${page}</p>
-         <p><strong>Message:</strong> ${message.slice(0, 300)}</p>
-         ${autoFix ? `<p><strong>Auto-fix:</strong> ${autoFix}</p>` : ""}
+        `<p><strong>Type:</strong> ${escapeHtml(data.errorType)}</p>
+         <p><strong>Page:</strong> ${escapeHtml(page)}</p>
+         <p><strong>Message:</strong> ${escapeHtml(message.slice(0, 300))}</p>
+         ${autoFix ? `<p><strong>Auto-fix:</strong> ${escapeHtml(autoFix)}</p>` : ""}
          <p style="color:#888;font-size:12px;">Queued for AI agent investigation.</p>`,
       );
       await db.from("watcher_errors").update({ notified_admin: true }).eq("id", row.id);
@@ -440,10 +445,10 @@ export const banVisitor = createServerFn({ method: "POST" })
 
     await sendWatcherAlert(
       `🔨 Watcher: visitor banned by admin`,
-      `<p><strong>IP:</strong> ${session?.ip_raw || session?.ip_display || data.ipHash.slice(0, 12) + "…"}</p>
+      `<p><strong>IP:</strong> ${escapeHtml(session?.ip_raw || session?.ip_display || data.ipHash.slice(0, 12) + "…")}</p>
        ${targetUserId ? `<p><strong>Account:</strong> also banned (user_id)</p>` : ""}
-       <p><strong>Reason:</strong> ${data.reason}</p>
-       <p><strong>Expires:</strong> ${data.expiresAt || "permanent"}</p>`,
+       <p><strong>Reason:</strong> ${escapeHtml(data.reason)}</p>
+       <p><strong>Expires:</strong> ${escapeHtml(data.expiresAt || "permanent")}</p>`,
     );
 
     return { ok: true, bannedAccount: !!targetUserId };
@@ -533,9 +538,9 @@ export const analyzeVisitor = createServerFn({ method: "POST" })
         autoBanned = true;
         await sendWatcherAlert(
           `🤖 Watcher AI auto-banned a visitor`,
-          `<p><strong>IP:</strong> ${visitor.ip_raw || visitor.ip_display || "unknown"}</p>
+          `<p><strong>IP:</strong> ${escapeHtml(visitor.ip_raw || visitor.ip_display || "unknown")}</p>
            <p><strong>Risk score:</strong> ${score}/100</p>
-           <p><strong>Signals:</strong> ${signals.join("; ")}</p>`,
+           <p><strong>Signals:</strong> ${escapeHtml(signals.join("; "))}</p>`,
         );
       }
     }

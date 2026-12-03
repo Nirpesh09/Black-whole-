@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
+import path from "node:path";
 
 type OwnerRpcClient = {
   rpc: (fn: "is_owner", args: { _user_id: string }) => PromiseLike<{ data: boolean | null }>;
@@ -77,6 +78,62 @@ function checkProtectedBoundary(plan: WarpMasterPlan) {
           `Black Whole Master cannot modify the authentication system via shell.`,
       );
     }
+  }
+}
+
+// ─── Input validation for LLM-planned actions ────────────────────────────
+// Black Whole Master is owner/super-admin only, but the plan itself is
+// produced by an LLM from the owner's words — and those words can carry
+// pasted content. Security (critical, 2026-12-03): the plan's free-text
+// fields used to flow straight into shell commands, SQL and filesystem
+// calls (`find ${dir}`, `npm install ${name}`, `git reset --hard ${hash}`,
+// `fs.readFile(path)`), so a crafted plan could change database queries,
+// run commands, or read/overwrite/delete server files outside the
+// project. Validate every interpolated value before execution:
+// file paths stay inside the project root, package names match npm's
+// name grammar, and rollback hashes are hex SHAs. run_shell / run_sql
+// stay admin-only by design (assertOwner) and are not validated here.
+function assertPathInsideRoot(filePath: string | null | undefined, what: string): void {
+  if (!filePath) throw new Error(`Specify a ${what}.`);
+  const root = path.resolve(process.cwd());
+  const abs = path.resolve(root, filePath);
+  if (abs !== root && !abs.startsWith(root + path.sep)) {
+    throw new Error(`${what} must stay inside the project (${filePath}).`);
+  }
+}
+
+function validatePlanInputs(plan: WarpMasterPlan): void {
+  switch (plan.action) {
+    case "read_file":
+    case "write_file":
+    case "delete_file":
+      assertPathInsideRoot(plan.file_path, "file path");
+      break;
+    case "list_files": {
+      const dir = plan.file_path ?? ".";
+      if (/[$`;&|><\n\r]/.test(dir)) {
+        throw new Error("Directory to list contains characters that cannot be listed safely.");
+      }
+      assertPathInsideRoot(dir, "directory");
+      break;
+    }
+    case "install_package":
+    case "remove_package": {
+      const name = plan.package_name ?? "";
+      if (!/^(@[a-z0-9~][a-z0-9._~-]*\/)?[a-z0-9~][a-z0-9._~-]*$/.test(name)) {
+        throw new Error(`Invalid npm package name: ${name}`);
+      }
+      break;
+    }
+    case "git_rollback": {
+      const hash = plan.commit_hash ?? "";
+      if (!/^[0-9a-f]{4,40}$/i.test(hash)) {
+        throw new Error(`Invalid commit hash for rollback: ${hash}`);
+      }
+      break;
+    }
+    default:
+      break;
   }
 }
 
@@ -467,6 +524,9 @@ export const planWarpMasterCommand = createServerFn({ method: "POST" })
     await assertOwner(context.supabase, context.userId);
 
     const plan = await parseCommandToPlan(data.command);
+    // The preview step reads files for the diff view, so the same
+    // path validation applies here as at execution time.
+    validatePlanInputs(plan);
     const { preview, risk } = describePlan(plan);
 
     // For file writes, fetch current content for diff view
@@ -721,6 +781,7 @@ export const executeWarpMasterPlan = createServerFn({ method: "POST" })
   .handler(async ({ data, context }): Promise<WarpMasterResult> => {
     await assertOwner(context.supabase, context.userId);
     checkProtectedBoundary(data.plan);
+    validatePlanInputs(data.plan);
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const plan = data.plan;

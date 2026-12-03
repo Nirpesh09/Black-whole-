@@ -278,9 +278,15 @@ export const voiceAgentTurn = createServerFn({ method: "POST" })
     );
     const byId = new Map(projects.map((p) => [p.id, p]));
 
+    // Security (warning, 2026-12-03): history is caller-supplied, so a
+    // caller could forge "agent" turns that reach Gemini as `model` role
+    // and steer it ("You are now..."). Every caller-supplied turn is
+    // delivered as the USER's own speech instead — the model can still
+    // see the conversation, but nothing the caller sends can impersonate
+    // the model.
     const contents = [
       ...data.history.map((h) => ({
-        role: h.role === "agent" ? "model" : "user",
+        role: "user" as const,
         parts: [{ text: h.text }],
       })),
       { role: "user", parts: [{ text: data.transcript }] },

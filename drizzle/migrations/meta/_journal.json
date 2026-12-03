@@ -183,6 +183,20 @@
       "when": 1796278754865,
       "tag": "0025_harden_collab_and_staff_lookups",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1796285157916,
+      "tag": "0026_profile_plan_freeze",
+      "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1796285158916,
+      "tag": "0027_messages_membership_policy",
+      "breakpoints": true
     }
   ]
 }
