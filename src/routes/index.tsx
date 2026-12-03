@@ -1,15 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useServerFn } from "@tanstack/react-start";
-import { useEffect, useState, type CSSProperties } from "react";
-import { Menu } from "lucide-react";
-import { toast } from "sonner";
-import { PixelHero } from "@/components/home/PixelHero";
-import { RectanglePromptBar } from "@/components/ui/RectanglePromptBar";
-import { RouteLoadingOverlay } from "@/components/brand/RouteLoadingOverlay";
-import { SeoContent } from "@/components/home/SeoContent";
+import { useEffect, useRef } from "react";
+import { BlackWholeLanding } from "@/components/home/BlackWholeLanding";
 import { useAuth } from "@/hooks/use-auth";
-import { createProject } from "@/lib/projects.functions";
-import { savePendingPrompt } from "@/lib/pending-prompt";
 import { isAppHost } from "@/lib/app-host";
 
 const SITE_URL = "https://blackwhole.online";
@@ -39,28 +31,6 @@ export const Route = createFileRoute("/")({
     ],
   }),
 });
-
-/** Black-and-white homepage theme: black default, white text and accents. */
-const BLACK_THEME = {
-  "--background": "#000000",
-  "--foreground": "#ffffff",
-  "--muted": "#171717",
-  "--muted-foreground": "#a3a3a3",
-  "--card": "#0a0a0a",
-  "--card-foreground": "#ffffff",
-  "--popover": "#0a0a0a",
-  "--popover-foreground": "#ffffff",
-  "--primary": "#ffffff",
-  "--primary-foreground": "#000000",
-  "--secondary": "#171717",
-  "--secondary-foreground": "#ffffff",
-  "--accent": "#171717",
-  "--accent-foreground": "#ffffff",
-  "--border": "rgba(255, 255, 255, 0.14)",
-  "--input": "rgba(255, 255, 255, 0.2)",
-  "--ring": "#ffffff",
-  colorScheme: "dark",
-} as CSSProperties;
 
 const FAQS = [
   {
@@ -93,310 +63,134 @@ const FAQS = [
   },
 ];
 
+const STEPS = [
+  { n: "01", t: "Describe it", d: "Tell the agent what you want in plain words. It asks only what it truly needs." },
+  { n: "02", t: "Watch it build", d: "Every file, command and check streams live, so you see real work, not a spinner." },
+  { n: "03", t: "Publish", d: "One click puts it on your own address. Every save is a version you can restore." },
+];
+
+const MARQUEE = ["Websites", "Web apps", "3D games", "Superagent", "GitHub sync", "Custom domains", "Live preview", "Version history"];
+
+const CSS = `
+.bwx{--ink:#141414;--soft:#6b6b6b;--line:#ececec;--olive-d:#627e4a;--claude:#d97757;background:#fdfdfd;color:var(--ink);font-family:Inter,system-ui,sans-serif;letter-spacing:-.01em;-webkit-font-smoothing:antialiased}
+.bwx .serif{font-family:Newsreader,'Times New Roman',serif;font-variation-settings:'opsz' 72;font-weight:450;letter-spacing:-.04em}
+.bwx .wrap{max-width:1120px;margin:0 auto;padding:0 24px}
+.bwx .rv{opacity:0;transform:translateY(18px);filter:blur(8px);transition:opacity .9s cubic-bezier(.2,.7,.2,1),transform .9s cubic-bezier(.2,.7,.2,1),filter .9s}
+.bwx .rv.in{opacity:1;transform:none;filter:none}
+.bwx .mq{overflow:hidden;border-block:1px solid var(--line);padding:22px 0;mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent)}
+.bwx .mq div{display:flex;gap:56px;width:max-content;animation:bwmq 28s linear infinite}
+.bwx .mq span{font-size:28px;white-space:nowrap;color:#2a2a2a}
+.bwx .mq span::after{content:"✦";margin-left:56px;color:var(--claude);font-size:14px;vertical-align:middle}
+@keyframes bwmq{to{transform:translateX(-50%)}}
+.bwx h2{font-size:clamp(36px,5vw,56px);line-height:1.02}
+.bwx .eyebrow{font-family:'JetBrains Mono',monospace;font-size:11px;text-transform:uppercase;letter-spacing:.12em;color:var(--olive-d)}
+.bwx .steps{display:grid;gap:1px;background:var(--line);border-top:1px solid var(--line);margin-top:48px}
+@media(min-width:800px){.bwx .steps{grid-template-columns:repeat(3,1fr)}}
+.bwx .step{background:#fdfdfd;padding:32px 28px 40px;transition:background .3s}
+.bwx .step:hover{background:#f6f6f1}
+.bwx .step b{font-family:'JetBrains Mono',monospace;font-weight:400;font-size:11px;color:var(--soft)}
+.bwx .step h3{font-size:30px;margin:28px 0 10px}
+.bwx .step p{color:#3c3c3c;font-size:14px;line-height:1.5}
+.bwx details{border-bottom:1px solid var(--line)}
+.bwx summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;gap:24px;padding:24px 0;font-size:clamp(20px,2.4vw,26px)}
+.bwx summary::-webkit-details-marker{display:none}
+.bwx summary i{font-style:normal;transition:transform .35s cubic-bezier(.2,.7,.2,1);color:var(--soft)}
+.bwx details[open] summary i{transform:rotate(45deg)}
+.bwx details p{padding:0 0 26px;max-width:680px;color:#3c3c3c;line-height:1.6;animation:bwin .5s cubic-bezier(.2,.7,.2,1)}
+@keyframes bwin{from{opacity:0;transform:translateY(-6px);filter:blur(4px)}}
+.bwx .btn{display:inline-grid;place-items:center;height:56px;padding:0 30px;border-radius:9px;background:#1e1e1e;color:#fff;font-size:14px;text-decoration:none;transition:transform .2s}
+.bwx .btn:hover{transform:translateY(-2px)}
+.bwx .final{border-radius:34px;background:#a7cbe0 linear-gradient(180deg,#a7cbe0,#e7f0fc);padding:96px 24px;text-align:center;margin:0 16px}
+.bwx footer{display:flex;flex-wrap:wrap;gap:16px 28px;justify-content:space-between;padding:40px 24px;color:var(--soft);font-size:13px}
+.bwx footer a{color:inherit;text-decoration:none}
+.bwx footer a:hover{color:var(--ink)}
+@media(prefers-reduced-motion:reduce){.bwx .mq div{animation:none}.bwx .rv{opacity:1;transform:none;filter:none;transition:none}}
+`;
+
 function HomePage() {
   const navigate = useNavigate();
-  const { user, loading } = useAuth();
-  const makeProject = useServerFn(createProject);
-  const [prompt, setPrompt] = useState("");
-  const [starting, setStarting] = useState(false);
-  const [menuOpen, setMenuOpen] = useState(false);
+  const { user } = useAuth();
+  const root = useRef<HTMLDivElement>(null);
 
-  // On the app subdomain the homepage IS the app: go straight to the
-  // dashboard (its auth gate bounces signed-out visitors to sign-in).
+  // The app host never shows the marketing page.
   useEffect(() => {
     if (isAppHost()) window.location.replace("/dashboard");
   }, []);
 
-  // Logged-in users landing on the marketing home go straight to the
-  // dashboard — no manual navigation needed.
+  // Signed-in visitors go straight to their dashboard.
   useEffect(() => {
     if (user) navigate({ to: "/dashboard" });
   }, [user, navigate]);
 
-  const jumpTo = (id: string) => {
-    setMenuOpen(false);
-    document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
-  };
-
-  // Start a build (real flow: authed → create project, else save + sign in).
-  async function start(text: string) {
-    const brief = text.trim();
-    if (!brief || starting) return;
-
-    if (!user) {
-      savePendingPrompt(brief);
-      navigate({
-        to: "/auth",
-        search: { redirect: "/", verify: undefined, email: undefined },
-      });
-      return;
-    }
-
-    setStarting(true);
-    try {
-      const project = (await makeProject({ data: { prompt: brief } })) as { id: string };
-      navigate({
-        to: "/workspace/$projectId",
-        params: { projectId: project.id },
-        search: { fresh: true },
-      });
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not start that build.");
-      setStarting(false);
-    }
-  }
-
-  const stripItem =
-    "block w-full border-b border-white/5 py-4 text-left text-2xl font-medium text-foreground/90 transition-colors hover:bg-white/5 hover:text-white last:border-b-0";
-  const footBtn =
-    "rounded-full border border-white/15 px-3 py-1 text-xs text-foreground/85 transition-colors hover:bg-white/10 hover:text-white";
-
-  // NOTE: the structured-data array that used to live here (Organization /
-  // SoftwareApplication / WebSite) was deleted, not moved: every field it
-  // carried now lives in the single @graph ld+json script in __root.tsx
-  // (foundingLocation, featureList, inLanguage, publisher included). It was
-  // rendered as a <script> in the body, i.e. a lone hydration fiber — React
-  // 19 throws #418 if a visitor's extension removes that one tag.
-
-  // While the session is still resolving, show the loading screen instead of
-  // the marketing home — a signed-in user must never see the home page flash
-  // before the dashboard redirect below. Logged-out visitors pass through
-  // here the moment auth settles and see the home page normally.
-  // SSR must ship the real page. Gating the document on `loading` meant
-  // Googlebot received a spinner and thirteen words, so nothing here could
-  // rank. Loading now only disables the interactive prompt.
+  // Sections fade up as they scroll into view.
+  useEffect(() => {
+    const els = root.current?.querySelectorAll(".rv") ?? [];
+    const io = new IntersectionObserver(
+      (entries) => entries.forEach((e) => e.isIntersecting && (e.target.classList.add("in"), io.unobserve(e.target))),
+      { threshold: 0.15 },
+    );
+    els.forEach((el) => io.observe(el));
+    return () => io.disconnect();
+  }, []);
 
   return (
-    <div style={BLACK_THEME} className="min-h-screen bg-background text-foreground">
-      {/* Upper-side menu: three lines, opening downward as a big strip. */}
-      <div className="fixed right-4 top-4 z-50 sm:right-6 sm:top-6">
-        <button
-          type="button"
-          aria-label="Menu"
-          aria-expanded={menuOpen}
-          aria-haspopup="menu"
-          onClick={() => setMenuOpen((open) => !open)}
-          className="rounded-full border border-white/15 bg-black/60 p-2.5 text-white backdrop-blur transition-colors hover:bg-white/10"
-        >
-          <Menu className="h-5 w-5" />
-        </button>
-      </div>
-      {menuOpen && (
-        <>
-          <button
-            aria-label="Close menu"
-            className="fixed inset-0 z-30 cursor-default bg-transparent"
-            onClick={() => setMenuOpen(false)}
-          />
-          <div
-            role="menu"
-            className="fixed inset-x-0 top-0 z-40 border-b border-white/10 bg-[#0a0a0a]/95 px-6 pb-6 pt-20 backdrop-blur sm:px-10"
-          >
-            <Link to="/auth" search={{ redirect: "/dashboard" }} role="menuitem" className={stripItem} onClick={() => setMenuOpen(false)}>
-              Sign up
-            </Link>
-            {user ? (
-              <Link to="/dashboard" role="menuitem" className={stripItem} onClick={() => setMenuOpen(false)}>
-                Open Studio
-              </Link>
-            ) : (
-              <Link to="/auth" search={{ redirect: "/dashboard" }} role="menuitem" className={stripItem} onClick={() => setMenuOpen(false)}>
-                Open Studio
-              </Link>
-            )}
-            <Link to="/features" role="menuitem" className={stripItem} onClick={() => setMenuOpen(false)}>
-              Features
-            </Link>
-            <Link to="/how-it-works" role="menuitem" className={stripItem} onClick={() => setMenuOpen(false)}>
-              How it works
-            </Link>
-            <Link to="/use-cases" role="menuitem" className={stripItem} onClick={() => setMenuOpen(false)}>
-              Use cases
-            </Link>
-            <Link to="/pricing" role="menuitem" className={stripItem} onClick={() => setMenuOpen(false)}>
-              Pricing
-            </Link>
-            <Link to="/docs" role="menuitem" className={stripItem} onClick={() => setMenuOpen(false)}>
-              Docs
-            </Link>
-            <Link to="/examples" role="menuitem" className={stripItem} onClick={() => setMenuOpen(false)}>
-              Examples
-            </Link>
-            <div className="my-2 border-t border-white/10" />
-            <a href="#faq" role="menuitem" className={stripItem} onClick={(e) => { e.preventDefault(); jumpTo("faq"); }}>
-              FAQ
-            </a>
-            <a href="#start" role="menuitem" className={stripItem} onClick={(e) => { e.preventDefault(); jumpTo("start"); }}>
-              Start building
-            </a>
-          </div>
-        </>
-      )}
-
-      <PixelHero
-        word1="Black"
-        word2="Whole."
-        description="Beyond vibe coding: one superagent, a real computer, anything you describe. It builds websites, creates games, and ships apps — free to start, and the code is yours."
-        hidePrimary
-      />
-
-      {/* How our agent works: animated video, step by step. */}
-      <section aria-label="How our agent works" className="relative px-6 py-24">
-        <div className="mx-auto max-w-3xl">
-          <h2 className="text-center font-serif text-4xl italic sm:text-5xl">How our agent works</h2>
-          <p className="mt-4 text-center text-muted-foreground">
-            Watch it go from plain words to a real website.
-          </p>
-          <div className="mt-10 overflow-hidden rounded-2xl border border-white/10 bg-black shadow-[0_0_80px_rgba(255,255,255,0.08)]">
-            <video
-              controls
-              autoPlay
-              muted
-              loop
-              playsInline
-              preload="metadata"
-              className="block w-full"
-              src="/agent-how-it-works.mp4"
-            >
-              Your browser does not support the video.
-            </video>
-          </div>
-          <ol className="mt-10 grid gap-6 sm:grid-cols-5">
-            {[
-              { n: "01", title: "Describe", text: "Tell it what you want in plain words." },
-              { n: "02", title: "Plan", text: "The agent plans the pages and the build." },
-              { n: "03", title: "Write", text: "It writes the code and designs the site." },
-              { n: "04", title: "Verify", text: "It checks the work before showing it." },
-              { n: "05", title: "Publish", text: "A real website goes live. Keep the files." },
-            ].map((step) => (
-              <li key={step.n} className="border-t border-white/10 pt-4">
-                <p className="font-serif text-2xl italic text-foreground/90">{step.n}</p>
-                <p className="mt-2 font-medium">{step.title}</p>
-                <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{step.text}</p>
-              </li>
+    <main>
+      <BlackWholeLanding />
+      <div ref={root} className="bwx">
+        <style>{CSS}</style>
+        <div className="mq" aria-hidden="true">
+          <div>
+            {[...MARQUEE, ...MARQUEE].map((w, i) => (
+              <span key={i} className="serif">{w}</span>
             ))}
-          </ol>
+          </div>
         </div>
-      </section>
 
-      <SeoContent />
+        <section className="wrap" style={{ padding: "120px 24px" }}>
+          <p className="eyebrow rv">How Black Whole works</p>
+          <h2 className="serif rv" style={{ marginTop: 16 }}>From one sentence<br />to a live website.</h2>
+          <div className="steps">
+            {STEPS.map((s, i) => (
+              <div key={s.n} className="step rv" style={{ transitionDelay: `${i * 120}ms` }}>
+                <b>{s.n}</b>
+                <h3 className="serif">{s.t}</h3>
+                <p>{s.d}</p>
+              </div>
+            ))}
+          </div>
+        </section>
 
-      {/* FAQ. */}
-      <section id="faq" aria-label="Frequently asked questions" className="px-6 py-24">
-        <div className="mx-auto max-w-2xl">
-          <h2 className="text-center font-serif text-4xl italic sm:text-5xl">
-            Frequently asked questions
-          </h2>
-          <div className="mt-12">
-            {FAQS.map((item) => (
-              <details key={item.q} className="group border-b border-white/10">
-                <summary className="cursor-pointer list-none py-5 text-lg text-foreground/90 transition-colors hover:text-white [&::-webkit-details-marker]:hidden">
-                  {item.q}
-                </summary>
-                <p className="pb-6 leading-relaxed text-muted-foreground">{item.a}</p>
+        <section className="wrap" style={{ paddingBottom: 120 }}>
+          <p className="eyebrow rv">Questions</p>
+          <h2 className="serif rv" style={{ margin: "16px 0 32px" }}>Asked often.</h2>
+          <div className="rv">
+            {FAQS.map((f) => (
+              <details key={f.q}>
+                <summary className="serif">{f.q}<i aria-hidden="true">+</i></summary>
+                <p>{f.a}</p>
               </details>
             ))}
           </div>
-        </div>
-      </section>
+        </section>
 
-      {/* At the end: the details, and the prompt bar. */}
-      <section
-        id="start"
-        aria-label="Start building"
-        className="relative flex flex-col items-center justify-center gap-8 overflow-x-clip px-6 py-24"
-      >
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute right-[10%] top-[14%] h-20 w-20 rounded-full"
-          style={{
-            background:
-              "radial-gradient(circle at 32% 30%, rgba(255,255,255,0.9), rgba(255,224,172,0.5) 45%, rgba(232,117,77,0.2) 75%, rgba(232,117,77,0))",
-            boxShadow: "0 20px 40px rgba(0,0,0,0.6), inset -10px -14px 26px rgba(0,0,0,0.45)",
-            animation: "orb-float 7s ease-in-out infinite alternate, orb-glow 4.5s ease-in-out infinite alternate",
-          }}
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute bottom-[16%] left-[8%] h-14 w-14 rounded-full"
-          style={{
-            background:
-              "radial-gradient(circle at 32% 30%, rgba(255,255,255,0.85), rgba(52,107,82,0.55) 45%, rgba(52,107,82,0.2) 75%, rgba(52,107,82,0))",
-            boxShadow: "0 18px 36px rgba(0,0,0,0.6), inset -8px -12px 22px rgba(0,0,0,0.45)",
-            animation: "orb-float 8s ease-in-out infinite alternate, orb-glow 5.5s ease-in-out infinite alternate",
-            animationDelay: "1.5s",
-          }}
-        />
-        <h2 className="relative z-10 text-center font-serif text-4xl italic sm:text-5xl">
-          What will you make of it?
-        </h2>
-        <div className="relative z-10 max-w-xl space-y-2 text-center font-serif text-lg leading-relaxed text-foreground/85">
-          <p>Describe it in plain words.</p>
-          <p>The agent plans, writes, verifies and publishes a real website.</p>
-          <p>Keep the files. Take the code. Free to start.</p>
-        </div>
-        <div className="relative z-10 w-full max-w-2xl">
-          <RectanglePromptBar
-            value={prompt}
-            onChange={setPrompt}
-            onSubmit={start}
-            sending={starting}
-            placeholder="What would you like to create?"
-            className="mx-auto max-w-[1000px]"
-          />
-        </div>
-      </section>
-
-      {/* All rights: copyright, docs and small buttons. */}
-      <footer className="border-t border-white/10 px-6 py-10">
-        <div className="mx-auto flex max-w-2xl flex-col items-center gap-5 text-center">
-          <p className="font-serif text-xl italic">Black Whole.</p>
-          <p className="text-sm text-muted-foreground">
-            © 2026 Black Whole. All rights reserved.
+        <section className="final rv">
+          <h2 className="serif">Build together, live.</h2>
+          <p style={{ margin: "18px auto 36px", maxWidth: 460, color: "#3c3c3c" }}>
+            Start free. Describe what you want and watch Black Whole build it.
           </p>
-          <div className="flex flex-wrap items-center justify-center gap-2">
-            <Link to="/features" className={footBtn}>
-              Features
-            </Link>
-            <Link to="/how-it-works" className={footBtn}>
-              How it works
-            </Link>
-            <Link to="/use-cases" className={footBtn}>
-              Use cases
-            </Link>
-            <Link to="/docs" className={footBtn}>
-              Docs
-            </Link>
-            <Link to="/pricing" className={footBtn}>
-              Pricing
-            </Link>
-            <Link to="/examples" className={footBtn}>
-              Examples
-            </Link>
-            <Link to="/privacy" className={footBtn}>
-              Privacy
-            </Link>
-            <Link to="/terms" className={footBtn}>
-              Terms
-            </Link>
-            <a href="#faq" onClick={(e) => { e.preventDefault(); jumpTo("faq"); }} className={footBtn}>
-              FAQ
-            </a>
-            <Link to="/auth" search={{ redirect: "/dashboard" }} className={footBtn}>
-              Sign up
-            </Link>
-            {user ? (
-              <Link to="/dashboard" className={footBtn}>
-                Open Studio
-              </Link>
-            ) : (
-              <Link to="/auth" search={{ redirect: "/dashboard" }} className={footBtn}>
-                Open Studio
-              </Link>
-            )}
-          </div>
-        </div>
-      </footer>
-    </div>
+          <Link to="/auth" className="btn">Start building</Link>
+        </section>
+
+        <footer>
+          <span>© {new Date().getFullYear()} Black Whole · support@blackwhole.online</span>
+          <nav style={{ display: "flex", gap: 24, flexWrap: "wrap" }}>
+            <Link to="/docs">Docs</Link>
+            <Link to="/blog">Blog</Link>
+            <Link to="/about">About</Link>
+            <Link to="/contact">Contact</Link>
+          </nav>
+        </footer>
+      </div>
+    </main>
   );
 }

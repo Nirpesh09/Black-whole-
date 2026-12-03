@@ -38,3 +38,4 @@
 - Workspace publishing reads the active durable file set server-side; a re-opened preview document is never assumed to contain all destination pages.
 - Chat endpoints keep only assistant turns matching server-stored replies (src/lib/trusted-history.ts); client-sent history must never inject assistant messages.
 - OAuth and checkout return URLs are allowlisted to our own hosts; X-Ray picks fill the composer and never auto-send, because preview code can forge frame messages.
+- The homepage is the user-supplied scroll-story landing in src/components/home/BlackWholeLanding.tsx; edit only branding/links there, add new content as sections below it.
