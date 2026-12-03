@@ -1,6 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
 import { BlackWholeLanding } from "@/components/home/BlackWholeLanding";
+import { LiveStudio } from "@/components/home/LiveStudio";
 import { useAuth } from "@/hooks/use-auth";
 import { isAppHost } from "@/lib/app-host";
 
@@ -136,6 +137,9 @@ function HomePage() {
   return (
     <main>
       <BlackWholeLanding />
+      {/* The studio is the product. This is the real interface, full bleed and
+          interactive, instead of a picture of it inside a fixed-width frame. */}
+      <LiveStudio />
       <div ref={root} className="bwx">
         <style>{CSS}</style>
         <div className="mq" aria-hidden="true">
