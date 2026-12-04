@@ -2,19 +2,23 @@ import { useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Brain, Check, Zap, Sparkles, Flame, Rocket } from "lucide-react";
 import type { ReasoningLevel } from "@/hooks/use-build-preferences";
+import { REASONING_CREDIT_CAPS, REASONING_LEVELS } from "@/lib/reasoning-effort";
 import { useSubscription } from "@/hooks/useSubscription";
 import { useIdentity } from "@/components/identity/user-identity";
 
 /**
- * Reasoning depth — Low / Medium / High.
+ * Reasoning depth — Low / Medium / High / Max.
  *
  * Shown to Pro and Ultra (Premium) members only; free accounts never see it,
  * because the deep routes are paid routes.
  *
- * The three levels are the real routing levels the backend already uses:
- *   standard -> fast chain, low effort
- *   deep     -> balanced chain, medium effort  (recommended)
- *   expert   -> strongest chain, maximum effort for every model, most credits
+ * The four levels are real: the backend runs a genuine thinking pass before
+ * the build (deeper the higher the level), passes native reasoning effort
+ * where the provider supports it, and charges for the work done, clamped
+ * to the caps below — a small prompt on Max costs at most 15 credits in
+ * total, a big task at most 115. Blurbs and caps come from
+ * src/lib/reasoning-effort.ts, the same module the backend uses, so the
+ * menu can never promise a different price than the meter charges.
  */
 export const REASONING_MODES: {
   id: ReasoningLevel;
@@ -23,37 +27,15 @@ export const REASONING_MODES: {
   cost: string;
   icon: typeof Zap;
   recommended?: boolean;
-}[] = [
-  {
-    id: "standard",
-    label: "Low",
-    blurb: "Fastest answers. Good for small edits and quick questions.",
-    cost: "Lightest on credits",
-    icon: Zap,
-  },
-  {
-    id: "deep",
-    label: "Medium",
-    blurb: "Thinks before it writes. The right choice for most builds.",
-    cost: "Balanced credits",
-    icon: Sparkles,
-    recommended: true,
-  },
-  {
-    id: "expert",
-    label: "High",
-    blurb: "Runs our strongest models at full effort — plans, checks and repairs more.",
-    cost: "Heavy on credits",
-    icon: Flame,
-  },
-  {
-    id: "max",
-    label: "Max",
-    blurb: "Nothing held back: the deepest loop, every check, repairs until it is clean.",
-    cost: "Exhausts the most credits",
-    icon: Rocket,
-  },
-];
+}[] = (Object.keys(REASONING_LEVELS) as ReasoningLevel[]).map((id) => ({
+  id,
+  label: REASONING_LEVELS[id].label,
+  blurb: REASONING_LEVELS[id].blurb,
+  cost: `Up to ${REASONING_CREDIT_CAPS[id].small} credits a prompt · big tasks up to ${REASONING_CREDIT_CAPS[id].big}`,
+  icon:
+    id === "standard" ? Zap : id === "deep" ? Sparkles : id === "expert" ? Flame : Rocket,
+  recommended: id === "deep",
+}));
 
 export function ReasoningSwitch({
   value,
@@ -186,8 +168,9 @@ export function ReasoningSwitch({
               );
             })}
             <p className="mt-1 bg-muted/50 px-2.5 py-2 text-[10.5px] leading-4 text-muted-foreground">
-              High runs the best models on the platform at their maximum effort and can use
-              several times the credits of Medium on the same task.
+              The agent thinks before it builds — you can expand the thinking in the chat.
+              Charges are for the work done, capped per level: a small prompt on Max costs at
+              most 15 credits in total, a big task at most 115.
             </p>
           </motion.div>
         )}

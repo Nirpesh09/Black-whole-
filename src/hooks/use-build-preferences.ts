@@ -1,7 +1,11 @@
 import { useEffect, useState } from "react";
+import {
+  normalizeReasoningLevel,
+  type ReasoningLevel as SharedReasoningLevel,
+} from "@/lib/reasoning-effort";
 
 export type BuildMode = "build" | "plan";
-export type ReasoningLevel = "standard" | "deep" | "expert" | "max";
+export type ReasoningLevel = SharedReasoningLevel;
 
 const MODE_KEY = "warp:build-mode";
 const REASONING_KEY = "warp:reasoning";
@@ -14,9 +18,9 @@ export function useBuildPreferences() {
     const savedMode = localStorage.getItem(MODE_KEY);
     const savedReasoning = localStorage.getItem(REASONING_KEY);
     if (savedMode === "build" || savedMode === "plan") setModeState(savedMode);
-    if (savedReasoning === "standard" || savedReasoning === "deep" || savedReasoning === "expert") {
-      setReasoningState(savedReasoning);
-    }
+    // "max" used to be silently dropped here: a saved Max fell back to
+    // standard on every reload, so the level the user picked never stuck.
+    if (savedReasoning) setReasoningState(normalizeReasoningLevel(savedReasoning));
   }, []);
 
   function setMode(value: BuildMode) {

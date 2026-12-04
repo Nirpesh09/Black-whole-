@@ -46,12 +46,21 @@ async function readOwner(runId: string): Promise<string | null> {
 /**
  * Charge one completed run for the work it did. Silent and idempotent.
  * Returns the credits charged (0 when nothing was charged).
+ *
+ * `reasoningLevel` is the effort the user picked for this run: the meter
+ * clamps the charge to that level's cap for the task size, so a Max
+ * one-liner can never cost more than 15 in total and a Max big task never
+ * more than 115. `alreadyReserved` is the class price the run already paid
+ * at creation — the cap is on the TOTAL charge, so the meter only bills
+ * what is left under it.
  */
 export async function meterRunUsage(input: {
   runId: string;
   userId?: string | null;
   prompt?: string | null;
   steps: MeterSteps;
+  reasoningLevel?: string | null;
+  alreadyReserved?: number;
 }): Promise<number> {
   try {
     const userId = input.userId ?? (await readOwner(input.runId));
@@ -59,7 +68,13 @@ export async function meterRunUsage(input: {
 
     const plan = await resolveUserPlan(userId);
     const { tier, reason } = classifyPromptComplexity(input.prompt ?? "");
-    const priced = priceSteps(input.steps, tier, plan);
+    const priced = priceSteps(
+      input.steps,
+      tier,
+      plan,
+      input.reasoningLevel ?? "standard",
+      input.alreadyReserved ?? 0,
+    );
     if (priced.units <= 0) return 0;
 
     const { data, error } = await rpc("bw_meter_usage", {

@@ -17,6 +17,7 @@ import { hydratePoolKeys } from "@/lib/ai-pool-keys.server";
 import { GAME_SKILLS, getGameSkill } from "@/lib/game-skills";
 import {
   convertToModelMessages,
+  generateText,
   streamText,
   stepCountIs,
   tool,
@@ -67,6 +68,13 @@ import {
 } from "@/lib/best-provider.server";
 import { describeAiError, isTransientAiFailure } from "@/lib/ai-errors";
 import { PHASE_LABEL, type AgentPhase } from "@/lib/agent-phase";
+import {
+  buildThinkingPrompt,
+  buildThinkingSystem,
+  MAX_THINKING_CHARS,
+  normalizeReasoningLevel,
+  REASONING_LEVELS,
+} from "@/lib/reasoning-effort";
 // The build turn's operating contract. Without this import every build path
 // threw ReferenceError before the stream opened, so the chat showed
 // "Agent chat failed" and nothing was ever written. TypeScript flags it;
@@ -5066,6 +5074,99 @@ export const Route = createFileRoute("/api/build-chat")({
                     : "other";
             let finalStreamFinish: Parameters<typeof writer.write>[0] | null = null;
             let streamStarted = false;
+            // ---- Thinking pass: the agent really thinks before it acts ----
+            // The effort setting used to be a label only: the value reached
+            // the server but the pool providers were never asked to reason,
+            // so no `reasoning` parts ever streamed and the thinking
+            // pull-down stayed empty. The run now opens with a real thinking
+            // call on the same best-provider chain (candidates[0] first,
+            // one failover), and the plan it produces is fed back into the
+            // main run's system prompt — so the thinking changes what gets
+            // built, not just what the UI shows. Depth scales with the
+            // level: Low thinks briefly, Max analyses from several angles.
+            // A failed thinking call never fabricates thinking: it records
+            // the provider failure like any other and the run continues
+            // without a thinking block.
+            let thinkingText = "";
+            let thinkingTokens = 0;
+            if (intent !== "conversation" && candidates.length > 0) {
+              const thinkingLevel = normalizeReasoningLevel(body.reasoning);
+              const thinkingCfg = REASONING_LEVELS[thinkingLevel];
+              const thinkingPrompt = buildThinkingPrompt({
+                level: thinkingLevel,
+                prompt: lastUserText,
+                intent,
+                mode: body.mode,
+                isResume: lastUserText.includes("Continue the task you were given"),
+              });
+              for (const thinkModelId of candidates.slice(0, 2)) {
+                try {
+                  const thinkProvider = getModelProvider(thinkModelId);
+                  const thinkStartedAt = Date.now();
+                  const thought = await generateText({
+                    model: thinkProvider,
+                    system: buildThinkingSystem(thinkingLevel),
+                    prompt: thinkingPrompt,
+                    maxOutputTokens: thinkingCfg.thinkingMaxTokens,
+                    providerOptions: getModelProviderOptions(
+                      thinkModelId,
+                      thinkingLevel,
+                    ) as never,
+                    abortSignal: AbortSignal.timeout(120_000),
+                  });
+                  const text = (thought.text ?? "").trim();
+                  if (text) {
+                    thinkingText = text.slice(0, MAX_THINKING_CHARS);
+                    thinkingTokens =
+                      typeof thought.usage?.outputTokens === "number" &&
+                      thought.usage.outputTokens > 0
+                        ? thought.usage.outputTokens
+                        : Math.ceil(thinkingText.length / 4);
+                    noteAttempt(thinkModelId, true, Date.now() - thinkStartedAt);
+                    break;
+                  }
+                } catch (thinkError) {
+                  const described = describeAiError(thinkError, thinkModelId);
+                  noteAttempt(
+                    thinkModelId,
+                    false,
+                    0,
+                    thinkError instanceof Error
+                      ? thinkError.message
+                      : String(thinkError ?? ""),
+                    toFailKind(described.kind),
+                  );
+                  persistHealthSoon();
+                  console.error(
+                    "[build-chat] thinking pass failed on",
+                    thinkModelId,
+                    described.message,
+                  );
+                }
+              }
+              if (thinkingText) {
+                // Stream it as real reasoning parts: the client accumulates
+                // them into the message (ThinkingStream renders the
+                // expandable thought process), the drain accumulates the
+                // deltas into progress.reasoning, and onFinish persists
+                // them with the assistant message, so the thinking survives
+                // a reload.
+                try {
+                  writer.write({ type: "reasoning-start", id: "thinking" });
+                  for (let i = 0; i < thinkingText.length; i += 500) {
+                    writer.write({
+                      type: "reasoning-delta",
+                      id: "thinking",
+                      delta: thinkingText.slice(i, i + 500),
+                    });
+                  }
+                  writer.write({ type: "reasoning-end", id: "thinking" });
+                } catch {
+                  /* stream closed — never fail a real build over UI */
+                }
+                system += `\n\n## Your thinking plan — follow it\n${thinkingText}`;
+              }
+            }
             for (let attempt = 0; attempt < candidates.length; attempt++) {
               const attemptModelId = candidates[attempt];
               const attemptStartedAt = Date.now();
@@ -5554,6 +5655,10 @@ export const Route = createFileRoute("/api/build-chat")({
                     failStatus: lastFailStatus ?? null,
                     capUsed: capUsed || null,
                     estPromptTokens: estimatedPromptTokens || null,
+                    // What the thinking pass spent: the drain meters these
+                    // into the run's credit charge (capped by the level).
+                    thinkingTokens: thinkingTokens || null,
+                    thinkingChars: thinkingText.length || null,
                     reliefs: reliefTrail.length ? reliefTrail.slice(-5).join(",") : null,
                     // Only when the caller explicitly asks (?diag=1) and they
                     // own this project: the raw failure text, so a broken run

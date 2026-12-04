@@ -759,7 +759,16 @@ export function getModelProviderOptions(
     // keyed by the `name` given to createOpenAICompatible (config.provider is
     // "<name>.chat"); Google reads thinking config from
     // extra_body.google.thinking_config (Gemini OpenAI-compatibility docs).
-    const thinkingBudget = reasoning === "expert" ? 8192 : reasoning === "deep" ? 4096 : 1024;
+    // Max is the deepest level, not the weakest: it gets the largest
+    // thinking budget (it used to fall through to the 1024 default).
+    const thinkingBudget =
+      reasoning === "max"
+        ? 16384
+        : reasoning === "expert"
+          ? 8192
+          : reasoning === "deep"
+            ? 4096
+            : 1024;
     // Sent as a top-level `google` field: `extra_body` is a Python SDK helper
     // and Google rejects it as an unknown parameter.
     const googleThinking = {
@@ -773,7 +782,13 @@ export function getModelProviderOptions(
   return {
     openai: {
       forceReasoning: true,
-      reasoningEffort: reasoning === "expert" ? "high" : reasoning === "deep" ? "medium" : "low",
+      // Max runs at full effort like High (it used to fall through to "low").
+      reasoningEffort:
+        reasoning === "expert" || reasoning === "max"
+          ? "high"
+          : reasoning === "deep"
+            ? "medium"
+            : "low",
       reasoningSummary: "auto",
       store: false,
       include: ["reasoning.encrypted_content"],

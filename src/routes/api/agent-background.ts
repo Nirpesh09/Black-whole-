@@ -89,7 +89,7 @@ const bgBodySchema = z.object({
   model: z.string().max(200).optional(),
   powerMode: z.boolean().optional(),
   mode: z.enum(["build", "plan"]).optional(),
-  reasoning: z.enum(["standard", "deep", "expert"]).optional(),
+  reasoning: z.enum(["standard", "deep", "expert", "max"]).optional(),
   isGame: z.boolean().optional(),
   normalBuilder: z.boolean().optional(),
   /** Live preview errors at send time; validated again by build-chat. */
@@ -558,6 +558,8 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
   /** Shape of the latest data-summary: files changed + commands run. */
   let summaryFiles = 0;
   let summaryCommands = 0;
+  /** Thinking tokens the run spent (build-chat reports them in data-summary). */
+  let summaryThinkingTokens = 0;
   let runError: string | null = null;
   /** Temporary failure that ended the round — retryable, never fatal by itself. */
   let retrySignal: { message: string } | null = null;
@@ -882,6 +884,9 @@ The previous attempt failed because every AI provider was temporarily out of cap
             const d = (evt.data ?? {}) as Record<string, unknown>;
             summaryFiles = Number(d.added ?? 0) + Number(d.modified ?? 0) + Number(d.removed ?? 0);
             summaryCommands = Number(d.commandsRun ?? 0);
+            // Thinking tokens accumulate across rounds (each round runs its
+            // own thinking pass); the meter prices them against the level cap.
+            summaryThinkingTokens += Number(d.thinkingTokens ?? 0);
             if (normalBuilder && summaryFiles > 0) progress.needsBuildCheck = true;
             if (verifyCompletion && d.checksOk === true) progress.needsBuildCheck = false;
             if (verifyCompletion && d.checksOk === false) progress.needsBuildCheck = true;
@@ -1157,6 +1162,11 @@ IMPORTANT: the last round ended with ZERO files written — the project is still
       await settleRunCredits(runId);
       // The class price paid for starting the run; the meter pays for the work
       // it actually did. Fire-and-forget, idempotent per run, silent in chat.
+      // The effort level and the thinking tokens the run spent ride along:
+      // the meter clamps the charge to the level's cap for this task size
+      // (a Max one-liner can never cost more than 15 in total, a Max big
+      // task never more than 115), and the cap is on the total — so the
+      // class price already paid at creation is subtracted first.
       void meterRunUsage({
         runId,
         userId: runUserId,
@@ -1173,7 +1183,20 @@ IMPORTANT: the last round ended with ZERO files written — the project is still
           commandsRun: summaryCommands,
           continuationRounds,
           nudges: (progress.totalNudges as number | undefined) ?? 0,
+          thinkingTokens: summaryThinkingTokens,
         },
+        reasoningLevel: (() => {
+          try {
+            const b = (opts.body ?? {}) as Record<string, unknown>;
+            return typeof b.reasoning === "string" ? b.reasoning : "standard";
+          } catch {
+            return "standard";
+          }
+        })(),
+        alreadyReserved:
+          (runRouteClass &&
+            ROUTE_PRICES[runRouteClass as keyof typeof ROUTE_PRICES]) ||
+          0,
       });
       await updateAgentRun(runId, {
         status: "completed",
