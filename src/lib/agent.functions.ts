@@ -107,7 +107,28 @@ export const planBuild = createServerFn({ method: "POST" })
     const { planBuildAI, extractCloneUrl, fetchCloneReference } = await import(
       "./cosmic-agent.server"
     );
-    const cloneUrl = extractCloneUrl(data.prompt);
+    // Clone fetches: https only, default port, and a per-account quota so the
+    // server cannot be used as a general-purpose fetcher.
+    let cloneUrl = extractCloneUrl(data.prompt);
+    if (cloneUrl) {
+      try {
+        const u = new URL(cloneUrl);
+        if (u.protocol !== "https:" || u.port || u.username || u.password) cloneUrl = null;
+      } catch {
+        cloneUrl = null;
+      }
+    }
+    if (cloneUrl) {
+      const { getRequest } = await import("@tanstack/react-start/server");
+      const { checkRateLimitShared } = await import("./rate-limit-shared.server");
+      const verdict = await checkRateLimitShared(getRequest(), {
+        limit: 10,
+        windowMs: 60 * 60_000,
+        scope: "clone-fetch",
+        identity: userId,
+      });
+      if (!verdict.ok) cloneUrl = null;
+    }
     const cloneReference = cloneUrl ? await fetchCloneReference(cloneUrl) : null;
     const plan = await planBuildAI({
       prompt: data.prompt,

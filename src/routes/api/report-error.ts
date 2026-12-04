@@ -139,21 +139,34 @@ export const Route = createFileRoute("/api/report-error")({
         }
 
         try {
-          await supabaseAdmin.from("site_error_events").upsert({
-            fingerprint,
-            kind,
-            message,
-            stack,
-            page_url: pageUrl,
-            user_agent: userAgent,
-            viewport,
-            user_email: userEmail,
-            recent: recent as never,
-            occurrences,
-            first_seen: existing ? undefined : nowIso,
-            last_seen: nowIso,
-            last_emailed: emailed ? nowIso : existing?.last_emailed ?? null,
-          });
+          if (existing) {
+            // An existing report keeps its first-recorded details: a public
+            // caller who matches the fingerprint can only bump the counters.
+            await supabaseAdmin
+              .from("site_error_events")
+              .update({
+                occurrences,
+                last_seen: nowIso,
+                last_emailed: emailed ? nowIso : existing.last_emailed ?? null,
+              })
+              .eq("fingerprint", fingerprint);
+          } else {
+            await supabaseAdmin.from("site_error_events").insert({
+              fingerprint,
+              kind,
+              message,
+              stack,
+              page_url: pageUrl,
+              user_agent: userAgent,
+              viewport,
+              user_email: userEmail,
+              recent: recent as never,
+              occurrences,
+              first_seen: nowIso,
+              last_seen: nowIso,
+              last_emailed: emailed ? nowIso : null,
+            });
+          }
         } catch (e) {
           console.error("[report-error] DB write failed:", e);
         }

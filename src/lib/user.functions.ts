@@ -680,14 +680,7 @@ export const deleteMyAccount = createServerFn({ method: "POST" })
         .eq("user_id", userId);
       if (bErr) throw bErr;
       watcherRemoved += bCount ?? 0;
-      if (email) {
-        const { error: beErr, count: beCount } = await adminDb
-          .from("watcher_bans")
-          .delete({ count: "exact" })
-          .eq("user_email", email);
-        if (beErr) throw beErr;
-        watcherRemoved += beCount ?? 0;
-      }
+      // Bans are never removed by email: an unverified address could match someone else's ban.
     } catch (e) {
       fail("watcher", e);
     }

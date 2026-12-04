@@ -981,6 +981,8 @@ async function superagentChat(
               const { data, error } = await supabase
                 .from("agent_memory")
                 .select("kind, content, created_at")
+                // Always scope to this user: the Telegram bridge runs this with the privileged client.
+                .eq("user_id", userId)
                 .order("created_at", { ascending: false })
                 .limit(20);
               if (error) {

@@ -848,6 +848,10 @@ async function getStoredPlatformKey(platform: string, ownerId: string): Promise<
 }
 
 // ─── Execute step (real mutations, requires explicit confirm) ─────────────
+function escapeWarpHtml(v: string): string {
+  return v.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+}
+
 export const executeWarpMasterPlan = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { plan: WarpMasterPlan; command: string; confirm: boolean }) =>
@@ -857,6 +861,12 @@ export const executeWarpMasterPlan = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }): Promise<WarpMasterResult> => {
     await assertOwner(context.supabase, context.userId);
+    // Raw shell and raw SQL are switched off: no admin console request may run
+    // arbitrary host commands or service-role SQL. Use reviewed migrations
+    // and the code-change action instead.
+    if (data.plan.action === "run_shell" || data.plan.action === "run_sql") {
+      throw new Error("Raw shell and SQL actions are disabled for safety.");
+    }
     checkProtectedBoundary(data.plan);
     validatePlanInputs(data.plan);
 
@@ -1006,11 +1016,21 @@ export const executeWarpMasterPlan = createServerFn({ method: "POST" })
         if (plan.email_address) {
           const addr = plan.email_address.trim().toLowerCase();
           if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(addr)) throw new Error(`"${addr}" is not a valid email address.`);
+          // Targeted mail only reaches existing, confirmed accounts — never an arbitrary outside address.
+          {
+            const { data: list } = await supabaseAdmin.auth.admin.listUsers({ perPage: 1000 });
+            const acct = list?.users?.find((x) => x.email?.toLowerCase() === addr);
+            if (!acct || !acct.email_confirmed_at) {
+              throw new Error("Targeted emails can only go to a confirmed Black Whole account.");
+            }
+          }
+          const escT = escapeWarpHtml(plan.email_title);
+          const escB = escapeWarpHtml(plan.email_body);
           const html =
             `<div style="font-family:Inter,system-ui,sans-serif;max-width:560px;margin:0 auto;padding:32px 24px">` +
             `<div style="width:44px;height:44px;border-radius:50%;background:#000;margin-bottom:20px"></div>` +
-            `<h2 style="color:#000;font-size:22px;margin:0 0 12px">${plan.email_title}</h2>` +
-            `<div style="color:#333;font-size:15px;line-height:1.7;white-space:pre-wrap">${plan.email_body}</div>` +
+            `<h2 style="color:#000;font-size:22px;margin:0 0 12px">${escT}</h2>` +
+            `<div style="color:#333;font-size:15px;line-height:1.7;white-space:pre-wrap">${escB}</div>` +
             `<p style="color:#888;font-size:12px;margin-top:28px">— Black Whole Master, on behalf of ${OWNER_LABEL}</p></div>`;
           const r = await sendEmail({ subject: plan.email_title, html, to: [addr] });
           result = {

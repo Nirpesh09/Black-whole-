@@ -138,7 +138,8 @@ export const trackVisitor = createServerFn({ method: "POST" })
       !!b && (!b.expires_at || new Date(b.expires_at) > new Date());
     const activeBan = isActive(ipBan) ? ipBan : isActive(accountBan) ? accountBan : null;
 
-    return { sessionId, banned: !!activeBan, banReason: activeBan?.reason || null };
+    // Ban reasons are admin-only notes; the public response only says whether a ban applies.
+    return { sessionId, banned: !!activeBan, banReason: null };
   });
 
 // ─── Public: check ban status ───────────────────────────────────────────────
@@ -183,7 +184,7 @@ export const checkBanStatus = createServerFn({ method: "GET" })
       !!b && (!b.expires_at || new Date(b.expires_at) > new Date());
     const active = isActive(ipBan) ? ipBan : isActive(accountBan) ? accountBan : null;
     if (active) {
-      return { banned: true, reason: active.reason, expiresAt: active.expires_at };
+      return { banned: true, reason: null, expiresAt: active.expires_at };
     }
     return { banned: false, reason: null, expiresAt: null };
   });
@@ -284,13 +285,18 @@ export const reportWatcherError = createServerFn({ method: "POST" })
     const hourAgo = new Date(Date.now() - 60 * 60 * 1000).toISOString();
     const { data: recentNotified } = await db
       .from("watcher_errors")
-      .select("message")
+      .select("message, visitor_id")
       .eq("error_type", data.errorType)
       .eq("notified_admin", true)
       .gte("created_at", hourAgo)
       .limit(25);
+    // Only an alert from the same reporter suppresses this one, so a public
+    // caller cannot pre-send a signature to silence other visitors' alerts.
     const alreadySent = (recentNotified || []).some(
-      (r: { message: string }) => `${data.errorType}:${(r.message || "").slice(0, 200)}` === signature,
+      (r: { message: string; visitor_id: string | null }) =>
+        !!ownedSession &&
+        r.visitor_id === ownedSession &&
+        `${data.errorType}:${(r.message || "").slice(0, 200)}` === signature,
     );
     if (!alreadySent) {
       const page = clip(data.url, 200) || "unknown page";
@@ -415,7 +421,7 @@ export const banVisitor = createServerFn({ method: "POST" })
     // Look up the visitor for display info.
     const { data: session } = await db
       .from("visitor_sessions")
-      .select("ip_display, ip_raw, user_id")
+      .select("ip_display, ip_raw, user_id, user_email")
       .eq("ip_hash", data.ipHash)
       .order("last_seen", { ascending: false })
       .limit(1)
@@ -431,7 +437,7 @@ export const banVisitor = createServerFn({ method: "POST" })
         banned_by: "admin",
         banned_by_user_id: context.userId,
         user_id: targetUserId,
-        user_email: data.userEmail || null,
+        user_email: (session?.user_email as string | null | undefined) || null,
         expires_at: data.expiresAt || null,
       },
       { onConflict: "ip_hash" },
@@ -439,8 +445,10 @@ export const banVisitor = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
 
     // Email the user if we know their address.
-    if (data.userEmail) {
-      await sendBanEmail(data.userEmail, data.reason, data.expiresAt || null);
+    // Recipient comes from the server-recorded session identity, never from the request.
+    const recipient = (session?.user_email as string | null | undefined) || null;
+    if (recipient) {
+      await sendBanEmail(recipient, data.reason, data.expiresAt || null);
     }
 
     await sendWatcherAlert(

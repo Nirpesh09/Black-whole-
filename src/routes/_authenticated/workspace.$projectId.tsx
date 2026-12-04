@@ -166,6 +166,8 @@ function Workspace() {
     const onMsg = (e: MessageEvent) => {
       const frame = previewFrameRef.current;
       if (!frame || e.source !== frame.contentWindow) return;
+      // The preview runs in an opaque-origin sandbox; anything else is not it.
+      if (e.origin !== "null") return;
       const d = e.data as { type?: unknown; error?: unknown } | null;
       if (!d || typeof d !== "object") return;
       if (d.type === PREVIEW_BOOT_MESSAGE) {
@@ -290,6 +292,8 @@ function Workspace() {
       // other window could otherwise inject an edit request into the chat.
       const frame = previewFrameRef.current;
       if (!frame || e.source !== frame.contentWindow) return;
+      // The preview runs in an opaque-origin sandbox; anything else is not it.
+      if (e.origin !== "null") return;
       setFocusMode("chat");
       setMobilePane("chat");
       setXrayRequest({ text: xrayPromptFor(d), nonce: Date.now() });

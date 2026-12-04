@@ -83,6 +83,15 @@ export const Route = createFileRoute("/api/site-view")({
         const projectId = url.searchParams.get("p") ?? "";
         if (!/^[0-9a-f-]{36}$/i.test(projectId)) return pixel();
 
+        // One visitor can add at most a handful of views per project in a
+        // window, so a single client cannot inflate another owner's traffic.
+        const perProject = await checkRateLimitShared(request, {
+          limit: 10,
+          windowMs: 10 * 60_000,
+          scope: `site-view:${projectId.toLowerCase()}`,
+        });
+        if (!perProject.ok) return pixel();
+
         const path = cleanPath(url.searchParams.get("path"));
         const referrer =
           (url.searchParams.get("ref") || request.headers.get("referer") || "").slice(0, 300) ||

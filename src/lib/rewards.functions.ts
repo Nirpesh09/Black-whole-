@@ -55,6 +55,15 @@ async function loadStats(supabase: any, userId: string) {
   }
 
   const { data: isOwner } = await supabase.rpc("is_owner", { _user_id: userId });
+  // Verified Creator needs proof the server controls, not only profile fields
+  // the user can type: a confirmed email on the signed-in account.
+  let emailConfirmed = false;
+  try {
+    const { data: authData } = await supabase.auth.getUser();
+    emailConfirmed = authData?.user?.id === userId && !!authData?.user?.email_confirmed_at;
+  } catch {
+    emailConfirmed = false;
+  }
   const profileComplete =
     !!profile?.username && !!profile?.bio && !!profile?.avatar_url && profile?.is_public === true;
 
@@ -64,7 +73,7 @@ async function loadStats(supabase: any, userId: string) {
     streak: profile?.activity_streak ?? 0,
     founderRank,
     isOwner: !!isOwner,
-    verified: profileComplete && (publishes ?? 0) > 0,
+    verified: emailConfirmed && profileComplete && (publishes ?? 0) > 0,
     changelogSeenAt: (profile?.changelog_seen_at as string | null) ?? null,
   };
 }

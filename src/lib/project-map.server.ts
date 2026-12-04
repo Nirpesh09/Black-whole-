@@ -90,6 +90,11 @@ export function buildProjectMap(files: CodeFile[]) {
 
 export function searchCode(files: CodeFile[], query: string, isRegex = false, max = 60) {
   let re: RegExp;
+  // Guard against catastrophic backtracking: reject nested quantifiers and
+  // backreferences, and only test bounded line lengths.
+  if (isRegex && (query.length > 200 || /\([^)]*[+*}][^)]*\)\s*[+*{]|\\[1-9]/.test(query))) {
+    return { matches: [], error: "Pattern too complex" };
+  }
   try {
     re = isRegex ? new RegExp(query, "i") : new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
   } catch {
@@ -99,7 +104,7 @@ export function searchCode(files: CodeFile[], query: string, isRegex = false, ma
   for (const f of files) {
     const lines = f.content.split("\n");
     for (let i = 0; i < lines.length && matches.length < max; i++) {
-      if (re.test(lines[i]!)) matches.push({ path: f.path, line: i + 1, text: lines[i]!.trim().slice(0, 200) });
+      if (re.test(lines[i]!.slice(0, 2000))) matches.push({ path: f.path, line: i + 1, text: lines[i]!.trim().slice(0, 200) });
     }
   }
   return { matches, truncated: matches.length >= max };

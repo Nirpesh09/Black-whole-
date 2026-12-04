@@ -46,12 +46,25 @@ export const listAppUsers = createServerFn({ method: "GET" })
     const encService = (secrets ?? [])[0]?.value_encrypted ?? null;
 
     if (!url || !encService) return { connected: false, users: [] };
+    // Only a real hosted project address may receive the stored key; any other
+    // configured host (internal, arbitrary) is treated as not connected.
+    let safeBase: string;
+    try {
+      const u = new URL(url);
+      if (u.protocol !== "https:" || !/^[a-z0-9]{20}\.supabase\.co$/.test(u.hostname) || u.port) {
+        return { connected: false, users: [] };
+      }
+      safeBase = u.origin;
+    } catch {
+      return { connected: false, users: [] };
+    }
 
     try {
       const { decryptConnectorKey } = await import("@/lib/connector-crypto.server");
       const serviceKey = decryptConnectorKey(encService);
       if (!serviceKey) return { connected: false, users: [] };
-      const res = await fetch(`${url.replace(/\/+$/, "")}/auth/v1/admin/users`, {
+      const res = await fetch(`${safeBase}/auth/v1/admin/users`, {
+        redirect: "manual",
         headers: {
           apikey: serviceKey,
           Authorization: `Bearer ${serviceKey}`,

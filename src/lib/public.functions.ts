@@ -34,6 +34,7 @@ export const getShowcase = createServerFn({ method: "GET" }).handler(async () =>
   const { data: profiles } = await supabaseAdmin
     .from("profiles")
     .select("id, display_name, avatar_url")
+    .eq("is_public", true)
     .in("id", userIds);
 
   const profileMap = new Map((profiles ?? []).map((p) => [p.id, p]));

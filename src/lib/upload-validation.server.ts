@@ -135,7 +135,7 @@ export function decodeBase64Strict(
 }
 
 function fail(
-  reason: ValidationResult["reason"],
+  reason: Extract<ValidationResult, { ok: false }>["reason"],
   error: string,
 ): Extract<ValidationResult, { ok: false }> {
   return { ok: false, error, reason };

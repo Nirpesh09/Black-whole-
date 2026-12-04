@@ -27,6 +27,22 @@ export async function requireStaff(
 ): Promise<StaffRole> {
   const role = await getStaffRole(supabase, userId);
   if (!atLeast(role, min)) throw new Error("FORBIDDEN");
+  // A suspended or banned staff account loses every staff power immediately,
+  // even with a still-live portal grant. The owner is never locked out here.
+  if (role !== "owner") {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: mod, error: modErr } = await supabaseAdmin
+      .from("account_moderation")
+      .select("status, suspended_until")
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (modErr) throw new Error("Authorization check failed");
+    const blocked =
+      mod?.status === "banned" ||
+      (mod?.status === "suspended" &&
+        (!mod.suspended_until || new Date(mod.suspended_until).getTime() > Date.now()));
+    if (blocked) throw new Error("FORBIDDEN");
+  }
   const { hasValidGrant } = await import("./admin-session.server");
   if (!(await hasValidGrant(userId))) {
     throw new Error("ADMIN_GRANT_REQUIRED: sign in through the admin portal");

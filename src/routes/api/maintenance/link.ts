@@ -42,8 +42,18 @@ async function isOwnerRequest(request: Request): Promise<boolean> {
       headers: { apikey: key, Authorization: `Bearer ${bearer}` },
     });
     if (!res.ok) return false;
-    const user = (await res.json()) as { email?: string };
-    return typeof user.email === "string" && OWNER_EMAILS.includes(user.email.toLowerCase());
+    const user = (await res.json()) as { id?: string; email?: string; email_confirmed_at?: string | null };
+    // A claimed address is not proof: require a confirmed mailbox AND a
+    // platform_owners row for the account id.
+    if (!user.id || !user.email_confirmed_at) return false;
+    if (typeof user.email !== "string" || !OWNER_EMAILS.includes(user.email.toLowerCase())) return false;
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: ownerRow } = await supabaseAdmin
+      .from("platform_owners")
+      .select("user_id")
+      .eq("user_id", user.id)
+      .maybeSingle();
+    return !!ownerRow;
   } catch {
     return false;
   }

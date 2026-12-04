@@ -78,11 +78,13 @@ export const Route = createFileRoute("/api/agent-register")({
         }
 
         try {
+          // Same response whether or not a registration already exists, so this
+          // public endpoint never reveals another model's registration status.
           const duplicate = await findDuplicateRegistration(modelId, contactEmail);
           if (duplicate) {
-            return ok({ registrationId: duplicate.id, status: duplicate.status }, 200);
+            return ok({ status: "received" }, 202);
           }
-          const registration = await insertGatewayRegistration({
+          await insertGatewayRegistration({
             modelName,
             provider,
             modelId,
@@ -90,7 +92,7 @@ export const Route = createFileRoute("/api/agent-register")({
             purpose,
             capabilities,
           });
-          return ok({ registrationId: registration.id, status: "pending" }, 201);
+          return ok({ status: "received" }, 202);
         } catch {
           return err(
             "registration_unavailable",

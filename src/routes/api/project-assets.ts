@@ -60,7 +60,7 @@ export const Route = createFileRoute("/api/project-assets")({
         if (!projectId || !(file instanceof File)) {
           return Response.json({ error: "missing_file" }, { status: 400 });
         }
-        if (!file.type.startsWith("image/") || BLOCKED_TYPES.has(file.type.toLowerCase())) {
+        if (!file.type.startsWith("image/") || file.type.toLowerCase() === "image/svg+xml") {
           return Response.json({ error: "images_only" }, { status: 400 });
         }
         if (file.size <= 0 || file.size > MAX_BYTES) {

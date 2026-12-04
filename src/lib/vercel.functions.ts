@@ -49,7 +49,10 @@ export const startVercelConnect = createServerFn({ method: "POST" })
     const host = origin.hostname;
     const trusted =
       origin.protocol === "https:" &&
-      (host === "blackwhole.online" || host.endsWith(".blackwhole.online") || host.endsWith(".lovable.app"));
+      (host === "blackwhole.online" ||
+        host.endsWith(".blackwhole.online") ||
+        // Only this project's own Lovable preview hosts, never other *.lovable.app sites.
+        /^(?:[a-z0-9-]+--)?efcd0ef4-0b3d-49c5-9d9f-4d10bff3be8b\.lovable(?:project)?\.(?:app|com)$/.test(host));
     if (!trusted) return { ok: false as const, error: "Untrusted return address." };
     const redirect = `${origin.origin}/api/public/vercel/callback`;
     const url = `https://vercel.com/integrations/${clientId}/new?state=${state}&redirect_uri=${encodeURIComponent(redirect)}`;

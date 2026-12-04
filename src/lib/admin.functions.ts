@@ -104,6 +104,17 @@ async function writeAudit(
     .insert({ admin_id: adminId, action, target_user_id: targetUserId, details: details as never });
 }
 
+/** Admin-typed reasons go out as short plain text: no links, markup or control characters. */
+function safeEmailReason(reason: string): string {
+  return reason
+    .replace(/[\u0000-\u001f\u007f]+/g, " ")
+    .replace(/(?:https?:\/\/|www\.)\S+/gi, "[link removed]")
+    .replace(/\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|net|org|io|app|online|co|xyz|ru|info|me|ly)\b\S*/gi, "[link removed]")
+    .replace(/[<>]/g, "")
+    .trim()
+    .slice(0, 300);
+}
+
 export const suspendUser = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator(
@@ -152,7 +163,7 @@ export const suspendUser = createServerFn({ method: "POST" })
           await sendModerationEmail(
             to,
             "Your account has been suspended",
-            `Your account is suspended until ${new Date(data.until).toLocaleString()}.\n\nReason: ${data.reason}\n\nContact support if you believe this is a mistake.`,
+            `Your account is suspended until ${new Date(data.until).toLocaleString()}.\n\nReason: ${safeEmailReason(data.reason)}\n\nContact support@blackwhole.online if you believe this is a mistake.`,
           );
         }
       } catch (e) {
@@ -645,8 +656,30 @@ export const sendEmailBlast = createServerFn({ method: "POST" })
   .inputValidator((d: { subject?: string; videoUrl?: string | null; dryRun?: boolean }) =>
     z
       .object({
-        subject: z.string().min(3).max(140).optional(),
-        videoUrl: z.string().max(500).optional().nullable(),
+        subject: z
+          .string()
+          .min(3)
+          .max(140)
+          .refine((v) => !/[\r\n<>]/.test(v), "Subject must be plain text.")
+          .optional(),
+        // Only https links on our own site or YouTube may go to every account.
+        videoUrl: z
+          .string()
+          .max(500)
+          .url()
+          .refine((v) => {
+            try {
+              const u = new URL(v);
+              return (
+                u.protocol === "https:" &&
+                /^(?:(?:www|app)\.)?blackwhole\.online$|^(?:www\.)?youtube\.com$|^youtu\.be$/.test(u.hostname)
+              );
+            } catch {
+              return false;
+            }
+          }, "Video link must be on blackwhole.online or YouTube.")
+          .optional()
+          .nullable(),
         dryRun: z.boolean().optional(),
       })
       .parse(d ?? {}),
@@ -656,6 +689,9 @@ export const sendEmailBlast = createServerFn({ method: "POST" })
       _user_id: context.userId,
     });
     if (!isOwner) throw new Error("Owner only");
+    // Mass email also needs a live admin-portal sign-in, not just a session token.
+    const { requireStaff } = await import("./staff.server");
+    await requireStaff(context.supabase, context.userId, "owner");
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const emails = new Set<string>();

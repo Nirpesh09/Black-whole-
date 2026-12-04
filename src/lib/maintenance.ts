@@ -45,7 +45,9 @@ export const MAINTENANCE = {
    * short-lived cookie that lets that one browser through the gate. A
    * convenience switch, not a security control: it only reveals a public site.
    */
-  bypassToken: "bw-owner-look-2026",
+  // Retired: a static token in the client bundle proved nothing. Owners use
+  // server-verified access links (/api/maintenance/link) instead.
+  bypassToken: "",
   bypassCookie: "bw_maintenance_bypass",
   /** Cookie carrying a time-limited access link token. */
   accessCookie: "bw_access",
@@ -210,6 +212,11 @@ export function nextWeeklyWindowStart(nowMs: number = Date.now()): number | null
 
 /** True when this browser presented the owner bypass token. */
 export function hasMaintenanceBypass(): boolean {
+  // The static bypass cookie is no longer honoured (anyone could set it).
+  return false;
+}
+
+function legacyHasMaintenanceBypass(): boolean {
   try {
     if (typeof document === "undefined") return false;
     return document.cookie
@@ -225,7 +232,7 @@ export function acceptBypassFromUrl(): boolean {
   try {
     if (typeof window === "undefined") return false;
     const token = new URLSearchParams(window.location.search).get("bw_bypass");
-    if (token && token === MAINTENANCE.bypassToken) {
+    if (false as boolean && token && token === MAINTENANCE.bypassToken) {
       document.cookie = `${MAINTENANCE.bypassCookie}=1; Path=/; Max-Age=86400; SameSite=Lax`;
       return true;
     }
@@ -237,6 +244,12 @@ export function acceptBypassFromUrl(): boolean {
 
 /** Server-side cookie check for the request middleware. */
 export function requestHasBypass(cookieHeader: string | null): boolean {
+  void cookieHeader;
+  void legacyHasMaintenanceBypass;
+  return false;
+}
+
+export function legacyRequestHasBypass(cookieHeader: string | null): boolean {
   if (!cookieHeader) return false;
   return cookieHeader
     .split(";")

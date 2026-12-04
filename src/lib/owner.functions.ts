@@ -80,6 +80,10 @@ export const grantAdmin = createServerFn({ method: "POST" })
       (u) => u.email?.toLowerCase() === data.email.toLowerCase(),
     );
     if (!target) return { ok: false as const, error: "No account with that email address." };
+    // Staff roles only go to accounts that proved control of the mailbox.
+    if (!target.email_confirmed_at) {
+      return { ok: false as const, error: "That account has not confirmed its email address yet." };
+    }
     // One position per person: clear old staff positions, then set the new one.
     await supabaseAdmin
       .from("user_roles")

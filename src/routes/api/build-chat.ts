@@ -2973,7 +2973,15 @@ export const Route = createFileRoute("/api/build-chat")({
               "Install the packages the user asked for, on the project's persistent machine. Detects the right package manager from the lockfile (package-lock.json → npm, yarn.lock → yarn, pnpm-lock.yaml → pnpm, requirements.txt/pyproject.toml → pip). Installs named packages, or everything in the manifest when none are named. Returns the real install log tail and the resulting dependency list, so you can confirm it actually worked. Always install before building or testing a project that has dependencies.",
             inputSchema: z.object({
               packages: z
-                .array(z.string().min(1))
+                // Plain package specs only (name, @scope/name, optional @version / ==version);
+                // no spaces or shell metacharacters can reach the install command line.
+                .array(
+                  z
+                    .string()
+                    .min(1)
+                    .max(214)
+                    .regex(/^(?:@[a-z0-9][a-z0-9._-]*\/)?[A-Za-z0-9][A-Za-z0-9._-]*(?:(?:@|==|>=|<=|~=)[A-Za-z0-9^~.*+_-]+)?(?:\[[A-Za-z0-9,_-]+\])?$/, "Invalid package name"),
+                )
                 .max(40)
                 .nullish()
                 .describe(

@@ -14,6 +14,7 @@
 // yet), a broken site or a database hiccup must never take the app down with it.
 // ---------------------------------------------------------------------------
 
+import { createHmac } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/integrations/supabase/types";
 
@@ -200,7 +201,9 @@ export async function loadSite(projectId: string): Promise<SiteRecord | null> {
       .select("published_html, preview_html")
       .eq("id", projectId)
       .maybeSingle();
-    const html = (legacy?.published_html || legacy?.preview_html) ?? "";
+    // Only a published project may fall back to its legacy document; the
+    // unpublished preview is never served from the public runtime.
+    const html = (project.published ? legacy?.published_html || legacy?.preview_html : "") ?? "";
     if (html) files["/index.html"] = html;
   }
   if (Object.keys(files).length === 0) {
@@ -346,15 +349,15 @@ function gateCookieName(slug: string): string {
 }
 
 function gateToken(slug: string, hash: string): string {
-  // Deterministic, unguessable-enough for a share-a-password gate: derived from
-  // the stored password hash, so changing the password invalidates old cookies.
-  let h = 2166136261;
-  const s = `${slug}::${hash}`;
-  for (let i = 0; i < s.length; i++) {
-    h ^= s.charCodeAt(i);
-    h = Math.imul(h, 16777619);
-  }
-  return (h >>> 0).toString(36) + s.length.toString(36);
+  // Keyed HMAC: the cookie cannot be computed without a server-only secret.
+  // Derived from the stored password hash, so changing the password
+  // invalidates old cookies.
+  const secret =
+    process.env["SITE_GATE_SECRET"] ||
+    process.env["SUPABASE_SERVICE_ROLE_KEY"] ||
+    process.env["BW_SERVICE_ROLE_KEY"];
+  if (!secret) throw new Error("Site access is not configured.");
+  return createHmac("sha256", secret).update(`site-gate::${slug}::${hash}`).digest("base64url");
 }
 
 export function siteCookieValue(slug: string, hash: string): string {

@@ -26,6 +26,7 @@ async function randomSixDigits(): Promise<string> {
 export async function issueEmailVerificationCode(
   email: string,
   userId: string,
+  opts: { keepExisting?: boolean } = {},
 ): Promise<boolean> {
   const { sha256 } = await import("./auth-guard.server");
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -42,12 +43,16 @@ export async function issueEmailVerificationCode(
   const { randomBytes } = await import("node:crypto");
   const salt = randomBytes(16).toString("hex");
 
-  // Consume older live codes so only the newest one is valid.
-  await supabaseAdmin
-    .from("email_verifications")
-    .update({ consumed_at: now })
-    .eq("email", email)
-    .is("consumed_at", null);
+  // Consume older live codes so only the newest one is valid — except on a
+  // public resend, which anyone can trigger for any address and so must not
+  // be able to invalidate the code the real mailbox owner already has.
+  if (!opts.keepExisting) {
+    await supabaseAdmin
+      .from("email_verifications")
+      .update({ consumed_at: now })
+      .eq("email", email)
+      .is("consumed_at", null);
+  }
 
   const { error } = await supabaseAdmin.from("email_verifications").insert({
     user_id: userId,
@@ -100,38 +105,48 @@ export const verifyEmailSecure = createServerFn({ method: "POST" })
     const ip = clientIp(getRequest().headers);
     if (await ipRateLimited(ip, 20, 15)) return { ok: false, error: TOO_MANY };
 
-    const { data: row } = await supabaseAdmin
+    // Any of the few newest live codes is accepted (a public resend keeps
+    // earlier codes valid).
+    const { data: liveRows } = await supabaseAdmin
       .from("email_verifications")
       .select("*")
       .eq("email", data.email)
       .is("consumed_at", null)
       .gt("expires_at", new Date().toISOString())
       .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
+      .limit(3);
+    const rows = liveRows ?? [];
+    const row = rows[0];
 
     if (row) {
-      if (row.attempts >= 5) {
+      const usable = rows.filter((r) => r.attempts < 5);
+      if (usable.length === 0) {
         return { ok: false, error: "Too many incorrect codes. Send yourself a new one." };
       }
-      // Salted hash (audit 2.3): SHA-256(salt + ":" + code). Rows issued
-      // before migration 20261115000002 have no salt — those verify
-      // against the legacy unsalted hash. They expire within 15 minutes
-      // of the deploy, so the fallback window is tiny by construction.
-      const salt = (row as unknown as { code_salt?: string | null }).code_salt ?? null;
-      const expected = salt ? sha256(`${salt}:${data.code}`) : sha256(data.code);
-      if (row.code_hash !== expected) {
-        await supabaseAdmin
-          .from("email_verifications")
-          .update({ attempts: row.attempts + 1 })
-          .eq("id", row.id);
+      // Salted hash (audit 2.3): SHA-256(salt + ":" + code). Rows without a
+      // salt verify against the legacy unsalted hash.
+      const match = usable.find((r) => {
+        const salt = (r as unknown as { code_salt?: string | null }).code_salt ?? null;
+        const expected = salt ? sha256(`${salt}:${data.code}`) : sha256(data.code);
+        return r.code_hash === expected;
+      });
+      if (!match) {
+        await Promise.all(
+          usable.map((r) =>
+            supabaseAdmin
+              .from("email_verifications")
+              .update({ attempts: r.attempts + 1 })
+              .eq("id", r.id),
+          ),
+        );
         return { ok: false, error: "That code didn't match. Check your email and try again." };
       }
       await supabaseAdmin
         .from("email_verifications")
         .update({ consumed_at: new Date().toISOString() })
-        .eq("id", row.id);
-      await markVerifiedAndWelcome(row.user_id, data.email);
+        .eq("email", data.email)
+        .is("consumed_at", null);
+      await markVerifiedAndWelcome(match.user_id, data.email);
       return { ok: true };
     }
 
@@ -182,7 +197,7 @@ export const resendEmailCode = createServerFn({ method: "POST" })
 
     if (row?.user_id) {
       try {
-        await issueEmailVerificationCode(data.email, row.user_id);
+        await issueEmailVerificationCode(data.email, row.user_id, { keepExisting: true });
       } catch (err) {
         console.error("Verification code resend failed:", err);
       }

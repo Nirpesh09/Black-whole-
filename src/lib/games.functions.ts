@@ -701,6 +701,14 @@ export const incrementGamePlays = createServerFn({ method: "POST" })
       scope: "game-play",
     });
     if (!verdict.ok) return rateLimited(verdict.retryAfterMs);
+    // One visitor counts at most a few plays per game per hour, so a single
+    // client cannot inflate a game's public play count.
+    const perGame = await checkRateLimitShared(req, {
+      limit: 3,
+      windowMs: 60 * 60_000,
+      scope: `game-play:${data.gameId}`,
+    });
+    if (!perGame.ok) return { ok: true };
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     try {
       await supabaseAdmin.rpc("increment_game_plays", { game_id: data.gameId });

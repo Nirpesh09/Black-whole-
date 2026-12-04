@@ -43,12 +43,10 @@ export function maskIp(ip: string): string {
 /** Extract the real client IP from request headers (CF / proxies aware). */
 export function getClientIp(req: Request): string {
   const h = (n: string) => req.headers.get(n)?.trim() || "";
+  // Only Cloudflare's edge-set header is trusted; X-Forwarded-For and
+  // X-Real-IP are client-controlled and would let callers pick an identity.
   const cf = h("cf-connecting-ip");
   if (cf) return cf.split(",")[0].trim();
-  const xff = h("x-forwarded-for");
-  if (xff) return xff.split(",")[0].trim();
-  const xr = h("x-real-ip");
-  if (xr) return xr;
   return "unknown";
 }
 

@@ -366,7 +366,22 @@ export const updateAgentSettings = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { agentId: string; patch: Record<string, unknown> }) =>
     z
-      .object({ agentId: z.string().uuid(), patch: z.record(z.string(), z.any()) })
+      .object({
+        agentId: z.string().uuid(),
+        // Only the user-editable preference keys the settings screen writes;
+        // unknown keys (e.g. server-managed flags) are rejected.
+        patch: z
+          .object({
+            chat_model: z.string().max(200).optional(),
+            automations_model: z.string().max(200).optional(),
+            voice: z.string().max(100).optional(),
+            appearance: z.string().max(50).optional(),
+            avatar: z.string().max(32).optional(),
+            invites: z.array(z.any()).max(200).optional(),
+            channels: z.record(z.string(), z.any()).or(z.array(z.any()).max(50)).optional(),
+          })
+          .strict(),
+      })
       .parse(d),
   )
   .handler(async ({ data, context }) => {

@@ -109,6 +109,13 @@ export async function handleSiteRequest(request: Request): Promise<Response | nu
     const isUnlock = route.path.startsWith("/__bw/unlock");
     const origin = `${url.protocol}//${host}`;
 
+    // Unpublished projects are private previews: nothing is served and no
+    // forms are accepted from the public runtime, password or not.
+    if (!site.published) {
+      if (isSubmit) return json({ ok: false, error: "not found" }, 404);
+      return html(notFoundHtml(site.name, base), 404);
+    }
+
     // ---- Form submissions (this is what makes a "Contact us" button real) ----
     if (isSubmit) {
       if (request.method !== "POST") return json({ ok: false, error: "POST only" }, 405);
@@ -168,11 +175,6 @@ export async function handleSiteRequest(request: Request): Promise<Response | nu
     }
 
     // ---- Access gate ----
-    if (!site.published && !hasSiteAccess(request, site)) {
-      // Unpublished sites are the owner's preview; visitors get a 404 unless the
-      // password gate was explicitly configured on a published site.
-      return html(notFoundHtml(site.name, base), 404);
-    }
     if (site.access === "password" && site.passwordHash && !hasSiteAccess(request, site)) {
       return html(passwordGateHtml(site, base), 401, { "cache-control": "no-store" });
     }
