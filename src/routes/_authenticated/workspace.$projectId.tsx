@@ -275,6 +275,20 @@ function Workspace() {
     }
   }, []);
 
+  // The run just ended: files and preview_html were saved while it worked,
+  // but this tab only hydrates the preview from the project row at mount —
+  // and the chat only pushes build_website outputs into the panel, so a
+  // write_file/apply_patch run (or a resumed run) never reached the preview
+  // and the tab stayed on "Your live preview will appear here." Refetch the
+  // row now; the hydration effect above picks the saved preview up.
+  const wasBusyRef = useRef(false);
+  useEffect(() => {
+    if (wasBusyRef.current && !busy) {
+      qc.invalidateQueries({ queryKey: ["project", projectId] });
+    }
+    wasBusyRef.current = busy;
+  }, [busy, qc, projectId]);
+
   const onVerifiedEdit = useCallback(() => {
     qc.invalidateQueries({ queryKey: ["project", projectId] });
     setView("preview");

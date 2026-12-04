@@ -147,6 +147,53 @@ export type PreviewState = {
 };
 
 /**
+ * The readiness probe both preview paths share. The server is asked from
+ * INSIDE its own machine (node is guaranteed present — it runs the preview
+ * server itself), because the public ingress URL can lag behind the real
+ * server or be unreachable from this app server while the server is
+ * genuinely listening. A public-URL-only check reported live servers as
+ * dead, and the agent then burned attempts on alternatives that collided on
+ * the same port.
+ */
+export function internalProbeCommand(port: number): string {
+  return `node -e "fetch('http://127.0.0.1:${port}/',{signal:AbortSignal.timeout(4000)}).then(r=>console.log(r.status)).catch(()=>console.log(0))"`;
+}
+
+/** Parse the probe's printed status: a number, or null when it printed nothing usable. */
+export function parseProbeStatus(stdout: string): number | null {
+  const code = parseInt(stdout.trim(), 10);
+  return Number.isFinite(code) ? code : null;
+}
+
+/** A probe status proves a server is listening (any 2xx–4xx is an answer). */
+export function internalStatusIsAlive(code: number | null): boolean {
+  return code != null && code >= 200 && code < 500;
+}
+
+/**
+ * Poll until the port answers inside the machine. Returns the first 2xx–4xx
+ * status, or null after `attempts` tries. The ~100s budget covers a cold
+ * start (e.g. npx downloading a server package before it can listen).
+ */
+export async function waitForPortInsideMachine(
+  session: SandboxSession,
+  port: number,
+  attempts = 20,
+): Promise<{ status: number | null; afterAttempts: number }> {
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    const probe = await runInSandbox({
+      session,
+      command: internalProbeCommand(port),
+      timeoutMs: 10_000,
+    });
+    const code = parseProbeStatus(probe.stdout);
+    if (internalStatusIsAlive(code)) return { status: code, afterAttempts: attempt + 1 };
+    await new Promise((r) => setTimeout(r, 1000));
+  }
+  return { status: null, afterAttempts: attempts };
+}
+
+/**
  * Start the project's preview on its machine and PROVE it answers before
  * reporting a URL. If it cannot be proven, that is what gets reported — the UI
  * falls back to the static preview rather than showing a dead link.
@@ -220,22 +267,9 @@ export async function startPreview(opts: {
   // The repeated "did not answer within 14s" failures were exactly this: the
   // diagnostic showed the port LISTENING while every external fetch failed.
   // node is guaranteed present (it runs the preview server itself).
-  let internalStatus: number | null = null;
-  let internalAfterS = 0;
-  for (let attempt = 0; attempt < 20; attempt += 1) {
-    const probe = await runInSandbox({
-      session,
-      command: `node -e "fetch('http://127.0.0.1:${port}/',{signal:AbortSignal.timeout(4000)}).then(r=>console.log(r.status)).catch(()=>console.log(0))"`,
-      timeoutMs: 10_000,
-    });
-    const code = parseInt(probe.stdout.trim(), 10);
-    if (code >= 200 && code < 500) {
-      internalStatus = code;
-      internalAfterS = attempt + 1;
-      break;
-    }
-    await new Promise((r) => setTimeout(r, 1000));
-  }
+  const internal = await waitForPortInsideMachine(session, port);
+  const internalStatus = internal.status;
+  const internalAfterS = internal.status != null ? internal.afterAttempts : 0;
 
   if (internalStatus == null) {
     // The server never answered even locally — a genuine failure. Report the

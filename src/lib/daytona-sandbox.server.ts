@@ -103,6 +103,19 @@ function labelsFor(projectId: string, userId: string, surface?: string): Record<
 }
 
 /**
+ * Detach a long-lived command (a dev/preview server) so it survives the
+ * synchronous executeCommand call. Daytona's toolbox has no background
+ * option — an un-detached server would block until its timeout and then be
+ * killed, so `background: true` was silently a no-op and no server could
+ * ever start on this backend. The nohup pattern is the one
+ * superagent-browser.server.ts already uses for its browser server.
+ * Output goes to a per-process log file so a dead server stays diagnosable.
+ */
+export function detachCommand(command: string): string {
+  return `mkdir -p /home/user/.blackhole; nohup ${command} > /home/user/.blackhole/bg-$$.log 2>&1 < /dev/null & echo "detached:$!"`;
+}
+
+/**
  * E2B-SDK-shaped handle over a Daytona sandbox. Satisfies the Sbx structural
  * type in agent-sandbox.server.ts, so every existing caller (acquire, sync,
  * run, read, list, preview URL, describe, reset) works unchanged.
@@ -169,12 +182,16 @@ class DaytonaSbx {
   commands = {
     run: async (
       command: string,
-      options?: { cwd?: string; timeoutMs?: number; onStdout?: (chunk: string) => void; onStderr?: (chunk: string) => void },
+      options?: { cwd?: string; timeoutMs?: number; background?: boolean; onStdout?: (chunk: string) => void; onStderr?: (chunk: string) => void },
     ): Promise<{ exitCode: number; stdout?: string; stderr?: string }> => {
       // Daytona's toolbox merges stdout+stderr into one result string.
+      // It also has no background option: a server started here must be
+      // detached in the shell itself, or executeCommand blocks until the
+      // timeout and the server is killed with it.
+      const effectiveCommand = options?.background ? detachCommand(command) : command;
       const timeoutSec = Math.max(1, Math.ceil((options?.timeoutMs ?? 120_000) / 1000));
       const res = await this.handle.process.executeCommand(
-        command,
+        effectiveCommand,
         options?.cwd ?? PROJECT_ROOT,
         undefined,
         timeoutSec,

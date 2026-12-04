@@ -2949,7 +2949,7 @@ export const Route = createFileRoute("/api/build-chat")({
           }),
           run_command: tool({
             description:
-              "Run a real shell command on THIS project's own persistent machine (Linux, Node + Python, network limited to package registries). The machine stays warm across the whole run and between runs, so installed packages, build caches, generated files and the working directory all survive — `npm install` and then `npm run build` genuinely works. Returns the real stdout, real stderr, the real exit code and the duration. A non-zero exit is reported honestly so you can read the error and fix it; it never ends the run and never destroys the machine. Use this instead of ever asking the user to run a command.",
+              "Run a real shell command on THIS project's own persistent machine (Linux, Node + Python, network limited to package registries). The machine stays warm across the whole run and between runs, so installed packages, build caches, generated files and the working directory all survive — `npm install` and then `npm run build` genuinely works. Returns the real stdout, real stderr, the real exit code and the duration. A non-zero exit is reported honestly so you can read the error and fix it; it never ends the run and never destroys the machine. Use this instead of ever asking the user to run a command. One hard limit: every command is killed after 120s, so NEVER start a server with run_command — a server runs forever and will be killed as a timeout (exit -1). Servers go through run_dev_server, which starts them detached and proves they answer.",
             inputSchema: z.object({
               command: z
                 .string()
@@ -3250,35 +3250,46 @@ export const Route = createFileRoute("/api/build-chat")({
                 const url = await sandboxHostUrl(session.sandbox, port);
 
                 // Prove it actually booted before reporting a URL to the user.
-                let reachable = false;
-                let status = 0;
-                let bootLog = "";
-                if (url) {
-                  for (let attempt = 0; attempt < 12; attempt += 1) {
-                    await new Promise((r) => setTimeout(r, 1500));
+                // Phase 1 — ask from INSIDE the machine (the same probe the
+                // automatic preview uses). The public ingress URL can lag
+                // behind the real server or be unreachable from this app
+                // server while the server is genuinely listening; the old
+                // public-URL-only check reported live servers as dead, and
+                // the agent then burned attempts on alternatives that
+                // collided on the same port. The ~100s budget also covers a
+                // cold start (npx downloading the server package first).
+                const { waitForPortInsideMachine } = await import("@/lib/agent-preview.server");
+                const internal = await waitForPortInsideMachine(session, port);
+                const reachable = internal.status != null;
+                const status = internal.status ?? 0;
+                let publicStatus: number | null = null;
+                // Phase 2 — the public URL, with backoff. A miss here is
+                // ingress lag, never a dead server, so it cannot overturn
+                // the internal proof — the URL is for the user's browser,
+                // which hits it later than this app server does.
+                if (reachable && url) {
+                  for (let attempt = 0; attempt < 6; attempt += 1) {
                     try {
-                      const res = await fetch(url, { signal: AbortSignal.timeout(5000) });
-                      status = res.status;
-                      if (res.ok || res.status === 404) {
-                        reachable = true;
-                        break;
-                      }
+                      const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
+                      publicStatus = res.status;
+                      if (res.ok || res.status === 404) break;
                     } catch {
-                      /* not up yet — keep polling */
+                      /* ingress may still be propagating — back off and retry */
                     }
+                    await new Promise((r) => setTimeout(r, 2000 * (attempt + 1)));
                   }
                 }
                 const log = await execOnMachine(
                   `ss -ltnp 2>/dev/null | grep ':${port}' || netstat -ltn 2>/dev/null | grep ':${port}' || echo 'port ${port} not listening'`,
                   { label: "Checking the port", timeoutMs: 20_000 },
                 );
-                bootLog = log.stdout.trim();
+                const bootLog = log.stdout.trim();
 
                 emitStep({
                   id: stepId,
                   label: reachable ? "Dev server is live" : "Dev server did not answer",
                   detail: reachable
-                    ? `${url} · HTTP ${status}`
+                    ? `${url ?? "(no public URL)"} · answered HTTP ${status} inside the machine${publicStatus != null ? ` · public URL HTTP ${publicStatus}` : " · public URL not yet reachable from here"}`
                     : bootLog || `port ${port} never answered`,
                   status: reachable ? "done" : "error",
                   error: reachable ? undefined : bootLog || undefined,
@@ -3294,8 +3305,8 @@ export const Route = createFileRoute("/api/build-chat")({
                   listening: bootLog,
                   sandboxId: session.sandboxId,
                   summary: reachable
-                    ? `Dev server is live at ${url} (HTTP ${status}).`
-                    : `The dev server did not answer on port ${port}. Port check: ${bootLog || "no output"}. Read the command's own logs and fix the cause.`,
+                    ? `Dev server is live at ${url ?? "(no public URL yet)"} (answered HTTP ${status} inside the machine${publicStatus != null ? `; public URL answered HTTP ${publicStatus}` : "; public URL not yet reachable from here, it usually works from the browser once ingress catches up"}).`
+                    : `The dev server did not answer on port ${port} inside the machine. Port check: ${bootLog || "no output"}. Read the command's own logs and fix the cause.`,
                 };
               } catch (error) {
                 const message = error instanceof Error ? error.message : String(error);

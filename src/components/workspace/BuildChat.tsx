@@ -672,22 +672,33 @@ export function BuildChat({
           verifiedEditRef.current?.();
         }
       }
-      const built = [...parts]
-        .reverse()
-        .find(
-          (p) =>
-            p.type === "tool-build_website" &&
-            p.state === "output-available" &&
-            p.output?.code &&
-            true,
-        );
+      // Scan every assistant message, not just the last one: a resumed or
+      // auto-retried run appends summary/status messages after the build, so
+      // the build_website output is often no longer in the latest message —
+      // and the preview stayed empty because of it.
+      const built = (() => {
+        for (const m of [...messages].reverse()) {
+          if (m.role !== "assistant") continue;
+          const found = [...((m.parts ?? []) as AnyPart[])]
+            .reverse()
+            .find(
+              (p) =>
+                p.type === "tool-build_website" &&
+                p.state === "output-available" &&
+                p.output?.code &&
+                true,
+            );
+          if (found) return { message: m, part: found };
+        }
+        return null;
+      })();
       if (built) {
-        const key = `${latest.id}:${built.toolCallId ?? ""}`;
+        const key = `${built.message.id}:${built.part.toolCallId ?? ""}`;
         if (key !== lastSiteRef.current) {
           lastSiteRef.current = key;
           onSite({
-            html: built.output.code as string,
-            files: (built.output.allFiles ?? []) as { path: string; content: string }[],
+            html: built.part.output.code as string,
+            files: (built.part.output.allFiles ?? []) as { path: string; content: string }[],
           });
         }
       }
