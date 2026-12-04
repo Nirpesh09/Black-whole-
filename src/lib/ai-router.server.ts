@@ -202,6 +202,14 @@ type ProviderState = {
    * build/edit/deep run.
    */
   toolCapable?: boolean;
+  /**
+   * What the last failure was, when ok is false. An "auth" failure (bad /
+   * revoked key) never heals on its own, so the selector excludes the
+   * provider for 24h; a "request" failure (unknown model / bad request
+   * shape) means this provider cannot serve this kind of request; any
+   * other failure is stale after 10 minutes.
+   */
+  failKind?: "auth" | "request" | "other";
 };
 
 const health = new Map<string, ProviderState>();
@@ -213,8 +221,16 @@ export function recordProviderResult(
   ms: number,
   error?: string,
   toolCapable?: boolean,
+  failKind?: ProviderState["failKind"],
 ): void {
   const prev = health.get(modeId);
+  if (ok) {
+    // A provider proven healthy is usable immediately: a stale cooldown
+    // from an earlier failure must not keep it out after it recovered
+    // (e.g. its key was re-issued and the probe just passed).
+    failures.delete(modeId);
+    cooldownUntil.delete(modeId);
+  }
   health.set(modeId, {
     ok,
     ms,
@@ -225,6 +241,11 @@ export function recordProviderResult(
     // A probe that did not test tool-calling keeps the previous signal;
     // only an explicit true/false overwrites it.
     toolCapable: toolCapable ?? prev?.toolCapable,
+    // The failure kind survives only while the failure does; a success
+    // clears it so the provider is judged on its own merits again. A
+    // later failure that does not name a kind keeps the previous one —
+    // a key proven bad stays bad until something proves it healthy.
+    failKind: ok ? undefined : (failKind ?? prev?.failKind),
   });
 }
 
@@ -236,8 +257,11 @@ export function seedProviderHealth(snapshot: Record<string, ProviderState>): voi
   const now = Date.now();
   for (const [id, state] of Object.entries(snapshot ?? {})) {
     if (!state || typeof state.at !== "number") continue;
-    // Ignore anything stale: a 6-hour-old success says nothing about now.
-    if (now - state.at > 6 * 60 * 60 * 1000) continue;
+    // Keep records up to 24h: an auth failure must survive in the snapshot
+    // for its full exclusion window (best-provider AUTH_FAILURE_STALE_MS).
+    // The selector itself still treats a success older than 6h as stale,
+    // so keeping the record longer never over-trusts an old success.
+    if (now - state.at > 24 * 60 * 60 * 1000) continue;
     if (!health.has(id)) health.set(id, state);
   }
 }
@@ -256,13 +280,32 @@ function healthRank(modeId: string): number {
   return 0;
 }
 
-export function noteProviderFailure(modeId: string): void {
+/** An auth failure (bad/revoked key) never heals by waiting a few minutes. */
+export const AUTH_COOLDOWN_MS = 24 * 60 * 60 * 1000;
+
+export function noteProviderFailure(
+  modeId: string,
+  failKind?: ProviderState["failKind"],
+): void {
   const now = Date.now();
+  if (failKind === "auth") {
+    // A bad key is not a blip: exclude this provider for a day on this
+    // isolate (the durable snapshot carries the same exclusion to every
+    // other isolate — see best-provider AUTH_FAILURE_STALE_MS). A probe
+    // that proves the key healthy again clears this (recordProviderResult).
+    cooldownUntil.set(modeId, now + AUTH_COOLDOWN_MS);
+    failures.set(modeId, [
+      ...(failures.get(modeId) ?? []).filter((t) => now - t < FAIL_WINDOW_MS),
+      now,
+    ]);
+    recordProviderResult(modeId, false, 0, undefined, undefined, "auth");
+    return;
+  }
   const recent = (failures.get(modeId) ?? []).filter((t) => now - t < FAIL_WINDOW_MS);
   recent.push(now);
   failures.set(modeId, recent);
   if (recent.length >= 2) cooldownUntil.set(modeId, now + COOLDOWN_MS);
-  recordProviderResult(modeId, false, 0);
+  recordProviderResult(modeId, false, 0, undefined, undefined, failKind);
 }
 
 export function noteProviderSuccess(modeId: string, ms = 0): void {
@@ -282,11 +325,17 @@ export function providerCoolingDown(modeId: string): boolean {
 }
 
 /** Learn from one attempt: success/failure plus how long it took. */
-export function noteAttempt(modeId: string, ok: boolean, ms: number, error?: string): void {
+export function noteAttempt(
+  modeId: string,
+  ok: boolean,
+  ms: number,
+  error?: string,
+  failKind?: ProviderState["failKind"],
+): void {
   if (ok) noteProviderSuccess(modeId, ms);
   else {
-    noteProviderFailure(modeId);
-    recordProviderResult(modeId, false, ms, error);
+    noteProviderFailure(modeId, failKind);
+    recordProviderResult(modeId, false, ms, error, undefined, failKind);
   }
 }
 

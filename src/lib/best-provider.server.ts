@@ -36,6 +36,13 @@ export const MAX_BEST_PROVIDER_ATTEMPTS = 3;
 /** A recorded failure stops counting after this long (matches the 10-minute cooldown window). */
 export const FAILURE_STALE_MS = 10 * 60 * 1000;
 
+/**
+ * An auth failure (bad/revoked key) stops counting only after this long.
+ * A bad key never heals by waiting a few minutes, so the provider stays
+ * excluded for a full day — on every isolate, via the persisted snapshot.
+ */
+export const AUTH_FAILURE_STALE_MS = 24 * 60 * 60 * 1000;
+
 /** A recorded success stops counting after this long (matches health seeding). */
 export const SUCCESS_STALE_MS = 6 * 60 * 60 * 1000;
 
@@ -61,6 +68,8 @@ export type ProviderHealthInput = {
    * false when it answered prose without one, undefined when untested.
    */
   toolCapable?: boolean;
+  /** What the last failure was ("auth" = bad/revoked key), when ok is false. */
+  failKind?: "auth" | "request" | "other";
 };
 
 export type ProviderCandidateInput = {
@@ -124,17 +133,9 @@ function tierOf(
     return { tier: "unknown", selectable: true, reason: "never observed — cold start", ms: 0 };
   }
   const age = now - state.at;
-  if (!state.ok) {
-    // A stale failure is not evidence any more: the provider may have
-    // recovered, so it becomes selectable again as "unknown".
-    if (age > FAILURE_STALE_MS) {
-      return { tier: "unknown", selectable: true, reason: "last failure is stale — retryable", ms: 0 };
-    }
-    return { tier: "failed", selectable: false, reason: "failed recently", ms: 0 };
-  }
-  if (age > SUCCESS_STALE_MS) {
-    return { tier: "unknown", selectable: true, reason: "last success is stale", ms: 0 };
-  }
+  // A provider proven unable to call tools is never selectable for a
+  // tool route — even when its last failure is stale. Only positive
+  // evidence (a probe or a run that actually called tools) clears it.
   if (needsTools && state.toolCapable === false) {
     return {
       tier: "failed",
@@ -142,6 +143,23 @@ function tierOf(
       reason: "answered before but never called tools",
       ms: state.ms,
     };
+  }
+  if (!state.ok) {
+    // An auth failure (bad/revoked key) never heals by waiting: exclude
+    // the provider for a full day, so the next run — on any worker —
+    // picks a different best instead of re-trying the dead key.
+    if (state.failKind === "auth" && age <= AUTH_FAILURE_STALE_MS) {
+      return { tier: "failed", selectable: false, reason: "key rejected (auth) — excluded for 24h", ms: 0 };
+    }
+    // Any other stale failure is not evidence any more: the provider may
+    // have recovered, so it becomes selectable again as "unknown".
+    if (age > FAILURE_STALE_MS) {
+      return { tier: "unknown", selectable: true, reason: "last failure is stale — retryable", ms: 0 };
+    }
+    return { tier: "failed", selectable: false, reason: "failed recently", ms: 0 };
+  }
+  if (age > SUCCESS_STALE_MS) {
+    return { tier: "unknown", selectable: true, reason: "last success is stale", ms: 0 };
   }
   return { tier: "healthy", selectable: true, reason: "healthy", ms: state.ms };
 }

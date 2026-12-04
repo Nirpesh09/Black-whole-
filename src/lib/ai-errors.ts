@@ -129,7 +129,22 @@ export function describeAiError(err: unknown, modelId?: string): AiFailure {
         "The AI service rejected the request. Please try again — if it keeps happening, contact support.",
     };
   }
-  if (status === 404 || /model_not_found|unknown model|does not exist/i.test(raw)) {
+  // A 400/422 is the provider refusing the REQUEST itself (unknown model
+  // on that backend, tools/structured outputs it does not support, bad
+  // request shape) — retrying the SAME provider can never succeed, so it
+  // must not fall through to "unknown" ("Agent chat failed, try again
+  // later."). Classifying it as a model failure demotes that provider and
+  // lets the run move on to a backup instead of dying on a dead pick.
+  // (The "too big" relief in build-chat still reads the raw text for
+  // token-limit rejections, so this classification never blocks it.)
+  if (
+    status === 404 ||
+    status === 400 ||
+    status === 422 ||
+    /model_not_found|unknown model|does not exist|invalid_request|bad request|does not support|not supported|unsupported/i.test(
+      raw,
+    )
+  ) {
     return {
       status,
       kind: "model",

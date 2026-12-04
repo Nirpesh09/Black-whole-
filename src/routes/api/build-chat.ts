@@ -58,7 +58,7 @@ import {
   providerCoolingDown,
 } from "@/lib/ai-router.server";
 import { getModelProvider, getModelProviderOptions, getNvidiaKey, availableCoarenaKeyIndices, NVIDIA_GAME_MODEL_ID, NVIDIA_GAME_MODEL, providerSupportsStructuredOutputs, isGatewayLastResortConfigured } from "@/lib/ai-gateway.server";
-import { loadPersistedHealth } from "@/lib/ai-health.server";
+import { loadPersistedHealth, persistHealthSoon } from "@/lib/ai-health.server";
 import {
   selectBestProvider,
   routeNeedsToolCalls,
@@ -946,6 +946,10 @@ export const Route = createFileRoute("/api/build-chat")({
           !isFableModelId(runChain[0]) &&
           !isOwnKeyModel(routedBody.model) &&
           !(byokEnabled && body.model?.startsWith("connection:"));
+        // Best-provider candidate list, hoisted so the attempt loop can
+        // re-select fresh backups if the first picks all fail with hard
+        // rejections (bad key / unknown model / bad request).
+        let bestProviderCandidates: ProviderCandidateInput[] | null = null;
         if (useBestProvider) {
           // Seed the in-memory health table from the persisted snapshot so
           // a cold worker starts from the last known picture.
@@ -959,6 +963,7 @@ export const Route = createFileRoute("/api/build-chat")({
             supportsStructuredOutputs: providerSupportsStructuredOutputs(id),
             coolingDown: providerCoolingDown(id),
           }));
+          bestProviderCandidates = candidateInputs;
           const selection = selectBestProvider({
             routeClass: routed.routeClass,
             candidates: candidateInputs,
@@ -5032,6 +5037,13 @@ export const Route = createFileRoute("/api/build-chat")({
             // Whether the failure that ended this round is a temporary one the
             // drain should retry from the last checkpoint instead of failing.
             let transientFailure = false;
+            // Kind of the failure that ended the current attempt, for the
+            // durable health record: a bad key ("auth") excludes the
+            // provider for 24h, a rejected request ("request") means this
+            // provider cannot serve this shape. Reset every attempt.
+            let lastFailKind: "auth" | "request" | "other" = "other";
+            const toFailKind = (kind: string): "auth" | "request" | "other" =>
+              kind === "auth" ? "auth" : kind === "model" ? "request" : "other";
             let finalStreamFinish: Parameters<typeof writer.write>[0] | null = null;
             let streamStarted = false;
             for (let attempt = 0; attempt < candidates.length; attempt++) {
@@ -5041,6 +5053,7 @@ export const Route = createFileRoute("/api/build-chat")({
               capUsed = outputCap;
               streamAbort = AbortSignal.timeout(600_000);
               transientFailure = false;
+              lastFailKind = "other";
               // A later attempt that actually serves the run must not inherit
               // the previous attempt's error, or a successful retry is thrown
               // away and the run is reported failed.
@@ -5066,6 +5079,7 @@ export const Route = createFileRoute("/api/build-chat")({
                 // A provider that cannot even be constructed counts as a
                 // fast failure of this candidate, same as a dead stream.
                 const described = describeAiError(err, attemptModelId);
+                lastFailKind = toFailKind(described.kind);
                 streamErrorMessage = described.message;
                 lastFailStatus = described.status;
                 lastFailRaw = (err instanceof Error ? err.message : String(err ?? "")).slice(0, 600);
@@ -5101,6 +5115,7 @@ export const Route = createFileRoute("/api/build-chat")({
                     sendStart: !streamStarted,
                     onError: (error: unknown) => {
                       const failure = describeAiError(error, attemptModelId);
+                      lastFailKind = toFailKind(failure.kind);
                       // Keep it for onFinish: an errored run still gets an assistant
                       // record, so history never shows a bare prompt with no outcome.
                       // Provider names stay out of this message entirely (see
@@ -5172,6 +5187,7 @@ export const Route = createFileRoute("/api/build-chat")({
                   // provider adapter, our own code). Record it instead of
                   // losing the run to a bare "chat failed".
                   const described = describeAiError(thrown, attemptModelId);
+                  lastFailKind = toFailKind(described.kind);
                   streamErrorMessage = isFableModelId(attemptModelId)
                     ? fableFailureMessage(attemptModelId, described.message)
                     : described.message;
@@ -5222,6 +5238,9 @@ export const Route = createFileRoute("/api/build-chat")({
                     true,
                   );
                 }
+                // A success on this isolate should be visible to the next
+                // run on any other isolate too.
+                void persistHealthSoon();
                 break;
               }
               // The attempt failed. Note it against THIS candidate (every
@@ -5237,7 +5256,26 @@ export const Route = createFileRoute("/api/build-chat")({
                 false,
                 Date.now() - attemptStartedAt,
                 streamErrorMessage ?? "failed",
+                lastFailKind,
               );
+              // A failure on this isolate must be visible to the next run
+              // on ANY isolate: persist the snapshot now, or the selector
+              // re-picks the same dead provider on every retry.
+              void persistHealthSoon();
+              if (attemptNoToolCalls) {
+                // The provider answered prose but never called a tool: it
+                // cannot build, so record that durably — the selector
+                // excludes it from tool routes until a probe or a real
+                // tool-calling run proves otherwise.
+                recordProviderResult(
+                  attemptModelId,
+                  false,
+                  Date.now() - attemptStartedAt,
+                  streamErrorMessage ?? "failed",
+                  false,
+                  "other",
+                );
+              }
               // Per-key exhaustion: a Fable attempt that failed on
               // payment/quota marks THAT Coarena key exhausted until its
               // next UTC-midnight reset, so the picker says so plainly
@@ -5256,7 +5294,42 @@ export const Route = createFileRoute("/api/build-chat")({
               }
               const failedFast = Date.now() - attemptStartedAt < 120_000;
               const noDurableWork = runDiffs.size === 0 && commandLog.length === 0;
-              const hasNextCandidate = attempt < candidates.length - 1;
+              let hasNextCandidate = attempt < candidates.length - 1;
+              // Hard-rejection re-selection (best-provider runs only): the
+              // first picks were chosen on stale/unknown health. When every
+              // one of them failed FAST with a rejection that can never
+              // succeed on retry (bad key, unknown model, bad request),
+              // the run must not die while healthy providers still exist —
+              // re-select fresh backups from the just-demoted health
+              // snapshot, up to 6 attempts total. Transient or slow
+              // failures do not extend: the run ends as before.
+              const hardRejection = lastFailKind === "auth" || lastFailKind === "request";
+              if (
+                useBestProvider &&
+                bestProviderCandidates &&
+                hardRejection &&
+                failedFast &&
+                noDurableWork &&
+                !hasNextCandidate &&
+                candidates.length < 6
+              ) {
+                const fresh = selectBestProvider({
+                  routeClass: routed.routeClass,
+                  candidates: bestProviderCandidates,
+                  health: providerHealthSnapshot(),
+                });
+                const tried = new Set(candidates);
+                const extra = fresh.attempts
+                  .filter((id) => !tried.has(id))
+                  .slice(0, 6 - candidates.length);
+                if (extra.length > 0) {
+                  console.error(
+                    `[build-chat] first picks hard-rejected; re-selected backups: ${extra.join(", ")}`,
+                  );
+                  candidates.push(...extra);
+                  hasNextCandidate = attempt < candidates.length - 1;
+                }
+              }
               // A temporary failure (busy provider, timeout, dropped stream) is
               // retried on the next candidate even when work already landed: the
               // same messages re-run from the same history and every write is an

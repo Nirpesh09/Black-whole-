@@ -176,6 +176,24 @@ export async function persistHealth(): Promise<void> {
   }
 }
 
+/**
+ * Persist the health snapshot right now, fire-and-forget. Run outcomes
+ * call this after every attempt, so a failure on one isolate is visible
+ * to the next run on any other isolate. Deliberately NOT debounced: the
+ * whole point is cross-isolate visibility, and a delayed write may never
+ * fire if the isolate freezes — a dropped write is exactly the bug this
+ * fixes (the selector re-picking the same dead provider on every retry).
+ * One single-row upsert per attempt is negligible, and it never throws.
+ *
+ * Before this existed, persistHealth() was only called from
+ * probeAllProviders() — so a provider that failed during a real user run
+ * was demoted only in that isolate's memory, and the next retry (likely
+ * on a fresh isolate) picked the same dead provider as "best" again.
+ */
+export function persistHealthSoon(): void {
+  persistHealth().catch(() => undefined);
+}
+
 export async function loadPersistedHealth(): Promise<void> {
   try {
     const { data } = await (await db())
