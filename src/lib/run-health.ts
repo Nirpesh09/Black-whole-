@@ -108,3 +108,28 @@ export const MAX_NO_PROGRESS_ROUNDS = 2;
 export function shouldStopForNoProgress(noProgressRounds: number): boolean {
   return noProgressRounds >= MAX_NO_PROGRESS_ROUNDS;
 }
+
+/**
+ * How a round updates the consecutive-silent-round counter.
+ * - A round that did real work resets it to 0.
+ * - A round that ended on a transient provider failure (out of capacity,
+ *   rate-limited, dropped stream) also resets it to 0: the agent never
+ *   got the chance to act, so it is a FAILED round, not a silent one, and
+ *   must not consume the no-progress budget. (2026-12-04 Spider-Verse:
+ *   capacity rounds counted as "This round ran no commands and changed
+ *   no files (1/2)" even though the provider never answered — the run
+ *   was blamed for stalling when it was the providers that were dry.)
+ * - A genuinely silent round (no actions, files, or commands, and no
+ *   failure) increments it.
+ */
+export function nextNoProgressRounds(input: {
+  actions: number;
+  files: number;
+  commands: number;
+  transientFailure: boolean;
+  current: number;
+}): number {
+  if (input.transientFailure) return 0;
+  if (roundMadeProgress(input)) return 0;
+  return input.current + 1;
+}

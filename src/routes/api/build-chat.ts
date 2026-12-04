@@ -5051,10 +5051,19 @@ export const Route = createFileRoute("/api/build-chat")({
             // Kind of the failure that ended the current attempt, for the
             // durable health record: a bad key ("auth") excludes the
             // provider for 24h, a rejected request ("request") means this
-            // provider cannot serve this shape. Reset every attempt.
-            let lastFailKind: "auth" | "request" | "other" = "other";
-            const toFailKind = (kind: string): "auth" | "request" | "other" =>
-              kind === "auth" ? "auth" : kind === "model" ? "request" : "other";
+            // provider cannot serve this shape, and "capacity" (out of
+            // credits / rate-limited / overloaded) excludes it for minutes
+            // and lets the run re-select a different healthy backup in
+            // the same run. Reset every attempt.
+            let lastFailKind: "auth" | "request" | "capacity" | "other" = "other";
+            const toFailKind = (kind: string): "auth" | "request" | "capacity" | "other" =>
+              kind === "auth"
+                ? "auth"
+                : kind === "model"
+                  ? "request"
+                  : kind === "credits" || kind === "rate_limit" || kind === "exhausted"
+                    ? "capacity"
+                    : "other";
             let finalStreamFinish: Parameters<typeof writer.write>[0] | null = null;
             let streamStarted = false;
             for (let attempt = 0; attempt < candidates.length; attempt++) {
@@ -5309,12 +5318,21 @@ export const Route = createFileRoute("/api/build-chat")({
               // Hard-rejection re-selection (best-provider runs only): the
               // first picks were chosen on stale/unknown health. When every
               // one of them failed FAST with a rejection that can never
-              // succeed on retry (bad key, unknown model, bad request),
-              // the run must not die while healthy providers still exist —
-              // re-select fresh backups from the just-demoted health
-              // snapshot, up to 6 attempts total. Transient or slow
-              // failures do not extend: the run ends as before.
-              const hardRejection = lastFailKind === "auth" || lastFailKind === "request";
+              // succeed on retry (bad key, unknown model, bad request) —
+              // or with a capacity failure (out of credits / rate-limited
+              // / overloaded: this provider cannot serve right now, but
+              // another healthy one might) — the run must not die while
+              // healthy providers still exist. Re-select fresh backups
+              // from the just-demoted health snapshot, up to 6 attempts
+              // total. Other transient or slow failures do not extend:
+              // the run ends as before. (2026-12-04 Spider-Verse: every
+              // pick returned 402 and "capacity" was not in this set, so
+              // the run died after its first 3 picks instead of walking
+              // the remaining providers.)
+              const hardRejection =
+                lastFailKind === "auth" ||
+                lastFailKind === "request" ||
+                lastFailKind === "capacity";
               if (
                 useBestProvider &&
                 bestProviderCandidates &&

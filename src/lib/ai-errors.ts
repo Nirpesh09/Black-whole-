@@ -81,7 +81,21 @@ export function describeAiError(err: unknown, modelId?: string): AiFailure {
   // model ids and key fragments, so they are never echoed either).
   void modelId;
 
-  if (status === 402 || /payment_required|not enough credits/i.test(raw)) {
+  // A 402 is a provider out of credits — but providers phrase it many
+  // ways ("Insufficient credits", "insufficient_quota", "out of credits",
+  // "credit balance", "quota exceeded"), and the status does not always
+  // survive the SDK's RetryError wrapper. Match the wording too, or the
+  // failure falls through to "unknown" — the generic "Agent chat failed"
+  // with NO transient retry, so the run dies on the first overloaded
+  // provider instead of moving to a backup. (2026-12-04 Spider-Verse:
+  // a tiny "Plan only" request failed three times in a row exactly this
+  // way, while the build run's classified 402s retried.)
+  if (
+    status === 402 ||
+    /payment_required|not enough credits|insufficient[ _]?credits?|out of credits|credit balance|insufficient_quota|quota[ _]?exceeded|billing|hard limit/i.test(
+      raw,
+    )
+  ) {
     return {
       status,
       kind: "credits",
@@ -90,7 +104,7 @@ export function describeAiError(err: unknown, modelId?: string): AiFailure {
     };
   }
   if (
-    status === 429 &&
+    (status === 429 || status === undefined) &&
     /daily free limit|free limit reached|insufficient_quota|quota[ _]?exceeded|daily limit|usage limit|limit reached/i.test(
       raw,
     )
@@ -103,6 +117,25 @@ export function describeAiError(err: unknown, modelId?: string): AiFailure {
     };
   }
   if (status === 429 || /rate_limit|rate limited/i.test(raw)) {
+    return {
+      status,
+      kind: "rate_limit",
+      message: "The AI service is busy right now. Wait a moment and try again.",
+    };
+  }
+  // An upstream 5xx / overload has NO branch above, so it used to fall
+  // through to "unknown" — the generic message, and (because the kind was
+  // unknown with no status) isTransientAiFailure could not see it as
+  // transient either. A busy provider is transient by definition: say so.
+  if (
+    status === 500 ||
+    status === 502 ||
+    status === 503 ||
+    status === 504 ||
+    /overloaded|service unavailable|temporarily unavailable|out of capacity|server is busy|bad gateway/i.test(
+      raw,
+    )
+  ) {
     return {
       status,
       kind: "rate_limit",

@@ -68,8 +68,13 @@ export type ProviderHealthInput = {
    * false when it answered prose without one, undefined when untested.
    */
   toolCapable?: boolean;
-  /** What the last failure was ("auth" = bad/revoked key), when ok is false. */
-  failKind?: "auth" | "request" | "other";
+  /**
+   * What the last failure was ("auth" = bad/revoked key, "capacity" =
+   * provider out of credits / rate-limited / overloaded), when ok is false.
+   * A capacity failure excludes the provider for minutes (FAILURE_STALE_MS)
+   * — long enough to stop re-picking it, short enough to recover.
+   */
+  failKind?: "auth" | "request" | "capacity" | "other";
 };
 
 export type ProviderCandidateInput = {

@@ -206,14 +206,20 @@ type ProviderState = {
    * What the last failure was, when ok is false. An "auth" failure (bad /
    * revoked key) never heals on its own, so the selector excludes the
    * provider for 24h; a "request" failure (unknown model / bad request
-   * shape) means this provider cannot serve this kind of request; any
-   * other failure is stale after 10 minutes.
+   * shape) means this provider cannot serve this kind of request; a
+   * "capacity" failure (provider out of credits / rate-limited /
+   * overloaded — 402/429/5xx) is transient, so the provider is excluded
+   * only for minutes and the run re-selects a different healthy backup
+   * in the same run; any other failure is stale after 10 minutes.
    */
-  failKind?: "auth" | "request" | "other";
+  failKind?: "auth" | "request" | "capacity" | "other";
 };
 
 const health = new Map<string, ProviderState>();
 let healthLoadedAt = 0;
+
+/** A capacity failure (402/429/5xx) excludes the provider for minutes, not a day. */
+export const CAPACITY_COOLDOWN_MS = 10 * 60 * 1000;
 
 export function recordProviderResult(
   modeId: string,
@@ -299,6 +305,23 @@ export function noteProviderFailure(
       now,
     ]);
     recordProviderResult(modeId, false, 0, undefined, undefined, "auth");
+    return;
+  }
+  if (failKind === "capacity") {
+    // A provider that just told us it is out of credits / overloaded is
+    // not a blip, but it is not dead either: one failure is enough to
+    // exclude it for minutes (unlike "other", which needs two failures
+    // in 10 min for a cooldown), and the selector re-picks it once the
+    // window passes — a daily quota that resets at UTC midnight stays
+    // excluded by the health snapshot until then, a per-minute limit
+    // clears on its own. (2026-12-04 Spider-Verse: every pick returned
+    // 402 and the run kept re-trying the same overloaded providers.)
+    cooldownUntil.set(modeId, now + CAPACITY_COOLDOWN_MS);
+    failures.set(modeId, [
+      ...(failures.get(modeId) ?? []).filter((t) => now - t < FAIL_WINDOW_MS),
+      now,
+    ]);
+    recordProviderResult(modeId, false, 0, undefined, undefined, "capacity");
     return;
   }
   const recent = (failures.get(modeId) ?? []).filter((t) => now - t < FAIL_WINDOW_MS);

@@ -37,10 +37,11 @@ import { meterRunUsage } from "@/lib/usage-meter.server";
 import { isTerminalBuildReport } from "@/lib/agent-build-completion";
 import {
   categorizeRunFailure,
-  roundMadeProgress,
+  nextNoProgressRounds,
   shouldStopForNoProgress,
   sanitizeDetail,
 } from "@/lib/run-health";
+import { NO_HEALTHY_PROVIDER_MESSAGE } from "@/lib/best-provider.server";
 
 /** True for strings carrying the legacy pre-redesign error format, which
  *  embedded the serving backend and internal secret names. Only strings
@@ -773,6 +774,48 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
     }
     if (!res.ok || !res.body) {
       const text = await res.text().catch(() => "");
+      // "No healthy provider" is a TRANSIENT failure, not a dead run:
+      // every configured provider is cooling down or out of quota right
+      // now, which can clear in minutes. Retry it with the same backoff
+      // budget as a dropped stream instead of throwing a bare 503 and
+      // leaving the run paused with no reason the user can act on.
+      // (2026-12-04 Spider-Verse: the pool was dry, so a fresh "Plan
+      // only" request hit this 503 at once and the run died instantly.)
+      // The heartbeat stays alive on this path: the drain keeps going.
+      if (res.status === 503 && text.trim() === NO_HEALTHY_PROVIDER_MESSAGE) {
+        const attempts = Math.max(
+          transientRetries,
+          Number((progress.transientRetries as number | undefined) ?? 0),
+        );
+        if (attempts < MAX_TRANSIENT_RETRIES) {
+          transientRetries = attempts + 1;
+          progress.transientRetries = transientRetries;
+          const wait = TRANSIENT_BACKOFF_MS[Math.min(attempts, TRANSIENT_BACKOFF_MS.length - 1)];
+          pushLine(
+            `↻ ${sanitizeUserText(text, 120)} — retrying from where it stopped (${transientRetries}/${MAX_TRANSIENT_RETRIES})`,
+          );
+          retrySignal = null;
+          runError = null;
+          streamDropped = false;
+          sawSummary = false;
+          ownModelServed = false;
+          summaryFiles = 0;
+          summaryCommands = 0;
+          await flush(true);
+          await new Promise((r) => setTimeout(r, wait));
+          const rebuilt = await buildContinueBody(
+            CONTINUE_PREAMBLE +
+              `
+
+The previous attempt failed because every AI provider was temporarily out of capacity. Nothing you already did is lost: the files you wrote are still there. Do not start over and do not repeat finished work — pick up exactly where you stopped and finish the remaining tasks.`,
+          );
+          if (!rebuilt) break;
+          continue;
+        }
+        // Out of retries: settle the run failed with the honest reason.
+        runError = sanitizeUserText(text, 500);
+        break;
+      }
       clearInterval(hb);
       // A 401 mid-run means the bearer this drain started with has expired.
       // Say that plainly instead of surfacing a bare status code.
@@ -978,13 +1021,19 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
     // is what produced repeated continuation rounds over an untouched
     // project; two silent rounds now end the run with a real reason.
     if (!runError && !streamDropped) {
-      if (
-        roundMadeProgress({ actions: roundActions, files: summaryFiles, commands: summaryCommands })
-      ) {
-        noProgressRounds = 0;
-      } else {
-        noProgressRounds += 1;
-        progress.noProgressRounds = noProgressRounds;
+      // A round that ended on a transient provider failure never got the
+      // chance to act: it is a failed round, not a silent one, so it
+      // resets the no-progress budget instead of consuming it.
+      const before = noProgressRounds;
+      noProgressRounds = nextNoProgressRounds({
+        actions: roundActions,
+        files: summaryFiles,
+        commands: summaryCommands,
+        transientFailure: retrySignal !== null,
+        current: noProgressRounds,
+      });
+      progress.noProgressRounds = noProgressRounds;
+      if (noProgressRounds > before) {
         pushLine(`⚠ This round ran no commands and changed no files (${noProgressRounds}/${2})`);
         if (shouldStopForNoProgress(noProgressRounds)) {
           runError =
