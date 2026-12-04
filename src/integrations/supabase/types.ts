@@ -1362,6 +1362,7 @@ export type Database = {
         Row: {
           attempts: number
           code_hash: string
+          code_salt: string | null
           consumed_at: string | null
           created_at: string
           email: string
@@ -1373,6 +1374,7 @@ export type Database = {
         Insert: {
           attempts?: number
           code_hash: string
+          code_salt?: string | null
           consumed_at?: string | null
           created_at?: string
           email: string
@@ -1383,6 +1385,7 @@ export type Database = {
         Update: {
           attempts?: number
           code_hash?: string
+          code_salt?: string | null
           consumed_at?: string | null
           created_at?: string
           email?: string
@@ -2384,6 +2387,25 @@ export type Database = {
         }
         Relationships: []
       }
+      stripe_processed_events: {
+        Row: {
+          created_at: string
+          event_id: string
+          event_type: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          event_id: string
+          event_type: string
+        }
+        Update: {
+          created_at?: string
+          event_id?: string
+          event_type?: string
+        }
+        Relationships: []
+      }
       subscriptions: {
         Row: {
           created_at: string
@@ -2877,6 +2899,18 @@ export type Database = {
       }
     }
     Functions: {
+      bw_fable_add_purchased: {
+        Args: { p_microcents: number; p_user_id: string }
+        Returns: number
+      }
+      bw_fable_allowed: {
+        Args: { p_period: string; p_user_id: string }
+        Returns: boolean
+      }
+      bw_fable_record_usage: {
+        Args: { p_microcents: number; p_period: string; p_user_id: string }
+        Returns: number
+      }
       bw_rate_limit_hit: {
         Args: { p_key: string; p_window_ms: number }
         Returns: number
