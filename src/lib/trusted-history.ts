@@ -5,9 +5,8 @@ export function historyText(message: UIMessage): string {
   return (message.parts ?? [])
     .filter((p): p is { type: "text"; text: string } => (p as { type?: unknown }).type === "text")
     .map((p) => p.text)
-    .join("\n")
-    .replace(/\s+/g, " ")
-    .trim();
+    .join("")
+    .replace(/\s+/g, "");
 }
 
 /**
@@ -16,7 +15,7 @@ export function historyText(message: UIMessage): string {
  * "from the assistant" and steer the model. User turns pass through.
  */
 export function keepTrustedAssistantTurns(messages: UIMessage[], storedReplies: string[]): UIMessage[] {
-  const stored = storedReplies.map((t) => t.replace(/\s+/g, " ").trim());
+  const stored = storedReplies.map((t) => t.replace(/\s+/g, ""));
   const exact = new Set(stored);
   return messages.filter((m) => {
     if (m.role !== "assistant") return true;

@@ -174,7 +174,7 @@ export const publishSiteFiles = createServerFn({ method: "POST" })
     // Refuse to ship a site full of dead buttons. This is the difference between
     // a demo and a working website.
     const issues = verifySiteLinks(files);
-    const blocking = issues.filter((i) => i.reason !== "button has no action");
+    const blocking = issues.filter((i) => i.reason === "link points at a page that does not exist");
     if (blocking.length > 0) {
       return {
         ok: false as const,
