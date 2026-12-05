@@ -200,6 +200,50 @@ export function countWorkActions(toolNames: ReadonlyArray<string | null | undefi
 }
 
 /**
+ * Post-verification tool bound (2026-12-05 Max live test): after the build
+ * is verified, the model must close out (reflect, close tasks, final
+ * audit) instead of researching or re-reading forever. The run verified
+ * at ~5m29s and then did 36 more research calls + 22 file re-reads in the
+ * same stream and sat in "Thinking" for 5 minutes — the capabilityBlock
+ * research mandate has no "stop after verification" clause, and the "two
+ * empty searches" bound never fires when searches return results. The
+ * bound is server-side (prepareStep activeTools), so a model that ignores
+ * the prompt still cannot keep researching.
+ *
+ * The bound only arms after EXPLICIT verification (run_checks /
+ * verify_preview): autoCheck also sets checksOk after every write, and
+ * arming on that alone would block legitimate post-build work (e.g.
+ * run_command to execute an image-generation script the model just
+ * wrote). Once armed, only close-out tools stay available: update_tasks
+ * (close the plan), reflect_on_run (once, the end-of-work lessons),
+ * verify_preview (once, the final audit), run_checks (re-verify; if it
+ * fails, checksOk goes false and the bound disarms so the model can fix
+ * what it found). Returns null when the bound does not apply (no
+ * restriction); otherwise the allowed tool names, filtered to tools
+ * actually present in this attempt's set.
+ */
+export function allowedToolsAfterVerification(input: {
+  checksOk: boolean | null;
+  filesWritten: boolean;
+  verifyCalled: boolean;
+  reflectCalled: boolean;
+  verifyPreviewCalled: boolean;
+  availableTools: ReadonlyArray<string>;
+}): ReadonlyArray<string> | null {
+  if (input.checksOk !== true) return null;
+  if (!input.filesWritten) return null;
+  if (!input.verifyCalled) return null;
+  const wanted = [
+    "update_tasks",
+    ...(input.reflectCalled ? [] : ["reflect_on_run"]),
+    ...(input.verifyPreviewCalled ? [] : ["verify_preview"]),
+    "run_checks",
+  ];
+  const available = new Set(input.availableTools);
+  return wanted.filter((name) => available.has(name));
+}
+
+/**
  * Should a failed stream end as a drain retry (data-run-retry) instead of
  * a fatal run error (data-run-error)?
  *

@@ -61,10 +61,30 @@ describe("runProjectChecks missing local assets (Fix 2: script.js hole)", () => 
     expect(report.issues).toEqual([]);
   });
 
-  it("ignores external URLs, data URIs, fragments and absolute /public paths", () => {
-    const html = `<!doctype html><html><head><title>T</title><meta name="viewport" content="width=device-width"></head><body><script src="https://cdn.example.com/x.js"></script><img src="data:image/png;base64,AAA"><img src="/favicon.svg"><a href="#top">top</a></body></html>`;
+  it("ignores external URLs, data URIs and fragments", () => {
+    const html = `<!doctype html><html><head><title>T</title><meta name="viewport" content="width=device-width"></head><body><script src="https://cdn.example.com/x.js"></script><img src="data:image/png;base64,AAA"><a href="#top">top</a></body></html>`;
     const report = runProjectChecks([{ path: "index.html", content: html }]);
     expect(report.ok).toBe(true);
+  });
+
+  it("flags an absolute /path whose file is missing — it 404s on the preview, which serves the file set at root", () => {
+    // 2026-12-05 clean-finish fix: absolute /paths now resolve against the
+    // project root instead of being ignored (the old test asserted they were
+    // skipped). A missing /favicon.svg is a real broken asset on the preview.
+    const html = `<!doctype html><html><head><title>T</title><meta name="viewport" content="width=device-width"></head><body><img src="/favicon.svg"></body></html>`;
+    const report = runProjectChecks([{ path: "index.html", content: html }]);
+    expect(report.ok).toBe(false);
+    expect(report.issues.some((i) => i.message.includes("favicon.svg"))).toBe(true);
+  });
+
+  it("passes an absolute /path whose file exists in the set", () => {
+    const html = `<!doctype html><html><head><title>T</title><meta name="viewport" content="width=device-width"></head><body><img src="/favicon.svg"></body></html>`;
+    const report = runProjectChecks([
+      { path: "index.html", content: html },
+      { path: "favicon.svg", content: "<svg></svg>" },
+    ]);
+    expect(report.ok).toBe(true);
+    expect(report.issues).toEqual([]);
   });
 
   it("resolves relative paths against the referencing file's directory", () => {

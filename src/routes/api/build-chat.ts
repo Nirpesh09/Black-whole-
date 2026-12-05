@@ -67,7 +67,7 @@ import {
   type ProviderCandidateInput,
 } from "@/lib/best-provider.server";
 import { describeAiError, isContextLengthError, isTransientAiFailure, isUnsupportedToolsError, toFailKind } from "@/lib/ai-errors";
-import { shouldRetryStreamFailure } from "@/lib/run-health";
+import { allowedToolsAfterVerification, shouldRetryStreamFailure } from "@/lib/run-health";
 import { PHASE_LABEL, type AgentPhase } from "@/lib/agent-phase";
 import {
   buildThinkingPrompt,
@@ -1506,6 +1506,7 @@ export const Route = createFileRoute("/api/build-chat")({
           `- Before editing existing code, read_file the relevant file so your change is grounded in what is really there.`,
           `- Never paste a big code block into chat instead of calling build_website.`,
           `- The request was classified as ${intentLabel[intent]} (${Math.round(confidence * 100)}% confidence). Do not claim a file was created unless the tool result confirms a completed write.`,
+          `- If you write a script to generate images or other assets, RUN it with run_command and confirm the output files exist (check the file list) before claiming the images — a script you never ran produced no files.`,
           intent === "real_action"
             ? `- This is a real-action request. Use only the non-code tools needed and report their real result. Do not call build_website.`
             : "",
@@ -1519,7 +1520,7 @@ export const Route = createFileRoute("/api/build-chat")({
           `UNDERSTANDING THE USER (always):`,
           `- Silently rate your confidence (0-1) that you know what the user wants. Below ${CLARIFY_THRESHOLD}, and only when a wrong guess would waste the build, call ask_clarification once (up to 3 short questions with options). Otherwise build with sensible defaults and state the assumption in one bullet. This is the same single clarification the build workflow allows — never a second one.`,
           `- When the user states a lasting preference, rule or correction, call learn_about_user. When they say forget, call forget_about_user.`,
-          `- At the end of real work, call reflect_on_run with 0-3 short lessons that would make you better for THIS user next time (honest confidence).`,
+          `- At the end of real work, call reflect_on_run ONCE with 0-3 short lessons that would make you better for THIS user next time (honest confidence) — and then STOP. Do not call web_search, read_file, or any other tool after reflecting; the run ends there.`,
           learnedBlock,
         ].filter(Boolean).join("\n");
         // Errors the user's live preview reported at send time — validated,
@@ -1766,6 +1767,16 @@ export const Route = createFileRoute("/api/build-chat")({
         const runDiffs = new Map<string, { status: string; added: number; removed: number }>();
         let lastCheckSummary: string | null = null;
         let lastChecksOk: boolean | null = null;
+        // Post-verification bound (2026-12-05 Max live test): the model
+        // verified the build and then researched for 9 more minutes in the
+        // same stream. The bound arms only after EXPLICIT verification
+        // (run_checks / verify_preview) — autoCheck also sets checksOk
+        // after every write, and arming on that alone would block
+        // legitimate post-build work (e.g. run_command to execute an
+        // image-generation script the model just wrote).
+        let verifyCalled = false;
+        let verifyPreviewCalled = false;
+        let reflectCalled = false;
 
         function recordDiffs(
           diffs: { path: string; status: string; added: number; removed: number }[] | undefined,
@@ -2809,6 +2820,20 @@ export const Route = createFileRoute("/api/build-chat")({
                 ...(rendersOk ? [] : [`the page shows only ${visibleChars} visible characters`]),
                 ...issues,
               ];
+              // The model explicitly verified this invocation: arms the
+              // post-verification tool bound (see prepareStep). A FAILED
+              // preview audit is a real verification verdict — record it
+              // as false, so the bound disarms and the model can fix what
+              // the audit found instead of being stuck. A passed audit
+              // never sets it true: the static checks in the final audit
+              // own the clean verdict, and a passed preview must not skip
+              // them.
+              verifyCalled = true;
+              verifyPreviewCalled = true;
+              if (!verified) {
+                lastChecksOk = false;
+                lastCheckSummary = `Preview audit found ${problems.length} problem${problems.length === 1 ? "" : "s"}.`;
+              }
               return {
                 verified,
                 kind: "static_audit" as const,
@@ -3025,6 +3050,12 @@ export const Route = createFileRoute("/api/build-chat")({
                     ? "Checks passed."
                     : `Checks found ${errors.length} error(s). Fix them now with apply_patch.`;
               }
+              // The model explicitly verified this invocation: arms the
+              // post-verification tool bound (see prepareStep). Set even
+              // when a build script owns the verdict (autoCheck sets
+              // lastChecksOk) — the bound also needs lastChecksOk true,
+              // so it only arms once a check really passed.
+              verifyCalled = true;
 
               return {
                 ...report,
@@ -4707,6 +4738,7 @@ export const Route = createFileRoute("/api/build-chat")({
             description: "After real work, record 0-3 lessons for serving this user better. Weak lessons wait for the user's approval.",
             inputSchema: z.object({ lessons: z.array(z.object({ content: z.string().min(5).max(300), confidence: z.number().min(0).max(1) })).max(3) }),
             execute: async ({ lessons }) => {
+              reflectCalled = true;
               if (lessons.length === 0) return { ok: true, summary: "Nothing new to learn." };
               const rows = lessons.map((l) => ({
                 user_id: uid, kind: "lesson", content: l.content, source: "agent", confidence: l.confidence,
@@ -5431,6 +5463,52 @@ export const Route = createFileRoute("/api/build-chat")({
               const capBlock = capabilityBlock(thinkingLevel);
               if (capBlock) system += `\n\n${capBlock}`;
             }
+            // Minimal end-of-round summary for rounds that ended on a stream
+            // error or our own 600s abort: the drain only learns checksOk /
+            // filesChanged / projectFiles from a data-summary, and without
+            // one it retries/nudges a verified build into another research
+            // loop instead of finishing (2026-12-05 Max live test). Only
+            // the fields the finish rules read are included; the full
+            // summary (thinking tokens, metering, machine record) is
+            // written on clean rounds as before. A summary on an errored
+            // round can never fake a finish for work that did not happen:
+            // the evidence rules require checksOk===true AND files changed.
+            // Never called when this invocation wrote nothing.
+            const writeEvidenceSummary = async (): Promise<void> => {
+              try {
+                const finalFiles = await loadFiles();
+                const summaryLevel = normalizeReasoningLevel(body.reasoning);
+                if (
+                  (summaryLevel === "expert" || summaryLevel === "max") &&
+                  lastChecksOk !== true &&
+                  finalFiles.length > 0
+                ) {
+                  try {
+                    await autoCheck(finalFiles, "final-audit");
+                  } catch {
+                    /* a failed audit leaves lastChecksOk as it was */
+                  }
+                }
+                const changed = [...runDiffs.entries()];
+                writer.write({
+                  type: "data-summary",
+                  data: {
+                    tasks: runTasks,
+                    filesChanged: changed.map(([path, d]) => ({ path, ...d })),
+                    added: changed.filter(([, d]) => d.status === "added").length,
+                    modified: changed.filter(([, d]) => d.status === "modified").length,
+                    removed: changed.filter(([, d]) => d.status === "removed").length,
+                    projectFiles: finalFiles.map((f) => ({ path: f.path, bytes: f.content.length })),
+                    commandsRun: commandLog.length,
+                    checksOk: lastChecksOk,
+                    checksSummary: lastCheckSummary,
+                    ts: Date.now(),
+                  },
+                });
+              } catch (e) {
+                console.error("build-chat evidence summary error", e);
+              }
+            };
             for (let attempt = 0; attempt < candidates.length; attempt++) {
               const attemptModelId = candidates[attempt];
               const attemptStartedAt = Date.now();
@@ -5483,9 +5561,30 @@ export const Route = createFileRoute("/api/build-chat")({
                   // Rein in each step: a long tool result (a diff, a log, a page)
                   // would otherwise push the next request past the window and the
                   // run died right after its first real action.
-                  prepareStep: ({ messages: stepMessages }: { messages: ModelMessage[] }) => ({
-                    messages: pairToolCalls<ModelMessage>(capToolResults(stepMessages)),
-                  }),
+                  // Post-verification bound: once the build is verified, the
+                  // model must close out (reflect, close tasks, final audit)
+                  // instead of researching or re-reading forever. The Max run
+                  // verified at ~5m29s and then did 36 more research calls +
+                  // 22 file re-reads in the same stream and sat in "Thinking"
+                  // for 5 minutes — the research mandate has no "stop after
+                  // verification" clause, and the "two empty searches" bound
+                  // never fires when searches return results. The bound is
+                  // server-side (activeTools), so a model that ignores the
+                  // prompt still cannot keep researching.
+                  prepareStep: ({ messages: stepMessages }: { messages: ModelMessage[] }) => {
+                    const base = {
+                      messages: pairToolCalls<ModelMessage>(capToolResults(stepMessages)),
+                    };
+                    const allowed = allowedToolsAfterVerification({
+                      checksOk: lastChecksOk,
+                      filesWritten: runDiffs.size > 0,
+                      verifyCalled,
+                      reflectCalled,
+                      verifyPreviewCalled,
+                      availableTools: Object.keys(attemptTools as Record<string, unknown>),
+                    });
+                    return allowed === null ? base : { ...base, activeTools: allowed };
+                  },
                   stopWhen: stepCountIs(150),
                   providerOptions: getModelProviderOptions(
                     attemptModelId,
@@ -5914,9 +6013,13 @@ export const Route = createFileRoute("/api/build-chat")({
             //    drain settles the run failed and refunds it. This block used
             //    to write the summary unconditionally, which is how errored
             //    runs settled "completed" with 0 files.
-            //  - our own 600s timeout mid-work (streamAbort fired) → NEITHER
-            //    part: the drain auto-continues the run (max 2 rounds), then
-            //    leaves it paused/resumable instead of failed.
+            //  - our own 600s timeout mid-work (streamAbort fired) → the
+            //    evidence summary when files landed this invocation, and NO
+            //    retry/error part: the drain still auto-continues the run
+            //    (max 2 rounds) and leaves it paused/resumable instead of
+            //    failed — but now, if the build was already verified, the
+            //    drain can finish it from the summary instead of nudging
+            //    into another research round (2026-12-05 Max live test).
             //  - a clean finish → the summary (and machine record) exactly as
             //    before.
             if (streamErrorMessage && !streamAbort?.aborted) {
@@ -5940,6 +6043,12 @@ export const Route = createFileRoute("/api/build-chat")({
                 // unspent, because only `transientFailure` opened this
                 // path.) A prose-only answer is not a stream error, so it
                 // still falls through to the fatal branch below.
+                // The round died mid-work but files may already have
+                // landed and been verified: tell the drain what happened
+                // before the retry signal, or it has no evidence to finish
+                // on and retries into another research loop (2026-12-05
+                // Max live test: verified at ~5m29s, then looped).
+                if (runDiffs.size > 0) await writeEvidenceSummary();
                 writer.write({
                   type: "data-run-retry",
                   data: { message: streamErrorMessage, at: Date.now() },
@@ -5959,6 +6068,12 @@ export const Route = createFileRoute("/api/build-chat")({
                   },
                 });
               }
+            } else if (streamAbort?.aborted) {
+              // Our own 600s timeout mid-work: no retry/error part (as
+              // before), but write the evidence summary when files landed
+              // this invocation, so the drain can finish a verified build
+              // instead of nudging into another research round.
+              if (runDiffs.size > 0) await writeEvidenceSummary();
             } else if (!streamErrorMessage) {
               // ---- The full end-of-run summary -------------------------------
               // Assembled only from things the tools really recorded: the classified

@@ -836,6 +836,26 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
           Number((progress.transientRetries as number | undefined) ?? 0),
         );
         if (attempts < MAX_TRANSIENT_RETRIES) {
+          // The build may already be verified and complete — a timeout
+          // AFTER that must finish the run, not burn a retry on another
+          // research round (2026-12-05 Max live test). Same evidence
+          // check as the transient-retry block below.
+          if (
+            isCompleteBuildRun({
+              tasks: prevTasks,
+              checksOk: lastSummary?.checksOk,
+              projectFiles: lastSummary?.projectFiles,
+            }) ||
+            isEvidenceCompleteRun({
+              checksOk: lastSummary?.checksOk,
+              projectFiles: lastSummary?.projectFiles,
+              filesChanged: lastSummary?.filesChanged,
+              tasks: prevTasks,
+            })
+          ) {
+            pushLine("✓ Run complete — every planned task is done");
+            break;
+          }
           transientRetries = attempts + 1;
           progress.transientRetries = transientRetries;
           const wait = TRANSIENT_BACKOFF_MS[Math.min(attempts, TRANSIENT_BACKOFF_MS.length - 1)];
@@ -880,6 +900,26 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
           Number((progress.transientRetries as number | undefined) ?? 0),
         );
         if (attempts < MAX_TRANSIENT_RETRIES) {
+          // The build may already be verified and complete — a 503 AFTER
+          // that must finish the run, not burn a retry on another
+          // research round (2026-12-05 Max live test). Same evidence
+          // check as the transient-retry block below.
+          if (
+            isCompleteBuildRun({
+              tasks: prevTasks,
+              checksOk: lastSummary?.checksOk,
+              projectFiles: lastSummary?.projectFiles,
+            }) ||
+            isEvidenceCompleteRun({
+              checksOk: lastSummary?.checksOk,
+              projectFiles: lastSummary?.projectFiles,
+              filesChanged: lastSummary?.filesChanged,
+              tasks: prevTasks,
+            })
+          ) {
+            pushLine("✓ Run complete — every planned task is done");
+            break;
+          }
           transientRetries = attempts + 1;
           progress.transientRetries = transientRetries;
           const wait = TRANSIENT_BACKOFF_MS[Math.min(attempts, TRANSIENT_BACKOFF_MS.length - 1)];

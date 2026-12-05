@@ -282,19 +282,29 @@ function scanHardcodedSecrets(path: string, content: string): CheckIssue[] {
 type AssetRef = { ref: string; line: number | null };
 
 /**
- * Resolve a relative reference against the referencing file's directory.
- * Returns null when the reference is not a checkable local file (external
- * URL, data URI, fragment, absolute /public path, or a path that escapes
- * the project root). Query strings and fragments are stripped.
+ * Resolve a reference against the referencing file's directory (relative
+ * refs) or the project root (absolute /paths). Returns null when the
+ * reference is not a checkable local file (external URL, data URI,
+ * fragment, or a path that escapes the project root). Query strings and
+ * fragments are stripped.
+ *
+ * Absolute /paths resolve against the project root: the preview server
+ * serves the file set at root (resolveWithin joins the URL onto ROOT),
+ * so /assets/hero.png IS assets/hero.png in the set — a missing one
+ * 404s on the preview and must be flagged, not skipped. (2026-12-05
+ * Max live test: the hero image was missing while the audit passed
+ * clean, because its reference was absolute.)
  */
 function resolveLocalRef(fromPath: string, ref: string): string | null {
   const clean = ref.split("?")[0].split("#")[0].trim();
   if (!clean) return null;
   if (/^(https?:|data:|blob:|mailto:|tel:|\/\/)/i.test(clean)) return null;
-  if (clean.startsWith("/")) return null; // /public assets live outside the file set
-  const fromDir = fromPath.split("/").slice(0, -1);
+  const isAbsolute = clean.startsWith("/");
+  const rooted = isAbsolute ? clean.slice(1) : clean;
+  if (!rooted) return null;
+  const fromDir = isAbsolute ? [] : fromPath.split("/").slice(0, -1);
   const parts: string[] = [];
-  for (const seg of [...fromDir, ...clean.split("/")]) {
+  for (const seg of [...fromDir, ...rooted.split("/")]) {
     if (seg === "" || seg === ".") continue;
     if (seg === "..") {
       if (!parts.length) return null; // escapes the project root
@@ -335,9 +345,10 @@ function htmlAssetRefs(path: string, html: string): AssetRef[] {
  * tasks still marked 100%). A missing relative asset is now an error, so
  * the audit fails and the drain repairs instead of finishing.
  *
- * Deliberately narrow: only RELATIVE references are checked. Absolute
- * /paths may resolve to public assets that live outside the agent's file
- * set, and external/data URIs are never the agent's files to write.
+ * Deliberately narrow: only references that resolve inside the project
+ * are checked. Absolute /paths resolve against the project root (the
+ * preview serves the file set at root), and external/data URIs are never
+ * the agent's files to write.
  */
 export function auditLocalAssets(files: { path: string; content: string }[]): CheckIssue[] {
   const present = new Set(files.map((f) => f.path.replace(/^\.\//, "")));
