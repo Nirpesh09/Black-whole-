@@ -7,7 +7,7 @@
 
 import { useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Activity, buildTree, asText } from "@/components/agent/activity";
+import { Activity, buildTree, asText, activityStepTotals } from "@/components/agent/activity";
 import { terminalFromParts, formatDuration } from "@/lib/agent-terminal";
 import { Check, ChevronDown, ChevronRight, Clock, FileCode2, Globe, Search, Terminal as TerminalIcon, X, Zap } from "lucide-react";
 import { LiveDot, ProgressRail, StepChip, LiveDuration, Ellipsis } from "./bits";
@@ -137,8 +137,12 @@ export function ConsolePanel({
   const { commands } = useMemo(() => terminalFromParts(parts ?? []), [parts]);
   const [termOpen, setTermOpen] = useState(true);
 
-  const doneCount = activity.steps.filter((s) => s.status === "done").length;
-  const pct = activity.steps.length ? Math.round((doneCount / activity.steps.length) * 100) : 0;
+  // Background runs stream stages as timeline text, not tool parts, so
+  // activity.steps is empty for the whole run. Count those stages too, or
+  // Mission Control shows "0/0 steps — No steps yet" for a 126-stage run
+  // (2026-12-05 Max live test).
+  const { done: doneCount, total: totalSteps } = activityStepTotals(activity);
+  const pct = totalSteps ? Math.round((doneCount / totalSteps) * 100) : 0;
   const anyError = activity.steps.some((s) => s.status === "error");
   const accent = activity.phase ? PHASE_ACCENT[activity.phase.phase] : PHASE_ACCENT.build;
 
@@ -174,7 +178,7 @@ export function ConsolePanel({
         <div className="mt-3">
           <ProgressRail value={activity.running ? undefined : pct} indeterminate={activity.running} />
           <div className="mt-1.5 flex items-center gap-3 text-[10.5px] tabular-nums text-slate-400">
-            <span className="flex items-center gap-1"><Zap className="h-3 w-3" /> {doneCount}/{activity.steps.length} steps</span>
+            <span className="flex items-center gap-1"><Zap className="h-3 w-3" /> {doneCount}/{totalSteps} steps</span>
             {activity.files.length > 0 && <span className="flex items-center gap-1"><FileCode2 className="h-3 w-3" /> {activity.files.length} files</span>}
             {activity.searches > 0 && <span className="flex items-center gap-1"><Search className="h-3 w-3" /> {activity.searches}</span>}
             {activity.screenshots.length > 0 && <span className="flex items-center gap-1"><Globe className="h-3 w-3" /> {activity.screenshots.length}</span>}
@@ -188,8 +192,23 @@ export function ConsolePanel({
         {/* Connector suggestion — appears only when this run needs a
             service the user has not connected yet. */}
         <ConnectorSuggestionCard parts={parts ?? []} />
-        {groups.length === 0 && (
+        {groups.length === 0 && activity.timelineEntries.length === 0 && (
           <p className="px-2 py-8 text-center text-[12px] text-slate-400">No steps yet — the agent is just starting.</p>
+        )}
+        {/* Background-run stages: the run's real timeline lines, shown when
+            no tool steps exist yet (otherwise the panel would read "No steps
+            yet" for the whole run). */}
+        {groups.length === 0 && activity.timelineEntries.length > 0 && (
+          <section className="space-y-0.5">
+            <p className="px-1 py-1 text-[10.5px] font-semibold uppercase tracking-wide text-slate-400">Background progress</p>
+            <div className="space-y-0.5">
+              {activity.timelineEntries.map((line, i) => (
+                <p key={i} className="truncate px-2 py-[7px] text-[12.5px] leading-5 text-slate-800">
+                  {line}
+                </p>
+              ))}
+            </div>
+          </section>
         )}
         {[...groups]
           .sort((a, b) => orderedPhases.indexOf(a.phase as AgentPhase) - orderedPhases.indexOf(b.phase as AgentPhase))

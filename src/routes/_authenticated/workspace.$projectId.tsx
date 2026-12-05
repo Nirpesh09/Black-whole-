@@ -75,11 +75,15 @@ import { OsDeviceFrame, OsFrameToggle } from "@/components/os/OsDeviceFrame";
 export const Route = createFileRoute("/_authenticated/workspace/$projectId")({
   validateSearch: (
     s: Record<string, unknown>,
-  ): { fresh?: boolean; template?: string; game?: string; panel?: "github" | "publish" } => ({
+  ): { fresh?: boolean; template?: string; game?: string; panel?: "github" | "publish"; diag?: boolean } => ({
     fresh: s.fresh === true || s.fresh === "true",
     template: typeof s.template === "string" ? s.template : undefined,
     game: typeof s.game === "string" ? s.game : undefined,
     panel: s.panel === "github" || s.panel === "publish" ? s.panel : undefined,
+    // Diagnostic flag (?diag=1): must survive here or TanStack Router
+    // strips it on navigation and BuildChat's window.location.search read
+    // never sees it — the flag was lost exactly this way on 2026-12-05.
+    diag: s.diag === true || s.diag === "1" || s.diag === "true",
   }),
   // The project is fetched BEFORE the route mounts: opening a project used to
   // mount an empty workspace shell ("Loading…", no preview) while the project
@@ -112,7 +116,7 @@ export const Route = createFileRoute("/_authenticated/workspace/$projectId")({
 
 function Workspace() {
   const { projectId } = Route.useParams();
-  const { fresh, template: templateId, game: gameParam, panel } = Route.useSearch();
+  const { fresh, template: templateId, game: gameParam, panel, diag } = Route.useSearch();
   const gameMode = gameParam === "true";
   const navigate = useNavigate();
   const qc = useQueryClient();
@@ -360,7 +364,7 @@ function Workspace() {
       <Navigate
         to="/agent/games/build/$projectId"
         params={{ projectId }}
-        search={{ fresh: fresh || undefined, template: templateId }}
+        search={{ fresh: fresh || undefined, template: templateId, diag: diag || undefined }}
         replace
       />
     );

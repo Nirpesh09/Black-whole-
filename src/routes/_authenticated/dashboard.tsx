@@ -22,6 +22,7 @@ import {
   Zap,
 } from "lucide-react";
 import { createProject, listProjects } from "@/lib/projects.functions";
+import { diagSearchValue } from "@/lib/diag-flag";
 import { ensureAgent } from "@/lib/agent-chat.functions";
 import { listThreads } from "@/lib/agent-threads.functions";
 import { useBuildPreferences } from "@/hooks/use-build-preferences";
@@ -729,7 +730,9 @@ function DashboardHome() {
       navigate({
         to: "/workspace/$projectId",
         params: { projectId: project.id },
-        search: { fresh: true },
+        // Carry ?diag=1 through: without it the fresh workspace URL drops
+        // the diagnostic flag and the run carries no raw failure detail.
+        search: { fresh: true, diag: diagSearchValue(window.location.search) },
       });
     } catch (err) {
       // Never swallow this silently again: a failed createProject used to look
@@ -753,7 +756,8 @@ function DashboardHome() {
       navigate({
         to: "/workspace/$projectId",
         params: { projectId: project.id },
-        search: { fresh: true, template: t.id },
+        // Carry ?diag=1 through (see startBuild above).
+        search: { fresh: true, template: t.id, diag: diagSearchValue(window.location.search) },
       });
     } catch (err) {
       setStarting(false);

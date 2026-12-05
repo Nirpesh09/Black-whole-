@@ -44,3 +44,31 @@ export function latestWrittenFileKey(messages: AnyMessage[]): string | null {
   }
   return null;
 }
+
+/**
+ * Paths that appear in the drain's `progress.filesTouched` now but were not
+ * there on the previous poll. The background run's only live message is the
+ * synthetic one built by renderProgress, whose parts are reasoning /
+ * data-timeline / data-tasks / text — never tool-write_file — so the
+ * latestWrittenFileKey scan above can NEVER fire mid-run for a background
+ * drain (2026-12-05 Max live test: files written, preview stuck on
+ * "Building your site…" until the run ended). The poll loop already
+ * fetches progress.filesTouched every 2s; diffing it here is the signal
+ * that tells the workspace to refetch the project row and hydrate the
+ * saved preview_html while the run is still live. Tolerant of nulls and
+ * of non-string entries; order is first-seen order.
+ */
+export function newlyTouchedFiles(
+  prev: unknown,
+  next: unknown,
+): string[] {
+  const before = new Set(
+    (Array.isArray(prev) ? prev : []).filter((p): p is string => typeof p === "string"),
+  );
+  const out: string[] = [];
+  for (const p of Array.isArray(next) ? next : []) {
+    if (typeof p !== "string" || !p || before.has(p) || out.includes(p)) continue;
+    out.push(p);
+  }
+  return out;
+}

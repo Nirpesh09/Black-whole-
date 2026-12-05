@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { reportWatcherError } from "@/lib/watcher.functions";
 import { sanitizeUserText } from "@/lib/ai-errors";
 import { authFetch, rememberToken } from "@/lib/auth-fetch";
+import { newlyTouchedFiles } from "@/lib/agent-message-parts";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type AnyPart = any;
@@ -202,8 +203,17 @@ export function useBackgroundChat(opts: {
   projectId: string;
   /** Build the POST body for /api/agent-background from the message list. */
   getBody: (messages: UIMessage[]) => Record<string, unknown>;
+  /**
+   * Called (at most once per new file) when the drain's progress.filesTouched
+   * grows — i.e. the agent just wrote a file. The workspace uses it to
+   * refetch the project row and hydrate the saved preview_html mid-run.
+   * The write_file scan in BuildChat can never fire for a background run
+   * (the live message has no tool parts), so this poll-based signal is the
+   * only mid-run preview refresh that actually works.
+   */
+  onFilesTouched?: () => void;
 }) {
-  const { projectId, getBody } = opts;
+  const { projectId, getBody, onFilesTouched } = opts;
   const [messages, setMessages] = useState<UIMessage[]>([]);
   const [historyLoaded, setHistoryLoaded] = useState(false);
   const [run, setRun] = useState<BgRunView | null>(null);
@@ -239,6 +249,11 @@ export function useBackgroundChat(opts: {
   // reset whenever the run record shows fresh progress.
   const getBodyRef = useRef(getBody);
   getBodyRef.current = getBody;
+  // Last filesTouched snapshot seen by pollOnce, so a file written mid-run
+  // fires onFilesTouched exactly once per new path.
+  const filesTouchedRef = useRef<string[]>([]);
+  const onFilesTouchedRef = useRef(onFilesTouched);
+  onFilesTouchedRef.current = onFilesTouched;
 
   const status: BgStatus = error ? "error" : run ? "streaming" : "ready";
   const busy = run !== null;
@@ -416,6 +431,19 @@ export function useBackgroundChat(opts: {
     const reasoning = typeof progress.reasoning === "string" ? progress.reasoning : "";
     const research = (progress.research ?? null) as AnyPart | null;
     const runTasks = Array.isArray(progress.tasks) ? (progress.tasks as AnyPart[]) : null;
+    // Mid-run preview refresh: the drain records every file it writes in
+    // progress.filesTouched on each flush, and this poll already fetches
+    // it every 2s. A new path means preview_html was just saved — tell the
+    // workspace to refetch the project row so the Preview tab renders the
+    // file while the run is still live, instead of waiting for run end.
+    const touched = newlyTouchedFiles(filesTouchedRef.current, progress.filesTouched);
+    if (touched.length) {
+      filesTouchedRef.current = [
+        ...filesTouchedRef.current,
+        ...touched,
+      ];
+      onFilesTouchedRef.current?.();
+    }
     setRun((prev) =>
       prev ? { ...prev, currentStep: String(s.current_step ?? prev.currentStep) } : prev,
     );
@@ -440,6 +468,9 @@ export function useBackgroundChat(opts: {
 
       setRun({ ...init, currentStep: "Starting…" });
       renderProgress(["▶ Agent started — working in background"]);
+      // A new run starts with an empty file set: reset the touched
+      // snapshot so files this run re-writes still fire onFilesTouched.
+      filesTouchedRef.current = [];
       stopPolling();
       pollTimer.current = window.setInterval(() => {
         void pollOnce();

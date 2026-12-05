@@ -14,6 +14,7 @@
 import { generateText, stepCountIs, tool } from "ai";
 import { z } from "zod";
 import { getModelProvider } from "@/lib/ai-gateway.server";
+import { describeAiError, isUnknownModelFailure, toFailKind } from "@/lib/ai-errors";
 import { hydratePoolKeys } from "@/lib/ai-pool-keys.server";
 import {
   POOL_DEFS,
@@ -146,7 +147,30 @@ export async function probeAllProviders(): Promise<ProbeResult[]> {
   ]);
   for (const r of results) {
     if (!r.configured) continue;
-    recordProviderResult(r.id, r.ok, r.ms, r.error, r.toolCapable);
+    // A failed probe classifies its error the same way a run failure does:
+    // a probe that answers "unknown model" / 404 records failKind "dead",
+    // so the selector excludes that provider for 24h without waiting for
+    // a user run to fail on it first. Before this, probes never passed a
+    // failKind, so they could never record "dead" — only run outcomes
+    // could, and every cold run re-discovered the dead provider.
+    // The dead check runs on the raw error text first: a probe stores only
+    // the message string (no status object), so a bare "404 Not Found"
+    // would not reach kind "model" in describeAiError and would fall
+    // through to "other". A passing probe clears the kind
+    // (recordProviderResult drops failKind on ok), so a recovered model is
+    // usable again immediately.
+    recordProviderResult(
+      r.id,
+      r.ok,
+      r.ms,
+      r.error,
+      r.toolCapable,
+      r.ok
+        ? undefined
+        : isUnknownModelFailure(r.error)
+          ? "dead"
+          : toFailKind(describeAiError(r.error).kind, r.error),
+    );
   }
   lastRefreshAt = Date.now();
   await persistHealth();

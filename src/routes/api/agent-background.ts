@@ -535,6 +535,19 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
   const drainId = await tryClaimDrain(runId);
   if (!drainId) return;
 
+  // Start the keeper chain NOW, for every drain — not only for guardian
+  // resumes. The queued path (the path every user run takes) used to start
+  // no successor at all: if the platform killed the worker request, the
+  // drain returned silently on signal.aborted with no terminal line and no
+  // "Paused" line, and the run sat "running" with a stale lease until the
+  // external guardian VM happened to notice (2026-12-05 Max live test:
+  // 126 stages, all tasks done, then silence from ~12:51 with the header
+  // still "Agent working..."). The wait=1 successor watches the lease and
+  // takes over the moment it goes stale, then spawns its own successor, so
+  // a killed request resumes within one lease window instead of orphaning
+  // the run. Awaited: the promise resolves once the request is on the wire.
+  await spawnSuccessor({ runId, origin });
+
   const headers: Record<string, string> = { "Content-Type": "application/json" };
   if (opts.cookie) headers["cookie"] = opts.cookie;
   if (opts.authorization) headers["authorization"] = opts.authorization;
@@ -1460,7 +1473,9 @@ export const Route = createFileRoute("/api/agent-background")({
             const userId = run.user_id as string;
             const history = await loadFreshHistory(projectId, userId).catch(() => []);
             const timeline = Array.isArray(run.timeline) ? (run.timeline as string[]) : [];
-            await spawnSuccessor({ runId, origin: workerOrigin() });
+            // No spawnSuccessor here: drainAgentStream starts the keeper
+            // chain itself once it claims the lease (see above), for every
+            // drain path — spawning here too would double-count chain hops.
             await drainAgentStream({
               runId,
               body: { projectId, messages: history },

@@ -495,3 +495,20 @@ export function summaryLine(a: Activity): string {
   else if (a.seconds) bits.push(`${a.seconds}s`);
   return bits.join(" · ");
 }
+
+/**
+ * Step counts for surfaces that show "N/M steps" for a run. A background
+ * run streams its stages as data-timeline TEXT, not tool parts, so
+ * `steps` stays empty for the whole run while the timeline grows — the
+ * chat footer already counts timeline entries (2026-12-05 fix), but
+ * Mission Control read only `steps` and showed "0/0 steps — No steps
+ * yet" for a 126-stage run. Each timeline line is a completed stage, so
+ * it counts as done here; the same totals drive the progress percent.
+ */
+export function activityStepTotals(a: Activity): { done: number; total: number } {
+  const timeline = a.timelineEntries?.length ?? 0;
+  return {
+    done: a.steps.filter((s) => s.status === "done").length + timeline,
+    total: a.steps.length + timeline,
+  };
+}

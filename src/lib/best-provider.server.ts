@@ -126,11 +126,14 @@ export type ProviderHealthInput = {
   toolCapable?: boolean;
   /**
    * What the last failure was ("auth" = bad/revoked key, "capacity" =
-   * provider out of credits / rate-limited / overloaded), when ok is false.
-   * A capacity failure excludes the provider for minutes (FAILURE_STALE_MS)
-   * — long enough to stop re-picking it, short enough to recover.
+   * provider out of credits / rate-limited / overloaded, "dead" = the
+   * backend answered 404 / "unknown model" for this model id), when ok is
+   * false. A capacity failure excludes the provider for minutes
+   * (FAILURE_STALE_MS) — long enough to stop re-picking it, short enough
+   * to recover. "dead" and "auth" exclude it for 24h (see tierOf): that
+   * model id will not start existing by waiting.
    */
-  failKind?: "auth" | "request" | "capacity" | "other";
+  failKind?: "auth" | "request" | "capacity" | "dead" | "other";
 };
 
 export type ProviderCandidateInput = {

@@ -243,8 +243,7 @@ function auditDependencies(files: { path: string; content: string }[]): CheckIss
 // Lovable blocks ~1,200 hardcoded API keys a day; so do we. A secret in
 // client code is readable by anyone who views source — catch it at check
 // time and make the agent move it to server-side storage instead.
-const SECRET_PATTERNS: { re: RegExp; label: string }[] = [
-  { re: /sk-[A-Za-z0-9_-]{20,}/, label: "OpenAI-style API key" },
+const SECRET_PATTERNS: { re: RegExp; label: string }[] = [  { re: /sk-[A-Za-z0-9_-]{20,}/, label: "OpenAI-style API key" },
   { re: /sk-ant-[A-Za-z0-9_-]{20,}/, label: "Anthropic API key" },
   { re: /AIza[0-9A-Za-z_-]{30,}/, label: "Google API key" },
   { re: /gh[pousr]_[A-Za-z0-9]{30,}/, label: "GitHub token" },
@@ -274,6 +273,99 @@ function scanHardcodedSecrets(path: string, content: string): CheckIssue[] {
         });
         break;
       }
+    }
+  }
+  return issues;
+}
+
+/** A local asset reference that must resolve to a file in the set. */
+type AssetRef = { ref: string; line: number | null };
+
+/**
+ * Resolve a relative reference against the referencing file's directory.
+ * Returns null when the reference is not a checkable local file (external
+ * URL, data URI, fragment, absolute /public path, or a path that escapes
+ * the project root). Query strings and fragments are stripped.
+ */
+function resolveLocalRef(fromPath: string, ref: string): string | null {
+  const clean = ref.split("?")[0].split("#")[0].trim();
+  if (!clean) return null;
+  if (/^(https?:|data:|blob:|mailto:|tel:|\/\/)/i.test(clean)) return null;
+  if (clean.startsWith("/")) return null; // /public assets live outside the file set
+  const fromDir = fromPath.split("/").slice(0, -1);
+  const parts: string[] = [];
+  for (const seg of [...fromDir, ...clean.split("/")]) {
+    if (seg === "" || seg === ".") continue;
+    if (seg === "..") {
+      if (!parts.length) return null; // escapes the project root
+      parts.pop();
+      continue;
+    }
+    parts.push(seg);
+  }
+  return parts.length ? parts.join("/") : null;
+}
+
+/** Collect src/href references from one HTML file, with line numbers. */
+function htmlAssetRefs(path: string, html: string): AssetRef[] {
+  const refs: AssetRef[] = [];
+  // script src, link href, img src, source src, video/audio src, iframe src
+  const attrRe =
+    /<(?:script|link|img|source|video|audio|iframe)\b[^>]*?\s(?:src|href)\s*=\s*["']([^"']+)["']/gi;
+  let m: RegExpExecArray | null;
+  while ((m = attrRe.exec(html))) {
+    refs.push({ ref: m[1], line: html.slice(0, m.index).split("\n").length });
+  }
+  // url(...) inside inline <style> blocks and style attributes
+  const urlRe = /url\(\s*["']?([^"')]+)["']?\s*\)/gi;
+  while ((m = urlRe.exec(html))) {
+    refs.push({ ref: m[1], line: html.slice(0, m.index).split("\n").length });
+  }
+  return refs;
+}
+
+/**
+ * Flag local assets a page references but the file set does not contain.
+ *
+ * The static checks used to pass a page that referenced a file the agent
+ * never wrote: `<script src="script.js">` with no script.js in the set
+ * parses cleanly, so the High/Max final audit reported checksOk and the
+ * drain could settle "completed" with the build incomplete (2026-12-05
+ * Max live test: index.html + styles.css written, script.js missing,
+ * tasks still marked 100%). A missing relative asset is now an error, so
+ * the audit fails and the drain repairs instead of finishing.
+ *
+ * Deliberately narrow: only RELATIVE references are checked. Absolute
+ * /paths may resolve to public assets that live outside the agent's file
+ * set, and external/data URIs are never the agent's files to write.
+ */
+export function auditLocalAssets(files: { path: string; content: string }[]): CheckIssue[] {
+  const present = new Set(files.map((f) => f.path.replace(/^\.\//, "")));
+  const issues: CheckIssue[] = [];
+  const seen = new Set<string>();
+  for (const f of files) {
+    const isHtml = /\.html?$/i.test(f.path);
+    const isCss = /\.css$/i.test(f.path);
+    if (!isHtml && !isCss) continue;
+    const refs: AssetRef[] = isHtml
+      ? htmlAssetRefs(f.path, f.content)
+      : [...f.content.matchAll(/url\(\s*["']?([^"')]+)["']?\s*\)/gi)].map((m) => ({
+          ref: m[1],
+          line: f.content.slice(0, m.index ?? 0).split("\n").length,
+        }));
+    for (const { ref, line } of refs) {
+      const resolved = resolveLocalRef(f.path, ref);
+      if (!resolved) continue;
+      if (present.has(resolved)) continue;
+      const key = `${f.path}:${resolved}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      issues.push({
+        path: f.path,
+        line,
+        message: `"${ref}" is referenced here but the file does not exist — write it with write_file, or remove the reference.`,
+        severity: "error",
+      });
     }
   }
   return issues;
@@ -314,6 +406,12 @@ export function runProjectChecks(
   // them". The cheapest place to catch a broken install is statically: an
   // import with no matching package.json entry WILL fail at build time.
   issues.push(...auditDependencies(files));
+
+  // A page that references a file the agent never wrote (script.js,
+  // styles.css, an image) is broken even when it parses cleanly — catch
+  // it here so the final audit fails and the drain repairs instead of
+  // settling "completed" with an incomplete build.
+  issues.push(...auditLocalAssets(files));
 
   return {
     ok: issues.every((i) => i.severity !== "error") && rejected.length === 0,

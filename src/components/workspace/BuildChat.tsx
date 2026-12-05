@@ -485,7 +485,15 @@ export function BuildChat({
     busy,
     queuedPrompt,
     clearQueuedPrompt,
-  } = useBackgroundChat({ projectId, getBody });
+  } = useBackgroundChat({
+    projectId,
+    getBody,
+    // Mid-run preview refresh via the drain's progress.filesTouched (see
+    // use-background-chat): the write_file scan effect below cannot fire
+    // for a background run, so this is what actually renders the preview
+    // while the run is still live.
+    onFilesTouched: onFilesSaved,
+  });
 
   // Saved thumbs for this project, so ratings stay lit after a reload.
   const listRatings = useServerFn(listAgentRatings);
@@ -736,9 +744,11 @@ export function BuildChat({
   // above only ever watched build_website outputs (and only after the run
   // ends: it returns early while busy), so a write_file run saved
   // preview_html to the database while the Preview tab stayed on its
-  // loading screen until the run ended. A new written file refreshes the
-  // saved preview now, mid-run. This is deliberately a separate effect
-  // with NO busy guard: the whole point is to fire while the run is live.
+  // loading screen until the run ended. NOTE: for a background run this
+  // scan still cannot fire — the live message carries no tool parts — so
+  // the live mid-run refresh is the progress.filesTouched poll in
+  // use-background-chat (onFilesTouched above). This effect stays as a
+  // fallback for runs whose history reloads with real tool parts.
   useEffect(() => {
     if (!historyLoaded || !runStart) return;
     const writtenKey = latestWrittenFileKey(messages as AnyPart[]);
