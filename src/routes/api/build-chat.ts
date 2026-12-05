@@ -74,6 +74,12 @@ import {
   MAX_THINKING_CHARS,
   normalizeReasoningLevel,
   REASONING_LEVELS,
+  capabilityConfig,
+  buildResearchQueryPrompt,
+  parseResearchQueries,
+  formatResearchForSystem,
+  capabilityBlock,
+  type ResearchFinding,
 } from "@/lib/reasoning-effort";
 // The build turn's operating contract. Without this import every build path
 // threw ReferenceError before the stream opened, so the chat showed
@@ -976,6 +982,12 @@ export const Route = createFileRoute("/api/build-chat")({
             routeClass: routed.routeClass,
             candidates: candidateInputs,
             health: providerHealthSnapshot(),
+            // High/Max prefer the strongest healthy model (best AI
+            // available) over the fastest one; Low/Medium keep the
+            // health-first, fastest-first choice.
+            preferCapability: capabilityConfig(
+              normalizeReasoningLevel(body.reasoning),
+            ).preferCapability,
           });
           if (selection.noHealthyProvider) {
             return new Response(NO_HEALTHY_PROVIDER_MESSAGE, { status: 503 });
@@ -1571,8 +1583,21 @@ export const Route = createFileRoute("/api/build-chat")({
 
         // Tracked task list for this run (update_tasks) and the enforced repair budget.
         let runTasks: { title: string; status: string; note?: string | null }[] = [];
-        const MAX_REPAIR_ROUNDS = 3;
+        // The repair budget scales with the reasoning level: Low/Medium keep
+        // the historical 3 rounds; High gets 5 and Max 8, so the test loop
+        // has room to verify → fix → re-verify until clean.
+        const MAX_REPAIR_ROUNDS = capabilityConfig(
+          normalizeReasoningLevel(body.reasoning),
+        ).maxRepairRounds;
         let failedCheckRounds = 0;
+        // Metering counters for the High/Max research + test loop. They are
+        // reported in the data-summary so the drain can charge the run for
+        // the research and verification it actually did (usage-pricing.ts
+        // prices researchCalls, verifyPasses and repairPasses). Only real
+        // work is counted — a failed search or a skipped pass adds nothing.
+        let researchCallCount = 0;
+        let researchProviders: string[] = [];
+        let verifyPassCount = 0;
         let lastFailingPaths = new Set<string>();
 
         // ---- The project's real machine ------------------------------------
@@ -2001,6 +2026,9 @@ export const Route = createFileRoute("/api/build-chat")({
         /** Real checks after every write; counts failing rounds against the repair budget. */
         async function autoCheck(files: CodeFile[], runId: string) {
           const { runProjectChecks } = await import("@/lib/project-checks.server");
+          // One auto-check invocation is one verification pass — metered so
+          // the High/Max test loop pays for the checks it actually ran.
+          verifyPassCount += 1;
           const round = failedCheckRounds + 1;
           const id = `${runId}-autocheck`;
           setPhase(
@@ -2660,6 +2688,8 @@ export const Route = createFileRoute("/api/build-chat")({
             inputSchema: z.object({}),
             execute: async () => {
               setPhase("verify", "Verifying the preview");
+              // One verify_preview call is one verification pass — metered.
+              verifyPassCount += 1;
               const { assembleHtml } = await import("@/lib/cosmic-agent.server");
               const verifyMod = await import("@/lib/agent-verify.server");
               const verifyHtmlFlows = verifyMod.verifyHtmlFlows;
@@ -5166,6 +5196,121 @@ export const Route = createFileRoute("/api/build-chat")({
                 }
                 system += `\n\n## Your thinking plan — follow it\n${thinkingText}`;
               }
+              // ---- Research pass (High/Max only) ----
+              // Low/Medium skip this entirely — normal behaviour. On High the
+              // agent researches the task first (3 queries); on Max it
+              // researches everything (6 queries). The queries come from the
+              // model itself (a small JSON call on the same best-provider
+              // chain), the searches are real researchWeb calls (Google
+              // grounding first, Tavily fallback), and the findings — with
+              // their real source URLs — go into the system prompt and
+              // stream as a research block. When no provider answers, the
+              // run gets an honest "no sources" note and builds from the
+              // request alone; nothing is ever invented. Only searches that
+              // returned real results are metered (researchCalls), so the
+              // user never pays for research that did not happen.
+              const runCaps = capabilityConfig(thinkingLevel);
+              if (runCaps.researchQueries > 0) {
+                const researchDeadline = Date.now() + 60_000;
+                let queries: string[] = [];
+                for (const qModelId of candidates.slice(0, 2)) {
+                  try {
+                    const qProvider = getModelProvider(qModelId);
+                    const qGen = await generateText({
+                      model: qProvider,
+                      system:
+                        "You prepare web research for a website-building agent. Reply with a JSON array of strings only.",
+                      prompt: buildResearchQueryPrompt({
+                        prompt: lastUserText,
+                        thinking: thinkingText,
+                        maxQueries: runCaps.researchQueries,
+                      }),
+                      maxOutputTokens: 600,
+                      abortSignal: AbortSignal.timeout(60_000),
+                    });
+                    queries = parseResearchQueries(
+                      qGen.text ?? "",
+                      runCaps.researchQueries,
+                    );
+                    if (queries.length > 0) {
+                      const qTokens =
+                        typeof qGen.usage?.outputTokens === "number" &&
+                        qGen.usage.outputTokens > 0
+                          ? qGen.usage.outputTokens
+                          : 0;
+                      thinkingTokens += qTokens;
+                      break;
+                    }
+                  } catch (qErr) {
+                    console.error(
+                      "[build-chat] research query generation failed on",
+                      qModelId,
+                      qErr instanceof Error ? qErr.message : String(qErr ?? ""),
+                    );
+                  }
+                }
+                const findings: ResearchFinding[] = [];
+                for (const query of queries) {
+                  if (Date.now() > researchDeadline) break;
+                  try {
+                    const { researchWeb } = await import("@/lib/research.server");
+                    const research = await researchWeb(
+                      query,
+                      runCaps.researchMaxResults,
+                    );
+                    if (
+                      !research.error &&
+                      research.provider !== "none" &&
+                      (research.results.length > 0 || research.answer)
+                    ) {
+                      researchCallCount += 1;
+                      if (!researchProviders.includes(research.provider)) {
+                        researchProviders.push(research.provider);
+                      }
+                      findings.push({
+                        query,
+                        provider: research.provider,
+                        answer: research.answer,
+                        results: research.results,
+                      });
+                    }
+                  } catch (rErr) {
+                    console.error(
+                      "[build-chat] research failed for",
+                      query,
+                      rErr instanceof Error ? rErr.message : String(rErr ?? ""),
+                    );
+                  }
+                }
+                const researchSection = formatResearchForSystem(findings);
+                system += `\n\n${researchSection}`;
+                try {
+                  const researchText = findings.length
+                    ? findings
+                        .map(
+                          (f) =>
+                            `Research: ${f.query} (via ${f.provider})\n${f.results.map((r) => `- ${r.title} — ${r.url}`).join("\n")}`,
+                        )
+                        .join("\n\n")
+                        .slice(0, 6000)
+                    : "Live web research returned no usable sources for this request — building from the request alone, no invented sources.";
+                  writer.write({ type: "reasoning-start", id: "research" });
+                  for (let i = 0; i < researchText.length; i += 500) {
+                    writer.write({
+                      type: "reasoning-delta",
+                      id: "research",
+                      delta: researchText.slice(i, i + 500),
+                    });
+                  }
+                  writer.write({ type: "reasoning-end", id: "research" });
+                } catch {
+                  /* stream closed — never fail a real build over UI */
+                }
+              }
+              // The capability contract for this level: research mandate,
+              // no-guessing rule, test loop. Empty on Low/Medium.
+              const capBlock = capabilityBlock(thinkingLevel);
+              if (capBlock) system += `\n\n${capBlock}`;
             }
             for (let attempt = 0; attempt < candidates.length; attempt++) {
               const attemptModelId = candidates[attempt];
@@ -5447,6 +5592,12 @@ export const Route = createFileRoute("/api/build-chat")({
                   routeClass: routed.routeClass,
                   candidates: bestProviderCandidates,
                   health: providerHealthSnapshot(),
+                  // Same capability preference as the initial selection:
+                  // High/Max re-selection also walks the strongest models
+                  // first, not just any healthy one.
+                  preferCapability: capabilityConfig(
+                    normalizeReasoningLevel(body.reasoning),
+                  ).preferCapability,
                 });
                 const tried = new Set(candidates);
                 const extra = fresh.attempts
@@ -5619,6 +5770,27 @@ export const Route = createFileRoute("/api/build-chat")({
               // agents end up claiming work they did not do.
               try {
                 const finalFiles = await loadFiles();
+                // ---- High/Max final audit ----
+                // The run does not get to call itself done on an unverified
+                // final state. If the last checks did not pass (or never
+                // ran — e.g. the model stopped after writing without calling
+                // a check), re-run the real checks on the final files now.
+                // A failure keeps lastChecksOk false so the drain continues
+                // with a repair round instead of settling with a clean
+                // message on a broken build. Low/Medium skip this: their
+                // single-pass verification stands as before.
+                const summaryLevel = normalizeReasoningLevel(body.reasoning);
+                if (
+                  (summaryLevel === "expert" || summaryLevel === "max") &&
+                  lastChecksOk !== true &&
+                  finalFiles.length > 0
+                ) {
+                  try {
+                    await autoCheck(finalFiles, "final-audit");
+                  } catch {
+                    /* a failed audit leaves lastChecksOk as it was */
+                  }
+                }
                 // A cleanly finished run should never leave its project
                 // called "New Project" (builds completed through
                 // write_file rounds never pass the rename site in
@@ -5659,6 +5831,14 @@ export const Route = createFileRoute("/api/build-chat")({
                     // into the run's credit charge (capped by the level).
                     thinkingTokens: thinkingTokens || null,
                     thinkingChars: thinkingText.length || null,
+                    // What the High/Max research + test loop actually did:
+                    // only real searches and real verification passes are
+                    // counted, so the charge reflects real work.
+                    researchCalls: researchCallCount || null,
+                    researchProviders: researchProviders.length
+                      ? researchProviders.join(",")
+                      : null,
+                    verifyPasses: verifyPassCount || null,
                     reliefs: reliefTrail.length ? reliefTrail.slice(-5).join(",") : null,
                     // Only when the caller explicitly asks (?diag=1) and they
                     // own this project: the raw failure text, so a broken run

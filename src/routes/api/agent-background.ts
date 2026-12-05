@@ -42,6 +42,7 @@ import {
   sanitizeDetail,
 } from "@/lib/run-health";
 import { NO_HEALTHY_PROVIDER_MESSAGE } from "@/lib/best-provider.server";
+import { capabilityConfig, normalizeReasoningLevel } from "@/lib/reasoning-effort";
 
 /** True for strings carrying the legacy pre-redesign error format, which
  *  embedded the serving backend and internal secret names. Only strings
@@ -431,15 +432,16 @@ type DrainOpts = {
   resumeTimeline?: string[];
 };
 
-/** Max extra agent turns the drain sends when the task is still unfinished. */
-const MAX_CONTINUATION_ROUNDS = 3;
 /**
- * Max total continuation nudges for a run across ALL drains (persisted in
- * progress.totalNudges). The guardian keeps re-attaching, so without a
- * global cap a run the agent can never finish would burn credits forever.
- * 6 nudges; then the run fails honestly.
+ * The drain's continuation budgets used to be flat constants (3 extra turns,
+ * 6 total nudges). They now scale with the reasoning level via
+ * capabilityConfig() in reasoning-effort.ts — Low/Medium keep the historical
+ * 3/6, High gets 5/8, Max 6/10 — so the High/Max test loop has room to
+ * verify → fix → re-verify until clean, while a run the agent can never
+ * finish still fails honestly instead of burning credits forever.
+ * The per-drain config is computed as `runCaps` below, from the run's
+ * requested level.
  */
-const MAX_TOTAL_NUDGES = 6;
 
 /**
  * A temporary provider failure (busy pool, timeout, dropped stream) is retried
@@ -531,6 +533,12 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
     /* best-effort */
   }
   const requestBody = opts.body as Record<string, unknown> | undefined;
+  // The reasoning level raises what this drain allows: High/Max get more
+  // continuation turns and more total nudges (the test loop's room to
+  // verify → fix → re-verify); Low/Medium keep the historical 3/6.
+  const runCaps = capabilityConfig(
+    normalizeReasoningLevel(requestBody?.reasoning),
+  );
   const normalBuilder = progress.normalBuilder === true || requestBody?.normalBuilder === true;
   const verifyCompletion = normalBuilder ||
     (requestBody?.isGame === true && requestBody.mode !== "plan");
@@ -560,6 +568,10 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
   let summaryCommands = 0;
   /** Thinking tokens the run spent (build-chat reports them in data-summary). */
   let summaryThinkingTokens = 0;
+  /** Research + test-loop work the run actually did (data-summary, per round). */
+  let summaryResearchCalls = 0;
+  let summaryVerifyPasses = 0;
+  let summaryRepairPasses = 0;
   let runError: string | null = null;
   /** Temporary failure that ended the round — retryable, never fatal by itself. */
   let retrySignal: { message: string } | null = null;
@@ -640,8 +652,8 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
   }
 
   // Auto-continue: when the agent stops without finishing the task, send it
-  // one more turn with the freshly persisted conversation — up to
-  // MAX_CONTINUATION_ROUNDS extra turns inside this same drain. The run only
+  // one more turn with the freshly persisted conversation — up to the level's
+  // continuation budget extra turns inside this same drain. The run only
   // ends "paused" when the nudges are exhausted; a summary or error always
   // ends it immediately.
   let continuationRounds = 0;
@@ -887,6 +899,12 @@ The previous attempt failed because every AI provider was temporarily out of cap
             // Thinking tokens accumulate across rounds (each round runs its
             // own thinking pass); the meter prices them against the level cap.
             summaryThinkingTokens += Number(d.thinkingTokens ?? 0);
+            // Research calls, verify passes and repair rounds accumulate
+            // the same way — the meter prices them against the level cap,
+            // so the charge reflects the real research/testing done.
+            summaryResearchCalls += Number(d.researchCalls ?? 0);
+            summaryVerifyPasses += Number(d.verifyPasses ?? 0);
+            summaryRepairPasses += Number(d.repairRoundsUsed ?? 0);
             if (normalBuilder && summaryFiles > 0) progress.needsBuildCheck = true;
             if (verifyCompletion && d.checksOk === true) progress.needsBuildCheck = false;
             if (verifyCompletion && d.checksOk === false) progress.needsBuildCheck = true;
@@ -1098,8 +1116,8 @@ The previous attempt failed for a temporary reason (the AI service was busy or t
           // behaviour: the task keeps going until it is really done). An
           // empty build summary lands here too: the nudge tells the agent
           // it stopped before finishing, which is exactly what happened.
-          continuationRounds >= MAX_CONTINUATION_ROUNDS ||
-          totalNudges >= MAX_TOTAL_NUDGES ||
+          continuationRounds >= runCaps.maxContinuationRounds ||
+          totalNudges >= runCaps.maxTotalNudges ||
           !runProjectId ||
           !runUserId;
     if (terminal) break;
@@ -1184,6 +1202,9 @@ IMPORTANT: the last round ended with ZERO files written — the project is still
           continuationRounds,
           nudges: (progress.totalNudges as number | undefined) ?? 0,
           thinkingTokens: summaryThinkingTokens,
+          researchCalls: summaryResearchCalls,
+          verifyPasses: summaryVerifyPasses,
+          repairPasses: summaryRepairPasses,
         },
         reasoningLevel: (() => {
           try {
@@ -1226,8 +1247,8 @@ IMPORTANT: the last round ended with ZERO files written — the project is still
           failureDetail: sanitizeDetail(runError),
         },
       }).catch(() => null);
-    } else if (((progress.totalNudges as number | undefined) ?? 0) >= MAX_TOTAL_NUDGES) {
-      // The agent was nudged MAX_TOTAL_NUDGES times and still never finished:
+    } else if (((progress.totalNudges as number | undefined) ?? 0) >= runCaps.maxTotalNudges) {
+      // The agent was nudged the level's total-nudge budget times and still never finished:
       // fail honestly so the guardian stops retrying and the user sees why.
       // (Credits for the unfinished work are refunded like any other failure.)
       const msg = categorizeRunFailure(

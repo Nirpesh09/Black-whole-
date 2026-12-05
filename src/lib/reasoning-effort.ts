@@ -55,14 +55,14 @@ export const REASONING_LEVELS: Record<ReasoningLevel, ReasoningLevelConfig> = {
     nativeEffort: "high",
     thinkingBudget: 8192,
     thinkingMaxTokens: 2500,
-    blurb: "Runs our strongest models at full effort — plans, checks and repairs more.",
+    blurb: "Researches first, tests in a loop, strongest models — plans, checks and repairs more.",
   },
   max: {
     label: "Max",
     nativeEffort: "high",
     thinkingBudget: 16384,
     thinkingMaxTokens: 5000,
-    blurb: "Nothing held back: the deepest loop, every check, repairs until it is clean.",
+    blurb: "Nothing held back: full research, the deepest test loop, the best AI available.",
   },
 };
 
@@ -160,4 +160,159 @@ export function taskSizeForTier(tier: string): TaskSize {
 export function reasoningCreditCap(level: ReasoningLevel, tier: string): number {
   const size = taskSizeForTier(tier);
   return REASONING_CREDIT_CAPS[level][size];
+}
+
+// ─── Capability levels ──────────────────────────────────────────────────────
+// The effort level also raises what the agent can DO, not just how deep it
+// thinks. Low and Medium are the normal agent: the thinking pass, one
+// verification round, the healthiest provider. High and Max are a different
+// class: real web research first, a test-and-repair loop until clean, and
+// the strongest healthy provider available. The research calls, verify
+// passes and repair passes are metered by usage-pricing.ts, so the charge
+// reflects the real work — never a flat fee for research that did not happen.
+
+export type CapabilityConfig = {
+  /** Web-search queries the research pass runs before the build (0 = off). */
+  researchQueries: number;
+  /** Max results kept per research query. */
+  researchMaxResults: number;
+  /** Repair rounds the auto-check budget allows (was a flat 3 for all levels). */
+  maxRepairRounds: number;
+  /** Extra turns the drain allows before the run settles (was a flat 3). */
+  maxContinuationRounds: number;
+  /** Total nudges the drain allows before the run fails honestly (was 6). */
+  maxTotalNudges: number;
+  /** When true, provider selection prefers the strongest healthy model over the fastest one. */
+  preferCapability: boolean;
+};
+
+export const CAPABILITY_LEVELS: Record<ReasoningLevel, CapabilityConfig> = {
+  standard: {
+    researchQueries: 0,
+    researchMaxResults: 0,
+    maxRepairRounds: 3,
+    maxContinuationRounds: 3,
+    maxTotalNudges: 6,
+    preferCapability: false,
+  },
+  deep: {
+    researchQueries: 0,
+    researchMaxResults: 0,
+    maxRepairRounds: 3,
+    maxContinuationRounds: 3,
+    maxTotalNudges: 6,
+    preferCapability: false,
+  },
+  expert: {
+    researchQueries: 3,
+    researchMaxResults: 6,
+    maxRepairRounds: 5,
+    maxContinuationRounds: 5,
+    maxTotalNudges: 8,
+    preferCapability: true,
+  },
+  max: {
+    researchQueries: 6,
+    researchMaxResults: 8,
+    maxRepairRounds: 8,
+    maxContinuationRounds: 6,
+    maxTotalNudges: 10,
+    preferCapability: true,
+  },
+};
+
+export function capabilityConfig(level: ReasoningLevel): CapabilityConfig {
+  return CAPABILITY_LEVELS[level];
+}
+
+// ─── Research pass ────────────────────────────────────────────────────────
+// High/Max research is real: the model itself writes the search queries, the
+// searches run through the existing researchWeb (Google grounding, then
+// Tavily), and the findings — with their real source URLs — go into the run.
+// When no provider answers, the run gets an honest "no sources" note and
+// builds from the request alone. Nothing is ever invented.
+
+export type ResearchFinding = {
+  query: string;
+  provider: string;
+  answer: string | null;
+  results: { title: string; url: string; snippet: string }[];
+};
+
+/** Ask the model for the concrete web searches that would ground this build in real, current facts. Strict JSON array of strings — nothing else. */
+export function buildResearchQueryPrompt(input: {
+  prompt: string;
+  thinking: string;
+  maxQueries: number;
+}): string {
+  const { prompt, thinking, maxQueries } = input;
+  return [
+    `You are preparing web research for a website-building agent. The user asked for:`,
+    (prompt ?? "").trim().slice(0, 2000) || "(no prompt text)",
+    thinking ? `\nThe agent's thinking plan so far:\n${thinking.slice(0, 4000)}` : "",
+    `\nList ${maxQueries} web-search queries that would ground this build in REAL, current facts — official docs, current best practices, real API or library versions, real data or prices where the request implies them. Each query must be specific enough to search (a topic + what to confirm). Skip anything the request already answers itself; skip generic queries.`,
+    `Reply with a JSON array of strings ONLY, e.g. ["query one", "query two"]. No commentary, no markdown, no code fences.`,
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
+/** Parse the model's query list. Anything unparseable yields no queries — never a guessed query. */
+export function parseResearchQueries(text: string, maxQueries: number): string[] {
+  if (!text || maxQueries <= 0) return [];
+  const start = text.indexOf("[");
+  const end = text.lastIndexOf("]");
+  if (start < 0 || end <= start) return [];
+  try {
+    const parsed: unknown = JSON.parse(text.slice(start, end + 1));
+    if (!Array.isArray(parsed)) return [];
+    const seen = new Set<string>();
+    const out: string[] = [];
+    for (const item of parsed) {
+      if (typeof item !== "string") continue;
+      const q = item.trim().slice(0, 200);
+      if (q.length < 3 || seen.has(q.toLowerCase())) continue;
+      seen.add(q.toLowerCase());
+      out.push(q);
+      if (out.length >= maxQueries) break;
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+
+/** Format live research findings for the run's system prompt. Sources are real or the section says plainly that none were found — never invented. */
+export function formatResearchForSystem(findings: ResearchFinding[]): string {
+  if (findings.length === 0) {
+    return `## Research — no live sources\nLive web research returned no usable sources for this request. Build from the request alone. Do NOT invent facts, versions, prices, documentation, or sources — if you do not know something, say so or leave it out.`;
+  }
+  const lines: string[] = [
+    `## Research — live sources (use these facts; cite them with their URLs when you mention them)`,
+  ];
+  for (const f of findings) {
+    lines.push(`\n### ${f.query} (via ${f.provider})`);
+    if (f.answer) lines.push(`Summary: ${f.answer.slice(0, 800)}`);
+    for (const r of f.results) {
+      lines.push(
+        `- ${r.title} — ${r.url}${r.snippet ? ` — ${r.snippet.slice(0, 300)}` : ""}`,
+      );
+    }
+  }
+  return lines.join("\n");
+}
+
+/** The capability block appended to the run's system prompt on High/Max. Empty on Low/Medium — normal behaviour there. */
+export function capabilityBlock(level: ReasoningLevel): string {
+  if (level !== "expert" && level !== "max") return "";
+  const depth =
+    level === "max"
+      ? `You are running at MAX: the deepest research and the fullest test loop. Research EVERYTHING relevant with web_search before and during the build — docs, current best practices, real versions, real data. Leave no claim ungrounded.`
+      : `You are running at HIGH: research first, then build, then test in a loop. Use web_search for the facts this build depends on — docs, current best practices, real versions — before you write the code.`;
+  return [
+    `## Capability — ${level === "max" ? "MAX" : "HIGH"} mode`,
+    depth,
+    `NOTHING GUESSED: every fact, version, price, or claim in the build must come from live research results in this run (see the Research section) or from the files you actually read. If research returned nothing useful for a point, say so in one line and build from the request alone — never invent a source, a version number, or a fact. A cited source with a real URL beats a confident guess, every time.`,
+    `TEST EVERYTHING IN A LOOP: after writing, run the checks (run_checks, verify_preview, run_tests where a suite exists, run_dev_server to prove it serves). If anything fails, read the REAL error, fix the cause, and re-verify — repeat until clean or the repair budget is spent. Only report "done" when the latest checks actually passed. Never report a fix you did not re-run the failing check for.`,
+  ].join("\n");
 }

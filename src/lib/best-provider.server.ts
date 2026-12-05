@@ -55,6 +55,62 @@ export function routeNeedsToolCalls(routeClass: RouteClass): boolean {
   return routeClass === "build" || routeClass === "edit" || routeClass === "deep";
 }
 
+/**
+ * Capability of the model behind each pool id (1 = light, 2 = strong,
+ * 3 = frontier), from the model each pool serves in ai-gateway.server.ts:
+ *   3 — agentrouter (gpt-4o), apmix (claude-sonnet-4-6), mistral
+ *       (mistral-large-latest), dahl (GLM-5.3-Flash), glm (glm-4.5-flash),
+ *       openrouter (deepseek-chat-v3.1), xkiro (qwen3-coder-plus).
+ *   2 — sambanova/cerebras (gpt-oss-120b), groq/scaleway/cloudflare
+ *       (llama-3.3-70b), sealion (SEA-LION 70B), sarvam (sarvam-105b),
+ *       aion (aion-3.5), ollama (gemma4:31b), opentyphoon (typhoon 30b),
+ *       iteracompute (qwen 27b), sambanova-gemma/opper (gemma-4-31B),
+ *       githubmodels/llm7 (gpt-4o-mini), inceptionlabs (mercury-3),
+ *       tokenreply (nemotron-3.5-super).
+ *   1 — pollinations, bazaarlink (qwen3.7-flash), siliconflow (Qwen3-8B),
+ *       meganova (manta-mini), agnes (agnes-2.5-flash).
+ * Unknown ids score 1: a pool whose model is not listed here never outranks
+ * a known strong one. This is a static ranking of model class, not a live
+ * benchmark — health still decides first (a dead frontier model is
+ * useless); capability only breaks ties among providers that are actually
+ * usable, and only when the caller asks for it (High/Max runs).
+ */
+export const PROVIDER_CAPABILITY: Record<string, number> = {
+  agentrouter: 3,
+  apmix: 3,
+  mistral: 3,
+  dahl: 3,
+  glm: 3,
+  openrouter: 3,
+  xkiro: 3,
+  sambanova: 2,
+  cerebras: 2,
+  groq: 2,
+  scaleway: 2,
+  cloudflare: 2,
+  sealion: 2,
+  sarvam: 2,
+  aion: 2,
+  ollama: 2,
+  opentyphoon: 2,
+  iteracompute: 2,
+  "sambanova-gemma": 2,
+  opper: 2,
+  githubmodels: 2,
+  llm7: 2,
+  inceptionlabs: 2,
+  tokenreply: 2,
+  pollinations: 1,
+  bazaarlink: 1,
+  siliconflow: 1,
+  meganova: 1,
+  agnes: 1,
+};
+
+export function providerCapability(id: string): number {
+  return PROVIDER_CAPABILITY[id] ?? 1;
+}
+
 export type ProviderHealthInput = {
   ok: boolean;
   /** Last observed latency in ms (0 when unknown). */
@@ -182,12 +238,19 @@ const TIER_ORDER: Record<ProviderTier, number> = {
  * Rank every candidate for this route. Healthy first (fastest first, and
  * tool-proven before untested), then unknown, then the unusable rest.
  * The input order is the stable tie-break inside a tier.
+ *
+ * When preferCapability is true (High/Max runs), the strongest model wins
+ * inside a tier before latency does: the user pays for the best AI
+ * available, not the fastest answer. Health still decides first — a dead
+ * frontier model never outranks a healthy weaker one — and a provider
+ * that answers prose without tools is still demoted by the attempt loop.
  */
 export function rankProviders(
   candidates: ProviderCandidateInput[],
   health: Record<string, ProviderHealthInput>,
   routeClass: RouteClass,
   now: number = Date.now(),
+  preferCapability = false,
 ): RankedProvider[] {
   const needsTools = routeNeedsToolCalls(routeClass);
   return candidates
@@ -198,6 +261,11 @@ export function rankProviders(
     .sort((a, b) => {
       if (TIER_ORDER[a.tier] !== TIER_ORDER[b.tier]) {
         return TIER_ORDER[a.tier] - TIER_ORDER[b.tier];
+      }
+      // Inside a tier on High/Max: the strongest model wins before latency.
+      if (preferCapability) {
+        const cap = providerCapability(b.candidate.id) - providerCapability(a.candidate.id);
+        if (cap !== 0) return cap;
       }
       // Inside "healthy": a provider proven to call tools outranks an
       // untested one; then fastest wins; then the given order.
@@ -229,10 +297,18 @@ export function selectBestProvider(input: {
   health: Record<string, ProviderHealthInput>;
   now?: number;
   maxAttempts?: number;
+  /** High/Max: prefer the strongest healthy model over the fastest one. */
+  preferCapability?: boolean;
 }): BestProviderSelection {
   const now = input.now ?? Date.now();
   const maxAttempts = input.maxAttempts ?? MAX_BEST_PROVIDER_ATTEMPTS;
-  const ranked = rankProviders(input.candidates, input.health, input.routeClass, now);
+  const ranked = rankProviders(
+    input.candidates,
+    input.health,
+    input.routeClass,
+    now,
+    input.preferCapability ?? false,
+  );
   const selectable = ranked.filter((r) => r.selectable);
   const attempts = selectable.slice(0, maxAttempts).map((r) => r.id);
   const excluded = ranked
@@ -246,7 +322,7 @@ export function selectBestProvider(input: {
     excluded,
     noHealthyProvider: attempts.length === 0,
     reason: best
-      ? `best provider is ${best} (${ranked.find((r) => r.id === best)?.tier ?? "unknown"})`
+      ? `best provider is ${best} (${ranked.find((r) => r.id === best)?.tier ?? "unknown"}${input.preferCapability ? `, capability ${providerCapability(best)}` : ""})`
       : "no selectable provider: every configured provider is failed, cooling down, or cannot call tools",
   };
 }
