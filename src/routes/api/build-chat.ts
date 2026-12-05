@@ -66,7 +66,7 @@ import {
   NO_HEALTHY_PROVIDER_MESSAGE,
   type ProviderCandidateInput,
 } from "@/lib/best-provider.server";
-import { describeAiError, isTransientAiFailure, isUnsupportedToolsError, toFailKind } from "@/lib/ai-errors";
+import { describeAiError, isContextLengthError, isTransientAiFailure, isUnsupportedToolsError, toFailKind } from "@/lib/ai-errors";
 import { shouldRetryStreamFailure } from "@/lib/run-health";
 import { PHASE_LABEL, type AgentPhase } from "@/lib/agent-phase";
 import {
@@ -79,6 +79,9 @@ import {
   buildResearchQueryPrompt,
   parseResearchQueries,
   formatResearchForSystem,
+  trimResearchFindings,
+  estimateTextTokens,
+  TOOL_DEFINITION_TOKEN_ALLOWANCE,
   capabilityBlock,
   isResumeInstruction,
   buildResearchData,
@@ -5167,6 +5170,12 @@ export const Route = createFileRoute("/api/build-chat")({
             // without a thinking block.
             let thinkingText = "";
             let thinkingTokens = 0;
+            // The research section as appended to the system prompt, and
+            // the findings it was formatted from: the input-overflow
+            // relief below needs both to shrink the prompt on retry (see
+            // the prompt-fit comment in the research pass).
+            let promptResearchSection = "";
+            let promptResearchFindings: ResearchFinding[] = [];
             if (intent !== "conversation" && candidates.length > 0) {
               const thinkingLevel = normalizeReasoningLevel(body.reasoning);
               // A resume round already carries the first round's thinking
@@ -5251,7 +5260,14 @@ export const Route = createFileRoute("/api/build-chat")({
                 } catch {
                   /* stream closed — never fail a real build over UI */
                 }
-                system += `\n\n## Your thinking plan — follow it\n${thinkingText}`;
+                // NOT appended to the system prompt here: the prompt-fit
+                // step in the research pass sizes the FINAL prompt
+                // (base + thinking + research + capability block +
+                // messages + tools) and trims research — and, as a last
+                // resort, the thinking plan — before anything is
+                // appended. Appending now would re-introduce the
+                // 2026-12-05 overflow (the estimate never saw the
+                // thinking text it had just appended).
               }
               // ---- Research pass (High/Max only) ----
               // Low/Medium skip this entirely — normal behaviour. On High the
@@ -5327,8 +5343,64 @@ export const Route = createFileRoute("/api/build-chat")({
                     researchProviders.push(f.provider);
                   }
                 }
-                const researchSection = formatResearchForSystem(findings);
-                system += `\n\n${researchSection}`;
+                // ---- Prompt fit: size the FINAL prompt before sending --
+                // 2026-12-05 Max live test: the first run died at
+                // 24,001/24,000 tokens because the pre-flight estimate
+                // ran BEFORE thinking + research were appended and
+                // measured tools via JSON.stringify of zod objects
+                // (which drops their field definitions) — undercounting
+                // by ~12-15k tokens. Size the prompt as it will
+                // actually be sent (base + thinking + research +
+                // capability block + messages + a per-tool JSON-Schema
+                // allowance) and trim the research section — citations
+                // last — until it fits the 24k window with room left
+                // for the reply. The streamed research block below
+                // still shows everything found; the prompt carries what
+                // fits.
+                const capBlockText = capabilityBlock(thinkingLevel);
+                const fitReserve =
+                  body.reasoning === "expert" || body.reasoning === "max" ? 3000 : 1500;
+                const fitBudgetTokens = 24000 - fitReserve - 1000;
+                const fitOtherTokens =
+                  estimateTextTokens(
+                    system.length +
+                      (thinkingText
+                        ? `\n\n## Your thinking plan — follow it\n${thinkingText}`.length
+                        : 0) +
+                      (capBlockText ? `\n\n${capBlockText}`.length : 0) +
+                      JSON.stringify(modelMessages).length,
+                  ) +
+                  Object.keys(attemptTools).length * TOOL_DEFINITION_TOKEN_ALLOWANCE;
+                let fittedFindings = findings;
+                const fitResearchChars = Math.max(
+                  0,
+                  Math.floor(((fitBudgetTokens - fitOtherTokens) * 4) / 1.08),
+                );
+                fittedFindings = trimResearchFindings(findings, fitResearchChars);
+                if (fittedFindings !== findings) reliefTrail.push("research-trimmed");
+                // Last resort: the thinking plan itself is 12k chars.
+                // Halve it rather than send a prompt the provider will
+                // reject outright. The streamed thinking block above
+                // keeps the full plan for the user to read.
+                if (
+                  fitOtherTokens +
+                    estimateTextTokens(
+                      `\n\n${formatResearchForSystem(fittedFindings)}`.length,
+                    ) >
+                    fitBudgetTokens &&
+                  thinkingText.length > 4000
+                ) {
+                  thinkingText = thinkingText.slice(0, 4000);
+                  reliefTrail.push("thinking-trimmed");
+                }
+                promptResearchFindings = fittedFindings;
+                promptResearchSection = formatResearchForSystem(fittedFindings);
+                // The fitted prompt size, for the run summary (the
+                // pre-flight estimate above never saw thinking or
+                // research, so it is not the number to report).
+                estimatedPromptTokens =
+                  fitOtherTokens +
+                  estimateTextTokens(`\n\n${promptResearchSection}`.length);
                 // Stream the research as its own structured part: the
                 // client renders it as a second, dedicated Research block
                 // (real source URLs, or an explicit no-sources note).
@@ -5343,6 +5415,15 @@ export const Route = createFileRoute("/api/build-chat")({
                 } catch {
                   /* stream closed — never fail a real build over UI */
                 }
+              }
+              // Append the fitted pre-pass: the thinking plan, then the
+              // research section. Resume rounds skip this whole block —
+              // both already ride in the conversation history.
+              if (thinkingText) {
+                system += `\n\n## Your thinking plan — follow it\n${thinkingText}`;
+              }
+              if (promptResearchSection) {
+                system += `\n\n${promptResearchSection}`;
               }
               }
               // The capability contract for this level: research mandate,
@@ -5699,11 +5780,27 @@ export const Route = createFileRoute("/api/build-chat")({
                   continue;
                 }
               }
-              // A "too big" rejection is ours to fix, not the provider's: retry
-              // the same model with a smaller output budget, then with only the
-              // essential tools, before treating the run as failed.
-              const looksTooBig =
-                /max_tokens|max output|maximum.{0,20}token|too large|too many tokens|context.{0,12}(length|window)|exceed|413|payload/i.test(
+              // A "too big" rejection is ours to fix, not the provider's —
+              // but input-side and output-side overflows need OPPOSITE
+              // reliefs. An input-context overflow ("maximum context
+              // length is 24000 tokens... prompt contains at least 24001
+              // input tokens") cannot be fixed by shrinking the OUTPUT
+              // budget: the prompt itself is over the window. The old
+              // code did exactly that — retried the same model with a
+              // smaller output cap, failed identically, then broke the
+              // whole attempt loop before the essential-tools subset
+              // (the only relief that shrinks the prompt) was ever tried
+              // (2026-12-05 Max live test: first run dead ~90s after
+              // research, 24,001/24,000 tokens). For an input overflow,
+              // retry with prompt-shrinking reliefs instead: the
+              // essential-tools subset first (drops ~20 tool schemas),
+              // then a halved research section. The output-cap shrink
+              // below is output-side only (max_tokens), where it is the
+              // right fix.
+              const contextOverflow = isContextLengthError(lastFailRaw);
+              const looksOutputTooBig =
+                !contextOverflow &&
+                /max_tokens|max output|too large|too many tokens|413|payload/i.test(
                   lastFailRaw,
                 );
               // A "does not support tools" rejection is the same shape of
@@ -5714,38 +5811,7 @@ export const Route = createFileRoute("/api/build-chat")({
               // attempts on the same prompt shape and dies (2026-12-05
               // Max live test: first run dead ~90s after research).
               const looksUnsupportedTools = isUnsupportedToolsError(lastFailRaw);
-              if (looksTooBig && sizeReliefs < 4) {
-                // The provider told us exactly where the wall is: honour it and
-                // retry the same model with a budget that provably fits, rather
-                // than guessing a number and failing again.
-                const window = Number(
-                  /maximum context length is (\d+) tokens/i.exec(lastFailRaw)?.[1] ??
-                    /max_model_len=(\d+)/i.exec(lastFailRaw)?.[1] ??
-                    NaN,
-                );
-                const promptTokens = Number(
-                  /at least (\d+) input tokens/i.exec(lastFailRaw)?.[1] ??
-                    /contains at least (\d+) tokens/i.exec(lastFailRaw)?.[1] ??
-                    NaN,
-                );
-                const nextCap =
-                  Number.isFinite(window) && Number.isFinite(promptTokens)
-                    ? Math.max(1500, window - promptTokens - 800)
-                    : Math.max(1500, Math.floor(outputCap / 2));
-                if (nextCap >= outputCap) {
-                  // The provider's own numbers beat our estimate; if they still
-                  // do not fit, this model simply cannot take this prompt.
-                  reliefTrail.push(`no-room:${nextCap}>=${outputCap}`);
-                  break;
-                }
-                outputCap = nextCap;
-                sizeReliefs += 1;
-                reliefTrail.push(`cap:${outputCap}`);
-                attempt -= 1;
-                continue;
-              }
-              if ((looksTooBig || looksUnsupportedTools) && !toolsReliefUsed) {
-                toolsReliefUsed = true;
+              const essentialSubset = (): typeof tools | null => {
                 const ESSENTIAL = [
                   "review_brief",
                   "propose_plan",
@@ -5763,7 +5829,64 @@ export const Route = createFileRoute("/api/build-chat")({
                     ESSENTIAL.includes(name),
                   ),
                 ) as typeof tools;
-                if (Object.keys(subset).length > 0) {
+                return Object.keys(subset).length > 0 ? subset : null;
+              };
+              if (contextOverflow && !toolsReliefUsed) {
+                const subset = essentialSubset();
+                if (subset) {
+                  toolsReliefUsed = true;
+                  attemptTools = subset;
+                  attempt -= 1;
+                  continue;
+                }
+              }
+              if (contextOverflow && promptResearchSection) {
+                // Halve the research section in the prompt and retry the
+                // same model: each trim strictly shrinks it (snippets,
+                // then answers, then results, then whole findings), so
+                // this terminates — when it can shrink no further, fall
+                // through to the next candidate, which may have a bigger
+                // window.
+                const trimmed = trimResearchFindings(
+                  promptResearchFindings,
+                  Math.max(0, Math.floor(promptResearchSection.length / 2)),
+                );
+                const nextSection = formatResearchForSystem(trimmed);
+                if (nextSection.length < promptResearchSection.length) {
+                  system = system.replace(promptResearchSection, nextSection);
+                  promptResearchSection = nextSection;
+                  promptResearchFindings = trimmed;
+                  reliefTrail.push("research-trimmed");
+                  attempt -= 1;
+                  continue;
+                }
+              }
+              if (looksOutputTooBig && sizeReliefs < 4) {
+                // The provider told us exactly where the wall is: honour it and
+                // retry the same model with a budget that provably fits, rather
+                // than guessing a number and failing again.
+                const window = contextOverflow?.window ?? NaN;
+                const promptTokens = contextOverflow?.promptTokens ?? NaN;
+                const nextCap =
+                  Number.isFinite(window) && Number.isFinite(promptTokens)
+                    ? Math.max(1500, window - promptTokens - 800)
+                    : Math.max(1500, Math.floor(outputCap / 2));
+                if (nextCap >= outputCap) {
+                  // The provider's own numbers beat our estimate; if they still
+                  // do not fit, this model simply cannot take this prompt.
+                  reliefTrail.push(`no-room:${nextCap}>=${outputCap}`);
+                  break;
+                }
+                outputCap = nextCap;
+                sizeReliefs += 1;
+                reliefTrail.push(`cap:${outputCap}`);
+                attempt -= 1;
+                continue;
+              }
+              if ((looksOutputTooBig || looksUnsupportedTools) && !toolsReliefUsed) {
+                const subset = essentialSubset();
+                if (subset) {
+                  toolsReliefUsed = true;
                   attemptTools = subset;
                   attempt -= 1;
                   continue;

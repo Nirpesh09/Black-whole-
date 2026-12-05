@@ -306,6 +306,63 @@ export function formatResearchForSystem(
   return lines.join("\n");
 }
 
+/** Token estimate for prompt text: chars/4, padded 8% — the same estimator
+ *  build-chat's pre-flight uses. Real tokenizers came out ~8% denser than
+ *  chars/4 on this prompt, so the pad is load-bearing, not cosmetic. */
+export function estimateTextTokens(chars: number): number {
+  return Math.ceil((Math.max(0, chars) / 4) * 1.08);
+}
+
+/** Conservative per-tool allowance (tokens) for the tool definitions the
+ *  provider receives as JSON Schema. build-chat's pre-flight used to
+ *  measure tools with JSON.stringify of the zod-backed tool objects —
+ *  but zod v3 stores a schema's shape as a lazy function, which
+ *  JSON.stringify drops, so the measured size is roughly half the JSON
+ *  Schema the provider actually tokenizes (verified: a 3-field tool
+ *  serializes to ~314 chars while its JSON Schema is ~600-900). A
+ *  typical tool's schema is 400-2,500 chars (100-600 tokens); 300/tool
+ *  keeps the estimate honest without starving the reply budget. */
+export const TOOL_DEFINITION_TOKEN_ALLOWANCE = 300;
+
+/**
+ * Shrink research findings to fit a char budget, preserving citations
+ * longest: drop snippets first (the bulky prose), then answers, then cap
+ * results per query at 3, then drop whole findings from the end — keeping
+ * at least one. Titles + URLs (the citable facts) are the last thing to
+ * go. Pure: the caller formats the trimmed findings with
+ * formatResearchForSystem. Already under budget returns the input
+ * unchanged (same reference).
+ *
+ * (2026-12-05 Max live test: the full Max research section is ~20-28k
+ * chars — ~5,000-6,900 tokens — and the pre-flight estimate never saw
+ * it, so the first run died at 24,001/24,000 tokens. Trimming snippets
+ * alone frees ~80% of the section while keeping every source citable.)
+ */
+export function trimResearchFindings(
+  findings: ResearchFinding[],
+  maxChars: number,
+): ResearchFinding[] {
+  const size = (fs: ResearchFinding[]) => formatResearchForSystem(fs).length;
+  if (size(findings) <= maxChars) return findings;
+  // 1. Drop snippets — the bulk of the section, and the least citable part.
+  let trimmed: ResearchFinding[] = findings.map((f) => ({
+    ...f,
+    results: f.results.map((r) => ({ ...r, snippet: "" })),
+  }));
+  if (size(trimmed) <= maxChars) return trimmed;
+  // 2. Drop answers.
+  trimmed = trimmed.map((f) => ({ ...f, answer: null }));
+  if (size(trimmed) <= maxChars) return trimmed;
+  // 3. Cap results per query at 3.
+  trimmed = trimmed.map((f) => ({ ...f, results: f.results.slice(0, 3) }));
+  if (size(trimmed) <= maxChars) return trimmed;
+  // 4. Drop whole findings from the end, keeping at least one.
+  while (trimmed.length > 1 && size(trimmed) > maxChars) {
+    trimmed = trimmed.slice(0, -1);
+  }
+  return trimmed;
+}
+
 /** The capability block appended to the run's system prompt on High/Max. Empty on Low/Medium — normal behaviour there. */
 export function capabilityBlock(level: ReasoningLevel): string {
   if (level !== "expert" && level !== "max") return "";

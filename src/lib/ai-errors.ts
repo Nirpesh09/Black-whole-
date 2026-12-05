@@ -114,6 +114,60 @@ export function isUnsupportedToolsError(raw: string): boolean {
 }
 
 /**
+ * Is this failure the provider saying the INPUT prompt itself exceeds the
+ * model's context window ("maximum context length is 24000 tokens...
+ * your prompt contains at least 24001 input tokens")? This is an
+ * input-side overflow, not an output-side max_tokens rejection: shrinking
+ * the output budget cannot help, because the prompt is what overflows —
+ * only prompt-shrinking reliefs (essential-tools subset, trimmed
+ * research) can save the attempt. Parses the window and the input-token
+ * count the provider reports, so the relief can decide whether any room
+ * is left at all. Returns null when the text carries no context-length
+ * evidence (the raw is often a nested JSON string — "AiError: AiError:
+ * {\"error\":{\"message\":\"This model's maximum context length...\"}}" —
+ * so the patterns match on the joined text, not a parsed object).
+ *
+ * (2026-12-05 Max live test, diag on: the first run died ~90s after
+ * research on exactly this shape — 24,001 input tokens against a 24,000
+ * window, one token over — and the old "too big" relief burned both
+ * attempts on an output-cap shrink that could never fix an input
+ * overflow, then broke the loop before the tools-subset relief was ever
+ * tried.)
+ */
+export function isContextLengthError(
+  raw: string,
+): { window: number | null; promptTokens: number | null } | null {
+  const text = String(raw ?? "");
+  const window = Number(
+    /maximum context length is (\d+) tokens/i.exec(text)?.[1] ??
+      /max_model_len\s*=\s*(\d+)/i.exec(text)?.[1] ??
+      NaN,
+  );
+  if (Number.isFinite(window)) {
+    const promptTokens = Number(
+      /at least (\d+) input tokens/i.exec(text)?.[1] ??
+        /contains at least (\d+) tokens/i.exec(text)?.[1] ??
+        NaN,
+    );
+    return {
+      window,
+      promptTokens: Number.isFinite(promptTokens) ? promptTokens : null,
+    };
+  }
+  // Looser phrasing with no numbers ("context length exceeded", "prompt
+  // is too long"): still an input-side overflow — the prompt-shrinking
+  // reliefs apply even though the exact window is unknown.
+  if (
+    /context (length|window).{0,30}(exceed|too (large|long|many)|over ?limit)|prompt (is )?too (large|long)|input tokens? exceed/i.test(
+      text,
+    )
+  ) {
+    return { window: null, promptTokens: null };
+  }
+  return null;
+}
+
+/**
  * Map a classified AI failure to the durable health kind build-chat records
  * against the provider. "dead" is new: a provider that answered "unknown
  * model" / 404 is permanently unusable for that model id — the run must
@@ -218,7 +272,19 @@ export function describeAiError(err: unknown, modelId?: string): AiFailure {
         "The requested model is unavailable right now. Please try again, or use Auto.",
     };
   }
-  if (status === 401 || status === 403 || /unauthorized|invalid api key/i.test(raw)) {
+  // A provider refusing the key itself ("access denied" /
+  // "permission_denied" — 2026-12-05 Max live test: TeraCompute answered
+  // "access denied", type permission_error, code
+  // provider_permission_denied) will never serve this key/model by
+  // waiting, so it gets the auth 24h exclusion like a bad key. The
+  // status does not always survive the SDK's RetryError wrapper, so the
+  // wording has to match too — without it the failure falls through to
+  // "unknown" and the same dead provider is re-picked immediately.
+  if (
+    status === 401 ||
+    status === 403 ||
+    /unauthorized|invalid api key|permission[_ ]denied|access denied|forbidden/i.test(raw)
+  ) {
     return {
       status,
       kind: "auth",

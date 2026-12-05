@@ -34,7 +34,7 @@ import {
   CLASS_LEDGER_REASONS,
 } from "@/lib/credits.server";
 import { meterRunUsage } from "@/lib/usage-meter.server";
-import { isCompleteBuildRun, isTerminalBuildReport } from "@/lib/agent-build-completion";
+import { isCompleteBuildRun, isEvidenceCompleteRun, isTerminalBuildReport } from "@/lib/agent-build-completion";
 import {
   categorizeRunFailure,
   nextNoProgressRounds,
@@ -755,6 +755,24 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
     // A clean final report with terminal tasks can honestly describe blockers
     // or failed checks. Do not nudge it past the tool's stop-and-report limit.
     if (isTerminalBuildReport(prevTasks, lastSummary?.checksOk)) return true;
+    // Evidence finish: the build is provably done from server-computed
+    // facts (checks passed, files on disk, work landed this run) even
+    // when the model never closed its task list — the model builds
+    // everything in one build_website call and posts "Done" prose
+    // without ever calling update_tasks again, so prevTasks stays 0/5
+    // forever and the open-tasks check below can never pass (2026-12-05
+    // Max live test). See isEvidenceCompleteRun: a failed task still
+    // blocks it, and a run that wrote nothing can never satisfy it.
+    if (
+      isEvidenceCompleteRun({
+        checksOk: lastSummary?.checksOk,
+        projectFiles: lastSummary?.projectFiles,
+        filesChanged: lastSummary?.filesChanged,
+        tasks: prevTasks,
+      })
+    ) {
+      return true;
+    }
     const openTasks = prevTasks.some((task) => ["running", "pending"].includes(task.status));
     return !isEmptyBuildSummary() && !openTasks && progress.needsBuildCheck !== true;
   };
@@ -1192,6 +1210,16 @@ The previous attempt failed because every AI provider was temporarily out of cap
           tasks: prevTasks,
           checksOk: lastSummary?.checksOk,
           projectFiles: lastSummary?.projectFiles,
+        }) ||
+        // Same finish on server evidence alone: the model may never have
+        // closed its tasks (see the canFinish evidence check above), so
+        // a transient failure after the build is done must still finish
+        // the run instead of retrying it into another research loop.
+        isEvidenceCompleteRun({
+          checksOk: lastSummary?.checksOk,
+          projectFiles: lastSummary?.projectFiles,
+          filesChanged: lastSummary?.filesChanged,
+          tasks: prevTasks,
         })
       ) {
         pushLine("✓ Run complete — every planned task is done");
@@ -1307,6 +1335,12 @@ The previous attempt failed for a temporary reason (the AI service was busy or t
         tasks: prevTasks,
         checksOk: lastSummary?.checksOk,
         projectFiles: lastSummary?.projectFiles,
+      }) ||
+      isEvidenceCompleteRun({
+        checksOk: lastSummary?.checksOk,
+        projectFiles: lastSummary?.projectFiles,
+        filesChanged: lastSummary?.filesChanged,
+        tasks: prevTasks,
       })
     ) {
       pushLine("✓ Run complete");

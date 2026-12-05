@@ -39,3 +39,42 @@ export function isCompleteBuildRun(input: {
   if (input.checksOk !== true) return false;
   return Array.isArray(input.projectFiles) && input.projectFiles.length > 0;
 }
+
+/**
+ * The build is provably done from server-computed evidence alone — no
+ * model-reported task list required. This is the finish the
+ * model-reported rules cannot reach: the model creates its plan with
+ * update_tasks (5 tasks, all pending) and then does the whole build in
+ * one build_website call, so it posts "Done" prose without ever calling
+ * update_tasks again — prevTasks stays 0/5 forever, canFinish() stays
+ * false forever, the drain nudges, the model answers prose with no tool
+ * calls, and the run dies on "no healthy provider" (2026-12-05 Max
+ * live test: tasks 0/5 from start to end, agent posted "Done. Here's
+ * what was built and verified.", checks passed, 4 files on disk — yet
+ * the run looped into round 2 and failed).
+ *
+ * The evidence is all server-side, never model-reported: checksOk must
+ * be a real `true` (the final audit re-runs the checks on High/Max, so
+ * a clean round carries a real verdict — null means no check ever ran);
+ * projectFiles must be the latest summary's file list, non-empty; and
+ * filesChanged must be non-empty, so a run that wrote nothing can never
+ * finish this way (the Spider-Verse protection: an empty project still
+ * fails honestly). A task the model marked "failed" blocks the finish —
+ * a failed task means something went wrong, and finishing over it would
+ * hide the failure. An empty task list does not block it: a run whose
+ * model never created a plan is still done when the files and the
+ * checks prove it.
+ */
+export function isEvidenceCompleteRun(input: {
+  checksOk: unknown;
+  projectFiles: unknown;
+  filesChanged: unknown;
+  tasks?: ReadonlyArray<{ status: string }>;
+}): boolean {
+  if (input.checksOk !== true) return false;
+  if (!Array.isArray(input.projectFiles) || input.projectFiles.length === 0) return false;
+  if (!Array.isArray(input.filesChanged) || input.filesChanged.length === 0) return false;
+  const tasks = input.tasks ?? [];
+  if (tasks.some((t) => t.status === "failed")) return false;
+  return true;
+}
