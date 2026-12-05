@@ -380,18 +380,25 @@ export function capabilityBlock(level: ReasoningLevel): string {
 }
 
 // ─── Resume detection ─────────────────────────────────────────────────────
-// The drain resumes a run in two ways, and both prepend an instruction
+// The drain resumes a run in three ways, and all prepend an instruction
 // instead of a user message: the continuation nudge ("Continue the task
-// you were given...") and the guardian resume ("[Continuing an interrupted
-// run..."). A round whose last user text is one of those is a RESUME round,
-// not a fresh turn: the thinking plan and the research findings from the
-// first round are already in the conversation history, so re-running the
-// thinking + research pre-pass would only burn minutes of the round's
-// stream budget and re-stream the same blocks. And such an instruction
-// must never be persisted as a user chat message.
+// you were given..."), the guardian resume ("[Continuing an interrupted
+// run..."), and the follow-up chip the workspace offers after a failed run
+// ("Continue from where it stopped"). A round whose last user text is one
+// of those is a RESUME round, not a fresh turn: the thinking plan and the
+// research findings from the first round are already in the conversation
+// history, so re-running the thinking + research pre-pass would only burn
+// minutes of the round's stream budget and re-stream the same blocks. And
+// such an instruction must never be persisted as a user chat message.
+// The chip text was missing here (2026-12-05 Max live test): the retried
+// run re-ran the thinking + research pre-pass on the content-free chip
+// text, so the thinking model concluded it had "no prior context" and the
+// query-gen model invented off-topic queries ("React Code Splitting and
+// Lazy Loading Best Practices (2026)") for a scooter landing page.
 export const RESUME_MARKERS = [
   "Continue the task you were given",
   "[Continuing an interrupted run",
+  "Continue from where it stopped",
 ] as const;
 
 export function isResumeInstruction(text: string): boolean {
@@ -442,6 +449,110 @@ export function buildResearchData(
       results: f.results.map((r) => ({ title: r.title, url: r.url, snippet: r.snippet })),
     })),
   };
+}
+
+/**
+ * Live research already in this conversation's history, for the CURRENT
+ * request — or null when there is none to reuse.
+ *
+ * A retry (regenerate) re-runs the forced research pre-pass with the
+ * ORIGINAL prompt, which is not a resume instruction — but the first run
+ * already produced 30 real sources, persisted as a data-research part on
+ * its error message. Re-running query-gen + searches burns minutes and
+ * can return different (or zero) sources for the same request; reuse the
+ * history's sources instead (2026-12-05 Max live test: the retry
+ * re-researched and got a wrong-topic block).
+ *
+ * Only research produced FOR the current request counts: the findings
+ * must sit in an assistant message AFTER the last user message carrying
+ * a real prompt (not a resume/continue instruction). Research from an
+ * earlier, different request in the same project — before the latest
+ * prompt — is never reused. Findings are validated field by field;
+ * malformed findings/results are dropped, never repaired, and at least
+ * one finding with at least one real result (title + URL) is required.
+ */
+export function existingResearchFromMessages(messages: unknown[]): {
+  findings: ResearchFinding[];
+  queries: string[];
+} | null {
+  const list = Array.isArray(messages) ? messages : [];
+  const userText = (m: unknown): string => {
+    if (!m || typeof m !== "object") return "";
+    const msg = m as { role?: unknown; content?: unknown; parts?: unknown };
+    if (msg.role !== "user") return "";
+    if (typeof msg.content === "string") return msg.content;
+    if (Array.isArray(msg.parts)) {
+      return msg.parts
+        .filter(
+          (p): p is { type?: unknown; text?: unknown } =>
+            !!p && typeof p === "object" && (p as { type?: unknown }).type === "text",
+        )
+        .map((p) => (typeof p.text === "string" ? p.text : ""))
+        .join(" ");
+    }
+    return "";
+  };
+  // Index of the last user message carrying a real prompt.
+  let lastPromptIdx = -1;
+  for (let i = list.length - 1; i >= 0; i--) {
+    const text = userText(list[i]);
+    if (text.trim() && !isResumeInstruction(text)) {
+      lastPromptIdx = i;
+      break;
+    }
+  }
+  if (lastPromptIdx < 0) return null;
+  const cleanResult = (r: unknown): ResearchFinding["results"][number] | null => {
+    if (!r || typeof r !== "object") return null;
+    const rec = r as { title?: unknown; url?: unknown; snippet?: unknown };
+    if (typeof rec.title !== "string" || typeof rec.url !== "string") return null;
+    if (!rec.title.trim() || !rec.url.trim()) return null;
+    return {
+      title: rec.title,
+      url: rec.url,
+      snippet: typeof rec.snippet === "string" ? rec.snippet : "",
+    };
+  };
+  // Latest data-research part after the current prompt, newest first.
+  for (let i = list.length - 1; i > lastPromptIdx; i--) {
+    const m = list[i] as { role?: unknown; parts?: unknown } | null;
+    if (!m || typeof m !== "object" || m.role !== "assistant") continue;
+    if (!Array.isArray(m.parts)) continue;
+    for (let j = m.parts.length - 1; j >= 0; j--) {
+      const p = m.parts[j] as { type?: unknown; data?: unknown } | null;
+      if (!p || typeof p !== "object" || p.type !== "data-research") continue;
+      const data = p.data as {
+        sourcesFound?: unknown;
+        queries?: unknown;
+        findings?: unknown;
+      } | null;
+      if (!data || typeof data !== "object" || data.sourcesFound !== true) continue;
+      if (!Array.isArray(data.findings)) continue;
+      const findings: ResearchFinding[] = [];
+      for (const f of data.findings) {
+        if (!f || typeof f !== "object") continue;
+        const rec = f as { query?: unknown; provider?: unknown; answer?: unknown; results?: unknown };
+        if (typeof rec.query !== "string" || !rec.query.trim()) continue;
+        if (!Array.isArray(rec.results)) continue;
+        const results = rec.results
+          .map(cleanResult)
+          .filter((r): r is ResearchFinding["results"][number] => r !== null);
+        if (results.length === 0) continue;
+        findings.push({
+          query: rec.query,
+          provider: typeof rec.provider === "string" ? rec.provider : "unknown",
+          answer: typeof rec.answer === "string" ? rec.answer : null,
+          results,
+        });
+      }
+      if (findings.length === 0) continue;
+      const queries = (Array.isArray(data.queries) ? data.queries : [])
+        .filter((q): q is string => typeof q === "string" && q.trim().length > 0)
+        .slice(0, 10);
+      return { findings, queries };
+    }
+  }
+  return null;
 }
 
 // ─── User-message persistence ─────────────────────────────────────────────

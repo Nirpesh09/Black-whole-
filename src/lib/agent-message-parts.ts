@@ -72,3 +72,39 @@ export function newlyTouchedFiles(
   }
   return out;
 }
+
+/**
+ * Parts of an ERRORED invocation's assistant message worth persisting to
+ * history — the retry's evidence that work already happened.
+ *
+ * build-chat's onFinish error branch used to keep ONLY data-research +
+ * reasoning parts, dropping every tool-* part on ANY invocation ending in
+ * error/retry. A round that wrote files and then died on a stream error
+ * therefore left NO file-write evidence in history: the retry's messages
+ * showed the prompt + error notices + research, but no build_website /
+ * write_file calls — so the retried run's own thinking concluded it had
+ * "no prior context or partial" work and re-did 30 research rounds + 15
+ * file reads (2026-12-05 Max live test). Worse, the stripped error
+ * message is then a BARE failure notice, which compactAgentHistory drops
+ * from the model-visible history entirely (isFailureNotice) — the research
+ * riding on it went too.
+ *
+ * Only COMPLETED tool calls are kept (state output-available /
+ * output-error) — the same rule the client applies when sending
+ * (withoutDanglingToolCalls): a call whose output never arrived proves
+ * nothing and would render as a stuck step. Completed calls survive
+ * compaction (hasNonText: a tool-* part is not text and not data-*, so
+ * the message is no longer a bare failure notice), and the server-side
+ * sanitizers (sanitizeHistory / pairToolCalls) drop any dangling halves
+ * at model-message conversion, so persisting them is safe.
+ */
+export function keepErrorHistoryParts(parts: AnyPart[]): AnyPart[] {
+  return (parts ?? []).filter((p) => {
+    if (!p || typeof p.type !== "string") return false;
+    if (p.type === "data-research" || p.type === "reasoning") return true;
+    if (p.type.startsWith("tool-")) {
+      return p.state === "output-available" || p.state === "output-error";
+    }
+    return false;
+  });
+}

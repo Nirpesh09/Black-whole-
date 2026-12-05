@@ -374,6 +374,46 @@ export function sanitizeUserText(text: string, maxLen = 300): string {
     .slice(0, maxLen);
 }
 
+/**
+ * The raw provider text behind a failure, for diagnostics (?diag=1).
+ * The SDK wraps failures (RetryError / AiError JSON-string bodies), so the
+ * useful text is the nested responseBody plus the error message itself.
+ * Capped at 600 chars; never shown unless the owner asked for diagnostics,
+ * and always passed through sanitizeUserText before it reaches a record.
+ * The stream-error handler inside the attempt loop built this inline; the
+ * outer stream onError below never built it at all, so a failure reaching
+ * the outer handler produced a generic "Agent chat failed" with an EMPTY
+ * failDetail even with ?diag=1 (2026-12-05 Max live test) — the one error
+ * path that recorded nothing about what actually failed.
+ */
+export function rawFailureText(error: unknown): string {
+  return [
+    typeof (error as { responseBody?: unknown })?.responseBody === "string"
+      ? String((error as { responseBody?: string }).responseBody)
+      : "",
+    error instanceof Error ? error.message : String(error ?? ""),
+  ]
+    .filter(Boolean)
+    .join(" ")
+    .slice(0, 600);
+}
+
+/**
+ * The terminal error for a run that died AFTER its transient retries ran
+ * out. The drain's retry signal used to carry only {message}, so the
+ * exhaustion path settled the run failed with the bare generic message
+ * ("Agent chat failed, try again later.") and no raw cause — even though
+ * build-chat had the raw text on every one of those failures (2026-12-05
+ * Max live test: two visible "retrying from where it stopped" flashes,
+ * then a stop with no provider/status/raw error anywhere). The raw text
+ * rides the retry signal now; this appends it, sanitized, when present.
+ */
+export function terminalRetryError(message: string, failDetail?: string | null): string {
+  const raw = typeof failDetail === "string" ? failDetail.trim() : "";
+  if (!raw) return message;
+  return `${message} — raw: ${sanitizeUserText(raw, 200)}`;
+}
+
 /** Rethrows as a plain Error whose message is user-readable. */
 export function throwDescribedAiError(err: unknown, modelId?: string): never {
   throw new Error(describeAiError(err, modelId).message);

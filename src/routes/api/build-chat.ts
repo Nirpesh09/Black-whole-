@@ -66,8 +66,9 @@ import {
   NO_HEALTHY_PROVIDER_MESSAGE,
   type ProviderCandidateInput,
 } from "@/lib/best-provider.server";
-import { describeAiError, isContextLengthError, isTransientAiFailure, isUnsupportedToolsError, toFailKind } from "@/lib/ai-errors";
+import { describeAiError, isContextLengthError, isTransientAiFailure, isUnsupportedToolsError, rawFailureText, toFailKind } from "@/lib/ai-errors";
 import { allowedToolsAfterVerification, shouldRetryStreamFailure } from "@/lib/run-health";
+import { keepErrorHistoryParts } from "@/lib/agent-message-parts";
 import { PHASE_LABEL, type AgentPhase } from "@/lib/agent-phase";
 import {
   buildThinkingPrompt,
@@ -85,6 +86,7 @@ import {
   capabilityBlock,
   isResumeInstruction,
   buildResearchData,
+  existingResearchFromMessages,
   shouldPersistUserMessage,
   type ResearchFinding,
 } from "@/lib/reasoning-effort";
@@ -5317,6 +5319,29 @@ export const Route = createFileRoute("/api/build-chat")({
               const runCaps = capabilityConfig(thinkingLevel);
               if (runCaps.researchQueries > 0) {
                 let queries: string[] = [];
+                let findings: ResearchFinding[] | null = null;
+                // A retry (regenerate) re-runs this pre-pass with the
+                // ORIGINAL prompt, which is not a resume instruction — but
+                // the first run already produced live sources, persisted
+                // as a data-research part on its error message. Reusing
+                // them beats re-running query-gen + searches for the same
+                // request (2026-12-05 Max live test: the retry
+                // re-researched and got a wrong-topic block). Reused
+                // sources cost no new searches, so researchCallCount
+                // stays 0 — only searches that returned real results
+                // are metered. When there is nothing to reuse, the
+                // query-gen + search path below runs as before.
+                const reused = existingResearchFromMessages(messages);
+                if (reused) {
+                  queries = reused.queries;
+                  findings = reused.findings;
+                  for (const f of findings) {
+                    if (!researchProviders.includes(f.provider)) {
+                      researchProviders.push(f.provider);
+                    }
+                  }
+                }
+                if (!findings) {
                 for (const qModelId of candidates.slice(0, 2)) {
                   try {
                     const qProvider = getModelProvider(qModelId);
@@ -5365,7 +5390,7 @@ export const Route = createFileRoute("/api/build-chat")({
                 // and reported "no live sources" with no search ever
                 // attempted when query-gen was slow).
                 const { runResearchQueries } = await import("@/lib/research.server");
-                const findings: ResearchFinding[] = await runResearchQueries(
+                findings = await runResearchQueries(
                   queries,
                   runCaps.researchMaxResults,
                 );
@@ -5374,6 +5399,7 @@ export const Route = createFileRoute("/api/build-chat")({
                   if (!researchProviders.includes(f.provider)) {
                     researchProviders.push(f.provider);
                   }
+                }
                 }
                 // ---- Prompt fit: size the FINAL prompt before sending --
                 // 2026-12-05 Max live test: the first run died at
@@ -5615,15 +5641,7 @@ export const Route = createFileRoute("/api/build-chat")({
                         ? fableFailureMessage(attemptModelId, failure.message)
                         : failure.message;
                       lastFailStatus = failure.status;
-                      lastFailRaw = [
-                        typeof (error as { responseBody?: unknown })?.responseBody === "string"
-                          ? String((error as { responseBody?: string }).responseBody)
-                          : "",
-                        error instanceof Error ? error.message : String(error ?? ""),
-                      ]
-                        .filter(Boolean)
-                        .join(" ")
-                        .slice(0, 600);
+                      lastFailRaw = rawFailureText(error);
                       transientFailure = isTransientAiFailure(
                         failure,
                         error instanceof Error ? error.message : String(error ?? ""),
@@ -6049,9 +6067,20 @@ export const Route = createFileRoute("/api/build-chat")({
                 // on and retries into another research loop (2026-12-05
                 // Max live test: verified at ~5m29s, then looped).
                 if (runDiffs.size > 0) await writeEvidenceSummary();
+                // The raw failure text rides the retry signal too — the
+                // drain's retry signal used to carry only {message}, so
+                // when the transient retries ran out the run settled
+                // failed with the bare generic message and no raw cause,
+                // even though every one of those failures had raw text
+                // here (2026-12-05 Max live test: two visible retries,
+                // then a stop with no provider/status/raw error anywhere).
                 writer.write({
                   type: "data-run-retry",
-                  data: { message: streamErrorMessage, at: Date.now() },
+                  data: {
+                    message: streamErrorMessage,
+                    failDetail: diagRequested ? lastFailRaw.slice(0, 300) : null,
+                    at: Date.now(),
+                  },
                 });
               } else {
                 // The raw failure text rides along ONLY when the owner
@@ -6228,9 +6257,24 @@ export const Route = createFileRoute("/api/build-chat")({
           },
           onError: (error: unknown) => {
             noteProviderFailure(modelId);
-            const described = describeAiError(error, modelId).message;
-            streamErrorMessage = described;
-            return described;
+            // The outer stream error used to be the ONE error path that
+            // recorded nothing about the failure: every inner path sets
+            // lastFailRaw (getModelProvider catch, stream onError, attempt
+            // catch), but this one set only streamErrorMessage — so a
+            // failure reaching here produced a generic "Agent chat failed"
+            // with an EMPTY failDetail even with ?diag=1, and the next
+            // failure of the same kind was undiagnosable from the client
+            // (2026-12-05 Max live test). Record the raw text like the
+            // inner paths do: onFinish persists it as failDetail when
+            // diagnostics were requested. The attempt-scoped flags
+            // (lastFailKind / transientFailure) live inside execute and
+            // are out of scope here; lastFailRaw / lastFailStatus are
+            // declared in this scope, so they carry the diagnosis.
+            const described = describeAiError(error, modelId);
+            lastFailRaw = rawFailureText(error);
+            lastFailStatus = described.status ?? lastFailStatus;
+            streamErrorMessage = described.message;
+            return described.message;
           },
           onFinish: async ({
             responseMessage,
@@ -6299,10 +6343,18 @@ export const Route = createFileRoute("/api/build-chat")({
                 // these the research block and thinking vanish the moment
                 // the run fails — exactly why the 2026-12-05 Max re-test
                 // showed no research block at all after dying at startup.
+                // Also keep COMPLETED tool calls (keepErrorHistoryParts):
+                // the old filter dropped every tool-* part on error
+                // rounds, so a round that wrote files and then died left
+                // no file-write evidence in history — the retry's
+                // thinking concluded it had "no prior context or
+                // partial" work and re-did the research + reads. A
+                // dangling call (no output) is still dropped: it proves
+                // nothing and would render as a stuck step.
                 // The raw failure text rides along only when the owner
                 // asked for diagnostics (?diag=1).
-                const keptParts = ((responseMessage?.parts ?? []) as Array<{ type?: string }>).filter(
-                  (p) => p?.type === "data-research" || p?.type === "reasoning",
+                const keptParts = keepErrorHistoryParts(
+                  (responseMessage?.parts ?? []) as Array<{ type?: string }>,
                 );
                 await supabase.from("messages").insert({
                   project_id: projectId,

@@ -17,7 +17,7 @@ import {
   formatProgressSummary,
   formatFinalSummary,
 } from "@/lib/agent-runs.server";
-import { sanitizeUserText } from "@/lib/ai-errors";
+import { sanitizeUserText, terminalRetryError } from "@/lib/ai-errors";
 import {
   derivedGuardianSecret,
   drainGuardianSecret,
@@ -631,7 +631,7 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
   let summaryRepairPasses = 0;
   let runError: string | null = null;
   /** Temporary failure that ended the round — retryable, never fatal by itself. */
-  let retrySignal: { message: string } | null = null;
+  let retrySignal: { message: string; failDetail?: string | null } | null = null;
   let transientRetries = 0;
 
   const pushLine = (line: string) => {
@@ -1132,9 +1132,15 @@ The previous attempt failed because every AI provider was temporarily out of cap
             }
           }
           if (evt?.type === "data-run-retry") {
-            const d = (evt.data ?? {}) as { message?: string };
+            const d = (evt.data ?? {}) as { message?: string; failDetail?: string | null };
             retrySignal = {
               message: sanitizeUserText(String(d.message ?? "The AI service is busy"), 500),
+              // The raw failure text rides the retry signal (build-chat
+              // attaches it when ?diag=1): without it, a run that dies
+              // after its transient retries run out settles failed with
+              // the bare generic message and no cause — the 2026-12-05
+              // Max live test ended exactly that way.
+              failDetail: typeof d.failDetail === "string" ? d.failDetail : null,
             };
           }
           // Track files the agent starts writing/editing for done/left summaries,
@@ -1297,7 +1303,10 @@ The previous attempt failed for a temporary reason (the AI service was busy or t
       }
       // Out of retries: fall through and let the normal terminal logic settle
       // the run honestly (failed with the real reason, never silently complete).
-      if (retrySignal) runError = retrySignal.message;
+      // The raw cause rides along when the retry signal carried it (?diag=1):
+      // without it the run ends on the bare generic message even though
+      // build-chat had the raw text on every one of those failures.
+      if (retrySignal) runError = terminalRetryError(retrySignal.message, retrySignal.failDetail);
     }
 
     const totalNudges = (progress.totalNudges as number | undefined) ?? 0;
