@@ -205,14 +205,17 @@ type ProviderState = {
   /**
    * What the last failure was, when ok is false. An "auth" failure (bad /
    * revoked key) never heals on its own, so the selector excludes the
-   * provider for 24h; a "request" failure (unknown model / bad request
-   * shape) means this provider cannot serve this kind of request; a
-   * "capacity" failure (provider out of credits / rate-limited /
+   * provider for 24h; a "dead" failure (the backend answered 404 /
+   * "unknown model" for this model id) is equally permanent — that model
+   * will not start existing on that provider by waiting, so the selector
+   * excludes it for 24h too; a "request" failure (unknown model / bad
+   * request shape) means this provider cannot serve this kind of request;
+   * a "capacity" failure (provider out of credits / rate-limited /
    * overloaded — 402/429/5xx) is transient, so the provider is excluded
    * only for minutes and the run re-selects a different healthy backup
    * in the same run; any other failure is stale after 10 minutes.
    */
-  failKind?: "auth" | "request" | "capacity" | "other";
+  failKind?: "auth" | "request" | "capacity" | "dead" | "other";
 };
 
 const health = new Map<string, ProviderState>();
@@ -289,6 +292,9 @@ function healthRank(modeId: string): number {
 /** An auth failure (bad/revoked key) never heals by waiting a few minutes. */
 export const AUTH_COOLDOWN_MS = 24 * 60 * 60 * 1000;
 
+/** A dead-model failure (404 / "unknown model") never heals by waiting either. */
+export const DEAD_MODEL_COOLDOWN_MS = 24 * 60 * 60 * 1000;
+
 export function noteProviderFailure(
   modeId: string,
   failKind?: ProviderState["failKind"],
@@ -305,6 +311,21 @@ export function noteProviderFailure(
       now,
     ]);
     recordProviderResult(modeId, false, 0, undefined, undefined, "auth");
+    return;
+  }
+  if (failKind === "dead") {
+    // The backend says this model id does not exist on it (404 /
+    // "unknown model"): waiting cannot make it exist. Exclude the
+    // provider for a day on this isolate (the durable snapshot carries
+    // the same exclusion to every other isolate — see best-provider
+    // tierOf). A probe or a real run that proves it healthy again
+    // clears this (recordProviderResult with ok=true).
+    cooldownUntil.set(modeId, now + DEAD_MODEL_COOLDOWN_MS);
+    failures.set(modeId, [
+      ...(failures.get(modeId) ?? []).filter((t) => now - t < FAIL_WINDOW_MS),
+      now,
+    ]);
+    recordProviderResult(modeId, false, 0, undefined, undefined, "dead");
     return;
   }
   if (failKind === "capacity") {

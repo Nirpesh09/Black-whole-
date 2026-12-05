@@ -66,7 +66,7 @@ import {
   NO_HEALTHY_PROVIDER_MESSAGE,
   type ProviderCandidateInput,
 } from "@/lib/best-provider.server";
-import { describeAiError, isTransientAiFailure } from "@/lib/ai-errors";
+import { describeAiError, isTransientAiFailure, toFailKind } from "@/lib/ai-errors";
 import { PHASE_LABEL, type AgentPhase } from "@/lib/agent-phase";
 import {
   buildThinkingPrompt,
@@ -138,6 +138,8 @@ type ChatBody = {
   buildKind?: "os";
   /** Errors the live preview reported when the user sent this message (untrusted page data). */
   previewErrors?: unknown[];
+  /** Diagnostics, opt-in only: true when the workspace URL carries ?diag=1. */
+  diag?: boolean;
 };
 
 type CodeFile = { path: string; content: string };
@@ -546,6 +548,11 @@ const chatBodySchema = z.object({
   // stays an OS run even when the flag is missing.
   buildKind: z.enum(["os"]).optional(),
   previewErrors: z.array(z.unknown()).max(12).optional(),
+  // Diagnostics, opt-in only: the client sends this when the workspace
+  // URL carries ?diag=1 (the drain passes the body straight through to
+  // build-chat). Same effect as the x-bh-diag: 1 header — the raw failure
+  // text rides along on a failed run so the owner can diagnose it.
+  diag: z.boolean().optional(),
 });
 
 
@@ -643,8 +650,12 @@ export const Route = createFileRoute("/api/build-chat")({
         if (!parsed.success) return err("invalid_body", "The request body failed validation.", 422);
         const body = parsed.data as unknown as ChatBody;
         // Diagnostics, opt-in only: the project owner can ask for the raw
-        // failure text by sending x-bh-diag: 1. Nothing changes for anyone else.
-        const diagRequested = request.headers.get("x-bh-diag") === "1";
+        // failure text by sending x-bh-diag: 1 — or, through the normal
+        // client path, by opening the workspace with ?diag=1, which the
+        // client sends as body.diag (the drain passes the body straight
+        // through). Nothing changes for anyone else.
+        const diagRequested =
+          request.headers.get("x-bh-diag") === "1" || body.diag === true;
         let messages = Array.isArray(body.messages) ? body.messages : [];
         const projectId = body.projectId;
         if (!projectId) return new Response("Missing projectId", { status: 400 });
@@ -5123,19 +5134,13 @@ export const Route = createFileRoute("/api/build-chat")({
             // Kind of the failure that ended the current attempt, for the
             // durable health record: a bad key ("auth") excludes the
             // provider for 24h, a rejected request ("request") means this
-            // provider cannot serve this shape, and "capacity" (out of
-            // credits / rate-limited / overloaded) excludes it for minutes
-            // and lets the run re-select a different healthy backup in
-            // the same run. Reset every attempt.
-            let lastFailKind: "auth" | "request" | "capacity" | "other" = "other";
-            const toFailKind = (kind: string): "auth" | "request" | "capacity" | "other" =>
-              kind === "auth"
-                ? "auth"
-                : kind === "model"
-                  ? "request"
-                  : kind === "credits" || kind === "rate_limit" || kind === "exhausted"
-                    ? "capacity"
-                    : "other";
+            // provider cannot serve this shape, a dead model ("dead" —
+            // the backend answered 404 / "unknown model" for this model
+            // id) excludes it for 24h like a bad key, and "capacity" (out
+            // of credits / rate-limited / overloaded) excludes it for
+            // minutes and lets the run re-select a different healthy
+            // backup in the same run. Reset every attempt.
+            let lastFailKind: "auth" | "request" | "capacity" | "dead" | "other" = "other";
             let finalStreamFinish: Parameters<typeof writer.write>[0] | null = null;
             let streamStarted = false;
             // ---- Thinking pass: the agent really thinks before it acts ----
@@ -5207,7 +5212,7 @@ export const Route = createFileRoute("/api/build-chat")({
                     thinkError instanceof Error
                       ? thinkError.message
                       : String(thinkError ?? ""),
-                    toFailKind(described.kind),
+                    toFailKind(described.kind, thinkError),
                   );
                   persistHealthSoon();
                   console.error(
@@ -5381,7 +5386,7 @@ export const Route = createFileRoute("/api/build-chat")({
                 // A provider that cannot even be constructed counts as a
                 // fast failure of this candidate, same as a dead stream.
                 const described = describeAiError(err, attemptModelId);
-                lastFailKind = toFailKind(described.kind);
+                lastFailKind = toFailKind(described.kind, err);
                 streamErrorMessage = described.message;
                 lastFailStatus = described.status;
                 lastFailRaw = (err instanceof Error ? err.message : String(err ?? "")).slice(0, 600);
@@ -5417,7 +5422,7 @@ export const Route = createFileRoute("/api/build-chat")({
                     sendStart: !streamStarted,
                     onError: (error: unknown) => {
                       const failure = describeAiError(error, attemptModelId);
-                      lastFailKind = toFailKind(failure.kind);
+                      lastFailKind = toFailKind(failure.kind, error);
                       // Keep it for onFinish: an errored run still gets an assistant
                       // record, so history never shows a bare prompt with no outcome.
                       // Provider names stay out of this message entirely (see
@@ -5489,7 +5494,7 @@ export const Route = createFileRoute("/api/build-chat")({
                   // provider adapter, our own code). Record it instead of
                   // losing the run to a bare "chat failed".
                   const described = describeAiError(thrown, attemptModelId);
-                  lastFailKind = toFailKind(described.kind);
+                  lastFailKind = toFailKind(described.kind, thrown);
                   streamErrorMessage = isFableModelId(attemptModelId)
                     ? fableFailureMessage(attemptModelId, described.message)
                     : described.message;
@@ -5614,6 +5619,7 @@ export const Route = createFileRoute("/api/build-chat")({
               const hardRejection =
                 lastFailKind === "auth" ||
                 lastFailKind === "request" ||
+                lastFailKind === "dead" ||
                 lastFailKind === "capacity";
               if (
                 useBestProvider &&
@@ -5791,9 +5797,18 @@ export const Route = createFileRoute("/api/build-chat")({
                   data: { message: streamErrorMessage, at: Date.now() },
                 });
               } else {
+                // The raw failure text rides along ONLY when the owner
+                // asked for diagnostics (?diag=1): without it the run
+                // error is just the generic message, and the next
+                // failure of the same kind is undiagnosable from the
+                // client. The drain surfaces it (sanitized) in the run
+                // record and timeline; it is never shown unasked.
                 writer.write({
                   type: "data-run-error",
-                  data: { message: streamErrorMessage },
+                  data: {
+                    message: streamErrorMessage,
+                    failDetail: diagRequested ? lastFailRaw.slice(0, 300) : null,
+                  },
                 });
               }
             } else if (!streamErrorMessage) {
@@ -6016,6 +6031,16 @@ export const Route = createFileRoute("/api/build-chat")({
                 // The run failed mid-stream: responseMessage is always defined even
                 // in error scenarios, so check errorSummary first so history still
                 // shows the error summary instead of an empty/broken reply.
+                // Keep the research + thinking the run DID produce: the
+                // live message is cleared when the run ends, so without
+                // these the research block and thinking vanish the moment
+                // the run fails — exactly why the 2026-12-05 Max re-test
+                // showed no research block at all after dying at startup.
+                // The raw failure text rides along only when the owner
+                // asked for diagnostics (?diag=1).
+                const keptParts = ((responseMessage?.parts ?? []) as Array<{ type?: string }>).filter(
+                  (p) => p?.type === "data-research" || p?.type === "reasoning",
+                );
                 await supabase.from("messages").insert({
                   project_id: projectId,
                   user_id: userId,
@@ -6024,8 +6049,15 @@ export const Route = createFileRoute("/api/build-chat")({
                   parts: JSON.parse(
                     JSON.stringify({
                       ui: [
-                        { type: "data-run-error", data: { message: errorSummary } },
+                        {
+                          type: "data-run-error",
+                          data: {
+                            message: errorSummary,
+                            failDetail: diagRequested ? lastFailRaw.slice(0, 300) : null,
+                          },
+                        },
                         { type: "text", text: errorSummary },
+                        ...keptParts,
                       ],
                       intent_classification: intent,
                     }),

@@ -337,8 +337,17 @@ function mapStreamEvent(
       return null; // heartbeat only
     case "data-tool-repair":
       return `⚠ ${(d as { tool?: string }).tool ?? "Tool"} call rejected — the agent is self-repairing and retrying`;
-    case "data-run-error":
-      return `⚠ ${sanitizeUserText(String((d as { message?: string }).message ?? "The run hit an error"), 160)}`;
+    case "data-run-error": {
+      const msg = sanitizeUserText(
+        String((d as { message?: string }).message ?? "The run hit an error"),
+        160,
+      );
+      // Diagnostics (?diag=1): the raw failure text rides along on the
+      // part, sanitized like every other user-visible string, so the
+      // timeline shows the real cause instead of only the generic message.
+      const raw = (d as { failDetail?: string }).failDetail;
+      return raw ? `⚠ ${msg} — raw: ${sanitizeUserText(String(raw), 160)}` : `⚠ ${msg}`;
+    }
     case "data-run-retry":
       return `↻ ${sanitizeUserText(String((d as { message?: string }).message ?? "The AI service is busy"), 120)} — retrying from where it stopped`;
     case "tool-input-available":
@@ -996,8 +1005,15 @@ The previous attempt failed because every AI provider was temporarily out of cap
             prevTasks = newTasks.map((t) => ({ title: t.title, status: t.status }));
           }
           if (evt?.type === "data-run-error") {
-            const d = (evt.data ?? {}) as { message?: string };
+            const d = (evt.data ?? {}) as { message?: string; failDetail?: string | null };
             runError = sanitizeUserText(String(d.message ?? "The run hit an error"), 500);
+            // Diagnostics (?diag=1): keep the raw failure text on the
+            // run record so the owner can read the real cause from the
+            // workspace without server logs. Sanitized: model ids,
+            // provider names and key fragments never reach the record.
+            if (d.failDetail) {
+              runError += ` — raw: ${sanitizeUserText(String(d.failDetail), 200)}`;
+            }
           }
           if (evt?.type === "data-run-retry") {
             const d = (evt.data ?? {}) as { message?: string };

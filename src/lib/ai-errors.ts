@@ -70,6 +70,48 @@ export function unwrapProviderError(err: unknown): {
   return { innermost: current, status, text: texts.filter(Boolean).join(" ") };
 }
 
+/**
+ * Is this failure the provider saying the MODEL ITSELF does not exist on
+ * that backend (404, "unknown model", "model_not_found", "does not exist")?
+ * Unlike a capacity blip or a prompt that is merely too big, this can never
+ * heal by waiting: that model id will not start existing on that provider.
+ * The provider is dead for this model until its key/model config changes
+ * or a probe proves it healthy again — so the selector must exclude it for
+ * a day, not re-pick it ten minutes later (see toFailKind "dead").
+ *
+ * Deliberately narrow: a 400 that only says "does not support" /
+ * "unsupported" is a feature mismatch (e.g. this model cannot do tools),
+ * not a dead model id — it stays kind "model" / failKind "request" and
+ * keeps the 10-minute staleness, so a provider is never excluded for a
+ * day over a request shape it might serve differently.
+ */
+export function isUnknownModelFailure(err: unknown): boolean {
+  const { status, text } = unwrapProviderError(err);
+  if (status === 404) return true;
+  return /unknown model|model_not_found|does not exist|\b404\b/i.test(text);
+}
+
+/**
+ * Map a classified AI failure to the durable health kind build-chat records
+ * against the provider. "dead" is new: a provider that answered "unknown
+ * model" / 404 is permanently unusable for that model id — the run must
+ * re-select a different provider (hard rejection) and the selector must
+ * not re-pick it for 24h. Everything else keeps the previous mapping:
+ * auth → 24h exclusion, model (request shape) → re-select now, 10-min
+ * staleness, credits/rate_limit/exhausted → capacity, anything else →
+ * "other".
+ */
+export function toFailKind(
+  kind: string,
+  err?: unknown,
+): "auth" | "request" | "capacity" | "dead" | "other" {
+  if (kind === "auth") return "auth";
+  if (kind === "model") return isUnknownModelFailure(err) ? "dead" : "request";
+  if (kind === "credits" || kind === "rate_limit" || kind === "exhausted")
+    return "capacity";
+  return "other";
+}
+
 export function describeAiError(err: unknown, modelId?: string): AiFailure {
   const { status: wrappedStatus, text: raw } = unwrapProviderError(err);
   const statusFromBody = Number(/"status"\s*:\s*(\d{3})/.exec(raw)?.[1] ?? NaN);

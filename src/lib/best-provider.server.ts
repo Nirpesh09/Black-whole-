@@ -208,9 +208,26 @@ function tierOf(
   if (!state.ok) {
     // An auth failure (bad/revoked key) never heals by waiting: exclude
     // the provider for a full day, so the next run — on any worker —
-    // picks a different best instead of re-trying the dead key.
-    if (state.failKind === "auth" && age <= AUTH_FAILURE_STALE_MS) {
-      return { tier: "failed", selectable: false, reason: "key rejected (auth) — excluded for 24h", ms: 0 };
+    // picks a different best instead of re-trying the dead key. A "dead"
+    // failure (the backend answered 404 / "unknown model" for this model
+    // id) is equally permanent — that model will not start existing on
+    // that provider by waiting — so it gets the same 24h exclusion.
+    // Anything else is only excluded while the failure is fresh: a
+    // "request" (bad request shape) or "capacity" failure older than
+    // FAILURE_STALE_MS is treated as unknown again.
+    if (
+      (state.failKind === "auth" || state.failKind === "dead") &&
+      age <= AUTH_FAILURE_STALE_MS
+    ) {
+      return {
+        tier: "failed",
+        selectable: false,
+        reason:
+          state.failKind === "dead"
+            ? "model unknown on this provider — excluded for 24h"
+            : "key rejected (auth) — excluded for 24h",
+        ms: 0,
+      };
     }
     // Any other stale failure is not evidence any more: the provider may
     // have recovered, so it becomes selectable again as "unknown".

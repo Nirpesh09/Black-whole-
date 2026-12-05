@@ -459,6 +459,15 @@ export function BuildChat({
           : !isGame && fableAccess.show && !fableAccess.disabled && fableModel !== "auto"
             ? fableModel
             : undefined,
+      // Diagnostics, opt-in only: opening the workspace with ?diag=1
+      // sends diag with the run, so a failed run carries its raw failure
+      // text (sanitized) in the run record and timeline. The drain passes
+      // the body straight through to build-chat.
+      diag:
+        typeof window !== "undefined" &&
+        new URLSearchParams(window.location.search).get("diag") === "1"
+          ? true
+          : undefined,
     }),
     [projectId, reasoning, isGame, isOs, isOwner, ownModel, fableAccess.show, fableAccess.disabled, fableModel],
   );
