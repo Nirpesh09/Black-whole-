@@ -384,7 +384,7 @@ function Workspace() {
       <Navigate
         to="/agent/games/build/$projectId"
         params={{ projectId }}
-        search={{ fresh: fresh || undefined, template: templateId, diag: diag || undefined }}
+        search={{ fresh: fresh || undefined, template: templateId }}
         replace
       />
     );
