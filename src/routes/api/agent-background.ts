@@ -34,7 +34,7 @@ import {
   CLASS_LEDGER_REASONS,
 } from "@/lib/credits.server";
 import { meterRunUsage } from "@/lib/usage-meter.server";
-import { isTerminalBuildReport } from "@/lib/agent-build-completion";
+import { isCompleteBuildRun, isTerminalBuildReport } from "@/lib/agent-build-completion";
 import {
   categorizeRunFailure,
   nextNoProgressRounds,
@@ -590,6 +590,16 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
   const verifyCompletion = normalBuilder ||
     (requestBody?.isGame === true && requestBody.mode !== "plan");
   if (normalBuilder) progress.normalBuilder = true;
+  // Keep the run's level and diag flag on the record: a guardian/keeper
+  // resume rebuilds its body from the run record (not the original
+  // request), and without these a resumed Max run silently drops to
+  // standard caps (3 continuation rounds, 6 nudges) and loses
+  // diagnostics — the 2026-12-05 Max live test's resumed rounds ran
+  // with the wrong budget and no raw error detail.
+  if (typeof requestBody?.reasoning === "string") {
+    progress.reasoningLevel = requestBody.reasoning;
+  }
+  if (requestBody?.diag === true) progress.diag = true;
   // Seed the task/file baselines from the restored record so resume diffs
   // report only genuinely new transitions, not the whole old task list.
   if (Array.isArray(progress.tasks)) {
@@ -706,6 +716,8 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
   let continuationRounds = 0;
   /** Actions (tool calls) seen in the current round; reset per round. */
   let roundActions = 0;
+  /** ALL tool calls seen in the current round (work or not); reset per round. */
+  let roundToolCalls = 0;
   /** Consecutive rounds that ran nothing and wrote nothing. */
   let noProgressRounds = 0;
   let runProjectId: string | null = null;
@@ -770,6 +782,7 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
 
   for (;;) {
     roundActions = 0;
+    roundToolCalls = 0;
     // A stop that landed between rounds must end the drain now, not after
     // another full model turn (the terminal guard below also refuses to
     // overwrite a stopped record).
@@ -959,6 +972,18 @@ The previous attempt failed because every AI provider was temporarily out of cap
             lastSummary = {
               tasks: Array.isArray(d.tasks) ? d.tasks : [],
               filesChanged: Array.isArray(d.filesChanged) ? d.filesChanged.slice(0, 30) : [],
+              // The full file list at summary time (paths only): the
+              // tasks-done finish needs to know files really exist, and
+              // the drain's filesTouched only ever saw write_file /
+              // apply_patch — a build_website run left it empty, so the
+              // mid-run refresh and the "files touched" counts never
+              // fired for the tool the agent is now told to lead with.
+              projectFiles: Array.isArray(d.projectFiles)
+                ? (d.projectFiles as Array<{ path?: unknown }>)
+                    .filter((f) => typeof f?.path === "string")
+                    .slice(0, 50)
+                    .map((f) => ({ path: f.path as string }))
+                : [],
               added: d.added ?? 0,
               modified: d.modified ?? 0,
               removed: d.removed ?? 0,
@@ -976,6 +1001,16 @@ The previous attempt failed because every AI provider was temporarily out of cap
                     }
                   : null,
             };
+            // The summary's file list is the ground truth for what
+            // exists on disk — including files build_website wrote, which
+            // the tool-input-available handler never saw. Feed them into
+            // filesTouched so the mid-run refresh, the "files touched"
+            // counts and the tasks-done finish all see them.
+            for (const f of (lastSummary.projectFiles as Array<{ path?: unknown }>) ?? []) {
+              if (typeof f?.path === "string" && f.path && filesTouched.size < 50) {
+                filesTouched.add(f.path);
+              }
+            }
           }
           // Owner-only own model: build-chat answered with the owner's
           // trained model (plain text, no tools, no summary). A clean
@@ -1054,6 +1089,13 @@ The previous attempt failed because every AI provider was temporarily out of cap
           // Max live test loop on "Reading project files…" for 14 minutes
           // without the two-round no-progress stop ever firing.
           if (evt?.type === "tool-input-available") {
+            // Every tool call counts toward "this round acted at all" —
+            // reads and searches included. Only WORK tools count toward
+            // roundActions (progress); the no-progress counter needs
+            // both numbers, so a transient round that searched for
+            // minutes before dying is not mistaken for a round that
+            // never got the chance to act.
+            roundToolCalls += 1;
             if (evt.toolName === "write_file" || evt.toolName === "apply_patch") {
               const p = (evt.input as { path?: unknown } | undefined)?.path;
               if (typeof p === "string" && p && filesTouched.size < 50) filesTouched.add(p);
@@ -1120,6 +1162,7 @@ The previous attempt failed because every AI provider was temporarily out of cap
         commands: summaryCommands,
         transientFailure: retrySignal !== null,
         current: noProgressRounds,
+        hadToolCalls: roundToolCalls > 0,
       });
       progress.noProgressRounds = noProgressRounds;
       if (noProgressRounds > before) {
@@ -1138,6 +1181,22 @@ The previous attempt failed because every AI provider was temporarily out of cap
     // retries the round from the last checkpoint with backoff, so the work
     // actually completes. Only a failure that survives every retry is reported.
     if ((retrySignal || streamDropped) && runProjectId && runUserId) {
+      // The work is already done — every task closed, the last checks
+      // passed, files on disk. A transient failure AFTER that must not
+      // burn the retry budget on research rounds: finish the run
+      // instead of retrying it (2026-12-05 Max live test: tasks 7/7
+      // done, checks passed, preview rendering — yet the run looped on
+      // research for 15 minutes because every dying round retried).
+      if (
+        isCompleteBuildRun({
+          tasks: prevTasks,
+          checksOk: lastSummary?.checksOk,
+          projectFiles: lastSummary?.projectFiles,
+        })
+      ) {
+        pushLine("✓ Run complete — every planned task is done");
+        break;
+      }
       const attempts = Math.max(
         transientRetries,
         Number((progress.transientRetries as number | undefined) ?? 0),
@@ -1238,7 +1297,18 @@ The previous attempt failed for a temporary reason (the AI service was busy or t
   // stopped (or otherwise terminal) record with completed/failed/paused.
   const current = await getAgentRun(runId).catch(() => null);
   if (!signal.aborted && current?.status === "running" && current.progress?.drainId === drainId) {
-    if (canFinish() || ownModelServed) {
+    if (
+      canFinish() ||
+      ownModelServed ||
+      // A dropped stream after the work is done also finishes: the last
+      // known state already proves the build complete, so the run must
+      // not sit "paused" and resume into another research loop.
+      isCompleteBuildRun({
+        tasks: prevTasks,
+        checksOk: lastSummary?.checksOk,
+        projectFiles: lastSummary?.projectFiles,
+      })
+    ) {
       pushLine("✓ Run complete");
       await settleRunCredits(runId);
       // The class price paid for starting the run; the meter pays for the work
@@ -1474,9 +1544,24 @@ export const Route = createFileRoute("/api/agent-background")({
             // No spawnSuccessor here: drainAgentStream starts the keeper
             // chain itself once it claims the lease (see above), for every
             // drain path — spawning here too would double-count chain hops.
+            // No queued job row, so the original request body is gone —
+            // rebuild it from the run record. The level and diag flag
+            // ride in progress (drainAgentStream stores them there); a
+            // resumed Max run without them silently drops to standard
+            // caps and loses diagnostics.
+            const savedProgress = (run.progress ?? {}) as Record<string, unknown>;
             await drainAgentStream({
               runId,
-              body: { projectId, messages: history },
+              body: {
+                projectId,
+                messages: history,
+                reasoning:
+                  typeof savedProgress.reasoningLevel === "string"
+                    ? savedProgress.reasoningLevel
+                    : undefined,
+                diag: savedProgress.diag === true ? true : undefined,
+                normalBuilder: savedProgress.normalBuilder === true ? true : undefined,
+              },
               guardianSecret:
                 process.env.AGENT_GUARDIAN_SECRET ?? (await derivedGuardianSecret()) ?? undefined,
               cookie: null,

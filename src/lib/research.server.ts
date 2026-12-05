@@ -5,6 +5,7 @@
 // Tavily is the fallback. Perplexity is available only when a surface asks
 // for it explicitly, because it bills through the connector gateway.
 import { tavilySearch, type WebResult } from "./agent-ai.server";
+import type { ResearchFinding } from "./reasoning-effort";
 
 const GATEWAY = "https://connector-gateway.lovable.dev/perplexity";
 
@@ -152,4 +153,52 @@ export async function researchWeb(
     };
   }
   return { provider: "tavily", answer, results: results.slice(0, maxResults) };
+}
+
+/**
+ * Run the forced research pass's searches with their own time budget.
+ * The budget starts HERE — after the model has already generated the
+ * queries — so slow query generation can never eat the search budget:
+ * the old call site set a 60s deadline BEFORE query-gen (two candidates
+ * × 60s timeout each), so a slow query-gen left zero time for any
+ * search and the run reported "no live sources" with no search ever
+ * attempted (2026-12-05 Max live test: first run 30 sources, retry
+ * "no live sources" minutes later on the same prompt). The deadline is
+ * still checked only between queries — one slow backend can still eat
+ * the remainder — but every query that starts gets its own
+ * researchWeb call with the 20s/15s backend timeouts, and the loop
+ * returns whatever it found instead of nothing.
+ */
+export async function runResearchQueries(
+  queries: string[],
+  maxResults: number,
+  budgetMs = 60_000,
+): Promise<ResearchFinding[]> {
+  const deadline = Date.now() + budgetMs;
+  const findings: ResearchFinding[] = [];
+  for (const query of queries) {
+    if (Date.now() > deadline) break;
+    try {
+      const research = await researchWeb(query, maxResults);
+      if (
+        !research.error &&
+        research.provider !== "none" &&
+        (research.results.length > 0 || research.answer)
+      ) {
+        findings.push({
+          query,
+          provider: research.provider,
+          answer: research.answer,
+          results: research.results,
+        });
+      }
+    } catch (e) {
+      console.error(
+        "[research] research failed for",
+        query,
+        e instanceof Error ? e.message : String(e ?? ""),
+      );
+    }
+  }
+  return findings;
 }

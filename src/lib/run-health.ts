@@ -113,10 +113,12 @@ export function shouldStopForNoProgress(noProgressRounds: number): boolean {
  * How a round updates the consecutive-silent-round counter.
  * - A round that did real work resets it to 0.
  * - A round that ended on a transient provider failure (out of capacity,
- *   rate-limited, dropped stream) PAUSES it: the agent never got the
- *   chance to act, so it is a FAILED round, not a silent one, and must
- *   not consume the no-progress budget — but neither does it reset the
- *   budget. (The old rule reset to 0, so a silent round (1/2) followed
+ *   rate-limited, dropped stream) PAUSES it — but ONLY when the round
+ *   never got to act at all (no tool calls before the failure): the
+ *   agent never got the chance to do anything, so it is a FAILED round,
+ *   not a silent one, and must not consume the no-progress budget. A
+ *   transient round that DID act and still produced no files and no
+ *   commands increments like any other silent one. (The old rule reset to 0, so a silent round (1/2) followed
  *   by a transient round went back to 0 and the next silent round showed
  *   (1/2) again forever: the 2026-12-05 Max live test never reached
  *   (2/2) across 15 minutes of looping because its 4 tool failures,
@@ -133,11 +135,22 @@ export function nextNoProgressRounds(input: {
   commands: number;
   transientFailure: boolean;
   current: number;
+  /** Any tool call went out this round (work or not). Defaults false. */
+  hadToolCalls?: boolean;
 }): number {
   // Work that landed resets the counter even when the stream later died
   // mid-round: the files/commands are on disk, so the run did progress.
   if (roundMadeProgress(input)) return 0;
-  if (input.transientFailure) return input.current;
+  // A transient failure on a round that never acted pauses the counter
+  // (the agent never got the chance to do anything — the 2026-12-04
+  // Spider-Verse protection). A transient failure AFTER the round acted
+  // (tool calls went out, e.g. 25 web_search calls, still no files and
+  // no commands) is a genuinely unproductive round: it increments. The
+  // old rule paused on ANY transient failure, so a research round that
+  // searched for minutes and then died on a stream error never advanced
+  // the counter — the 2026-12-05 Max live test looped on post-build
+  // research for 15 minutes with the counter stuck.
+  if (input.transientFailure && !input.hadToolCalls) return input.current;
   return input.current + 1;
 }
 

@@ -60,7 +60,7 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { getProject } from "@/lib/projects.functions";
+import { getProject, listProjectFiles } from "@/lib/projects.functions";
 import { getPreviewUrl } from "@/lib/preview.functions";
 import { reportWatcherError } from "@/lib/watcher.functions";
 import { pushProjectToGithub } from "@/lib/github.functions";
@@ -196,6 +196,24 @@ function Workspace() {
     initialData: loaderData.project,
   });
 
+  // The project's real file list, from the server (newest file set in
+  // the messages table). The Files panel used to show only a single
+  // index.html for background runs: codeFiles was fed solely by the
+  // foreground build_website output (onSite), and the project row
+  // carries no file list — so files the agent had persisted were
+  // invisible while the run was still busy (2026-12-05 Max live test:
+  // styles.css/script.js written and tool-done, panel showed only
+  // index.html). The onSite path stays as the fast path; this query is
+  // the ground truth, refreshed whenever files are touched or the run
+  // ends.
+  const filesQ = useQuery({
+    queryKey: ["project-files", projectId],
+    queryFn: () => listProjectFiles({ data: { id: projectId } }),
+  });
+  useEffect(() => {
+    if (filesQ.data?.length) setCodeFiles(filesQ.data);
+  }, [filesQ.data]);
+
   // OS Builder: the project is an OS build when its stored prompt carries
   // the OS marker (the dashboard prepends it). The frame kind comes from
   // the prompt, and the toolbar toggle can override how it is shown.
@@ -289,6 +307,7 @@ function Workspace() {
   useEffect(() => {
     if (wasBusyRef.current && !busy) {
       qc.invalidateQueries({ queryKey: ["project", projectId] });
+      qc.invalidateQueries({ queryKey: ["project-files", projectId] });
     }
     wasBusyRef.current = busy;
   }, [busy, qc, projectId]);
@@ -308,6 +327,7 @@ function Workspace() {
   // reading the chat, and a write must not yank them back to the preview.
   const onFilesSaved = useCallback(() => {
     qc.invalidateQueries({ queryKey: ["project", projectId] });
+    qc.invalidateQueries({ queryKey: ["project-files", projectId] });
   }, [qc, projectId]);
 
   // X-Ray: receive the pick from the sandboxed preview frame.

@@ -92,6 +92,28 @@ export function isUnknownModelFailure(err: unknown): boolean {
 }
 
 /**
+ * A provider that rejects the request because it cannot do tool calls
+ * with this prompt shape ("does not support tools" / "tool calling is
+ * not supported"). This is NOT an unknown model — the model id is fine,
+ * the request shape is not — so it stays failKind "request" (see
+ * isUnknownModelFailure), but the run can still be saved: retrying the
+ * SAME model with only the essential tools often fits where the full
+ * 30+ tool set did not. The 2026-12-05 Max live test died ~90s after
+ * research on exactly this shape of 400: the pre-pass query-gen
+ * succeeds on a tiny no-tools call, then the main streamText fails on
+ * the same providers with the huge prompt (thinking + ~20k chars of
+ * research + 30+ tool definitions), and the "too big" relief never
+ * fires because the raw text matches no token-limit pattern — so all 6
+ * attempts burn on the same prompt shape.
+ */
+export function isUnsupportedToolsError(raw: string): boolean {
+  const text = String(raw ?? "");
+  return /does not support (tools?|tool calling|function calling)|tools? (are |is )?not supported|tool calling (is )?not supported|unsupported (tool|function)/i.test(
+    text,
+  );
+}
+
+/**
  * Map a classified AI failure to the durable health kind build-chat records
  * against the provider. "dead" is new: a provider that answered "unknown
  * model" / 404 is permanently unusable for that model id — the run must

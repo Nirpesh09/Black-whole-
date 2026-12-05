@@ -196,6 +196,71 @@ export const getMessages = createServerFn({ method: "GET" })
     })) as NonNullable<typeof messages>;
   });
 
+export const listProjectFiles = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { id: string }) =>
+    z.object({ id: z.string().uuid() }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    if (!(await canReadProject(supabase, data.id, userId))) return [];
+    // Project files are durable records in the messages table (role
+    // "file", one row per file per file set). Same read as build-chat's
+    // loadFiles: the newest file_set_id wins, newest row per path.
+    // The Files panel used to show only a single index.html for
+    // background runs: it was fed solely by the foreground
+    // build_website output (onSite), and the project row carries no
+    // file list — so files build_website/write_file had persisted were
+    // invisible until the run ended and history reloaded with tool
+    // parts (2026-12-05 Max live test: styles.css/script.js written
+    // and tool-done, panel showed only index.html). This is the ground
+    // truth the panel reads now.
+    const { data: rows } = await supabase
+      .from("messages")
+      .select("parts")
+      .eq("project_id", data.id)
+      .eq("role", "file")
+      .order("created_at", { ascending: false })
+      .limit(200);
+    const fileRow = (rows ?? []).find((r) => {
+      const parts = r.parts as { project_file?: { file_set_id?: string } } | null;
+      return !!parts?.project_file?.file_set_id;
+    });
+    const fileSetId = (
+      fileRow?.parts as { project_file?: { file_set_id?: string } } | undefined
+    )?.project_file?.file_set_id;
+    if (fileSetId) {
+      const files = (rows ?? [])
+        .map(
+          (r) =>
+            (r.parts ?? {}) as {
+              project_file?: { file_set_id?: string; path?: string; content?: string };
+            },
+        )
+        .filter((parts) => parts.project_file?.file_set_id === fileSetId)
+        .map((parts) => ({
+          path: parts.project_file?.path ?? "",
+          content: parts.project_file?.content ?? "",
+        }))
+        .filter((f) => f.path && typeof f.content === "string")
+        .filter((f, i, all) => all.findIndex((o) => o.path === f.path) === i);
+      if (files.length) return files;
+    }
+    // Backward compatibility for builds created before durable file records.
+    const { data: legacy } = await supabase
+      .from("messages")
+      .select("parts")
+      .eq("project_id", data.id)
+      .eq("role", "assistant")
+      .order("created_at", { ascending: false })
+      .limit(200);
+    for (const r of legacy ?? []) {
+      const parts = (r.parts ?? {}) as { code?: Array<{ path: string; content: string }> };
+      if (Array.isArray(parts.code) && parts.code.length) return parts.code;
+    }
+    return [];
+  });
+
 export const renameProject = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: { projectId: string; name: string }) =>

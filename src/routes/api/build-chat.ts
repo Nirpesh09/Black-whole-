@@ -66,7 +66,7 @@ import {
   NO_HEALTHY_PROVIDER_MESSAGE,
   type ProviderCandidateInput,
 } from "@/lib/best-provider.server";
-import { describeAiError, isTransientAiFailure, toFailKind } from "@/lib/ai-errors";
+import { describeAiError, isTransientAiFailure, isUnsupportedToolsError, toFailKind } from "@/lib/ai-errors";
 import { shouldRetryStreamFailure } from "@/lib/run-health";
 import { PHASE_LABEL, type AgentPhase } from "@/lib/agent-phase";
 import {
@@ -5268,7 +5268,6 @@ export const Route = createFileRoute("/api/build-chat")({
               // user never pays for research that did not happen.
               const runCaps = capabilityConfig(thinkingLevel);
               if (runCaps.researchQueries > 0) {
-                const researchDeadline = Date.now() + 60_000;
                 let queries: string[] = [];
                 for (const qModelId of candidates.slice(0, 2)) {
                   try {
@@ -5283,7 +5282,12 @@ export const Route = createFileRoute("/api/build-chat")({
                         maxQueries: runCaps.researchQueries,
                       }),
                       maxOutputTokens: 600,
-                      abortSignal: AbortSignal.timeout(60_000),
+                      // Bound query generation: the search budget starts
+                      // AFTER the queries exist (runResearchQueries), so
+                      // a slow query-gen must not eat the whole research
+                      // pass — 30s per candidate is generous for a JSON
+                      // array of short strings.
+                      abortSignal: AbortSignal.timeout(30_000),
                     });
                     queries = parseResearchQueries(
                       qGen.text ?? "",
@@ -5306,37 +5310,21 @@ export const Route = createFileRoute("/api/build-chat")({
                     );
                   }
                 }
-                const findings: ResearchFinding[] = [];
-                for (const query of queries) {
-                  if (Date.now() > researchDeadline) break;
-                  try {
-                    const { researchWeb } = await import("@/lib/research.server");
-                    const research = await researchWeb(
-                      query,
-                      runCaps.researchMaxResults,
-                    );
-                    if (
-                      !research.error &&
-                      research.provider !== "none" &&
-                      (research.results.length > 0 || research.answer)
-                    ) {
-                      researchCallCount += 1;
-                      if (!researchProviders.includes(research.provider)) {
-                        researchProviders.push(research.provider);
-                      }
-                      findings.push({
-                        query,
-                        provider: research.provider,
-                        answer: research.answer,
-                        results: research.results,
-                      });
-                    }
-                  } catch (rErr) {
-                    console.error(
-                      "[build-chat] research failed for",
-                      query,
-                      rErr instanceof Error ? rErr.message : String(rErr ?? ""),
-                    );
+                // The search budget starts here, AFTER the queries exist:
+                // runResearchQueries owns the deadline, so slow query
+                // generation can no longer leave zero time for any
+                // search (the old loop set the deadline before query-gen
+                // and reported "no live sources" with no search ever
+                // attempted when query-gen was slow).
+                const { runResearchQueries } = await import("@/lib/research.server");
+                const findings: ResearchFinding[] = await runResearchQueries(
+                  queries,
+                  runCaps.researchMaxResults,
+                );
+                researchCallCount = findings.length;
+                for (const f of findings) {
+                  if (!researchProviders.includes(f.provider)) {
+                    researchProviders.push(f.provider);
                   }
                 }
                 const researchSection = formatResearchForSystem(findings);
@@ -5718,6 +5706,14 @@ export const Route = createFileRoute("/api/build-chat")({
                 /max_tokens|max output|maximum.{0,20}token|too large|too many tokens|context.{0,12}(length|window)|exceed|413|payload/i.test(
                   lastFailRaw,
                 );
+              // A "does not support tools" rejection is the same shape of
+              // ours-to-fix: the model id is fine, the full 30+ tool set
+              // is not. The cap relief does not apply (this is not a size
+              // problem), but the essential-tools subset often fits where
+              // the full set did not — without it the run burns all 6
+              // attempts on the same prompt shape and dies (2026-12-05
+              // Max live test: first run dead ~90s after research).
+              const looksUnsupportedTools = isUnsupportedToolsError(lastFailRaw);
               if (looksTooBig && sizeReliefs < 4) {
                 // The provider told us exactly where the wall is: honour it and
                 // retry the same model with a budget that provably fits, rather
@@ -5748,7 +5744,7 @@ export const Route = createFileRoute("/api/build-chat")({
                 attempt -= 1;
                 continue;
               }
-              if (looksTooBig && !toolsReliefUsed) {
+              if ((looksTooBig || looksUnsupportedTools) && !toolsReliefUsed) {
                 toolsReliefUsed = true;
                 const ESSENTIAL = [
                   "review_brief",
