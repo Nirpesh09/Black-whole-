@@ -257,9 +257,14 @@ export async function tavilySearch(
     return { answer: null, results: [] };
   }
   try {
+    // A hung Tavily call used to eat the whole research budget: the 60s
+    // research deadline in build-chat is only checked BETWEEN queries, so
+    // one stalled search starved every query after it and the run got
+    // "no live sources" for the rest of the round. Bound it.
     const res = await fetch("https://api.tavily.com/search", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
+      signal: AbortSignal.timeout(15_000),
       body: JSON.stringify({
         api_key: key,
         query,

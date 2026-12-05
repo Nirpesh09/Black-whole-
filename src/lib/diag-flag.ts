@@ -7,10 +7,19 @@
 // unit-testable; the route's validateSearch must also pass `diag` through,
 // or TanStack Router strips it on navigation.
 
-/** True when the given query string (e.g. window.location.search) asks for diagnostics. */
+/**
+ * True when the given query string (e.g. window.location.search) asks for
+ * diagnostics. Accepts both spellings: "?diag=1" (typed by hand) and
+ * "?diag=true" (what TanStack Router writes when the dashboard carries the
+ * flag as the boolean `true` from diagSearchValue). The old exact "1"
+ * check silently rejected the carried "true" form, so diagnostics were
+ * never active in the workspace even with the flag in the URL the whole
+ * run (2026-12-05 Max live test: diag=true present, no detail anywhere).
+ */
 export function hasDiagFlag(search: string): boolean {
   try {
-    return new URLSearchParams(search).get("diag") === "1";
+    const value = new URLSearchParams(search).get("diag")?.trim().toLowerCase();
+    return value === "1" || value === "true";
   } catch {
     return false;
   }

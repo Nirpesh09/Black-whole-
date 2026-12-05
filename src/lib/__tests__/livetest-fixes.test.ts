@@ -192,7 +192,10 @@ describe("work-tool counting (read loop)", () => {
       "run_tests",
       "install_packages",
       "run_dev_server",
-      "generate_image",
+      // NOTE: generate_image was here until 2026-12-05. It persists no
+      // file, runs no check and no command, so a round that only
+      // generated an image kept resetting the no-progress counter while
+      // zero files were written. See research-loop-fixes.test.ts.
     ]) {
       expect(isWorkTool(name)).toBe(true);
     }

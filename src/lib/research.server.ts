@@ -28,10 +28,17 @@ async function googleSearch(query: string, maxResults: number): Promise<Research
   try {
     const { GoogleGenAI } = await import("@google/genai");
     const genai = new GoogleGenAI({ apiKey });
+    // Bound the call: with no timeout a slow Gemini grounding request
+    // eats the whole 60s research budget (the deadline is only checked
+    // BETWEEN queries), so the queries after it never run and the run
+    // reports "no live sources".
     const response = await genai.models.generateContent({
       model: "gemini-3.6-flash",
       contents: `Research this and answer with current, sourced facts: ${query}`,
-      config: { tools: [{ googleSearch: {} }] },
+      config: {
+        tools: [{ googleSearch: {} }],
+        abortSignal: AbortSignal.timeout(20_000),
+      },
     });
 
     const answer = (response.text ?? "").trim() || null;
@@ -115,7 +122,24 @@ export async function researchWeb(
     if (pplx) return pplx;
   } else {
     const google = await googleSearch(trimmed, maxResults);
-    if (google) return google;
+    if (google && google.results.length > 0) return google;
+    // Google grounded search can answer with NO citable sources (an
+    // answer but zero grounding chunks). Returning that answer-only
+    // result skips Tavily entirely, so the run gets facts it cannot cite
+    // — and the model's own web_search calls then repeat the same empty
+    // search. Fall through to Tavily for sources when Google gave none,
+    // keeping Google's answer alongside Tavily's URLs.
+    if (google && google.answer) {
+      const { results: tavilyResults } = await tavilySearch(trimmed);
+      if (tavilyResults.length > 0) {
+        return {
+          provider: "tavily",
+          answer: google.answer,
+          results: tavilyResults.slice(0, maxResults),
+        };
+      }
+      return google;
+    }
   }
 
   const { answer, results } = await tavilySearch(trimmed);

@@ -41,6 +41,7 @@ import {
   shouldStopForNoProgress,
   sanitizeDetail,
   isWorkTool,
+  emptyBuildContinueInstruction,
 } from "@/lib/run-health";
 import { NO_HEALTHY_PROVIDER_MESSAGE } from "@/lib/best-provider.server";
 import { capabilityConfig, normalizeReasoningLevel } from "@/lib/reasoning-effort";
@@ -1221,10 +1222,7 @@ The previous attempt failed for a temporary reason (the AI service was busy or t
         ? CONTINUE_PREAMBLE +
             "\nDo NOT re-read files you already read this run — the files on disk are unchanged since your last round unless you wrote them. Continue unfinished items: write the missing fix, run the failing check, or report plainly what is still missing and stop. Do not end the turn after only reading files."
         : emptyBuildRound
-          ? CONTINUE_PREAMBLE +
-            `
-
-IMPORTANT: the last round ended with ZERO files written — the project is still empty. If build_website failed, do not call it again and do not end the run: write the site yourself right now with write_file, one file per call (index.html first, then styles.css, then script.js). Do not mark your tasks done until the files exist.`
+          ? CONTINUE_PREAMBLE + `\n\n${emptyBuildContinueInstruction()}`
           : CONTINUE_PREAMBLE,
     );
     if (!continued) break;

@@ -113,12 +113,17 @@ export function shouldStopForNoProgress(noProgressRounds: number): boolean {
  * How a round updates the consecutive-silent-round counter.
  * - A round that did real work resets it to 0.
  * - A round that ended on a transient provider failure (out of capacity,
- *   rate-limited, dropped stream) also resets it to 0: the agent never
- *   got the chance to act, so it is a FAILED round, not a silent one, and
- *   must not consume the no-progress budget. (2026-12-04 Spider-Verse:
- *   capacity rounds counted as "This round ran no commands and changed
- *   no files (1/2)" even though the provider never answered — the run
- *   was blamed for stalling when it was the providers that were dry.)
+ *   rate-limited, dropped stream) PAUSES it: the agent never got the
+ *   chance to act, so it is a FAILED round, not a silent one, and must
+ *   not consume the no-progress budget — but neither does it reset the
+ *   budget. (The old rule reset to 0, so a silent round (1/2) followed
+ *   by a transient round went back to 0 and the next silent round showed
+ *   (1/2) again forever: the 2026-12-05 Max live test never reached
+ *   (2/2) across 15 minutes of looping because its 4 tool failures,
+ *   busy provider and dropped connection kept resetting the counter
+ *   between silent rounds. Pausing keeps the 2026-12-04 Spider-Verse
+ *   fix — a capacity round is not blamed as stalling — while letting
+ *   the second genuinely silent round stop the run.)
  * - A genuinely silent round (no actions, files, or commands, and no
  *   failure) increments it.
  */
@@ -129,23 +134,33 @@ export function nextNoProgressRounds(input: {
   transientFailure: boolean;
   current: number;
 }): number {
-  if (input.transientFailure) return 0;
+  // Work that landed resets the counter even when the stream later died
+  // mid-round: the files/commands are on disk, so the run did progress.
   if (roundMadeProgress(input)) return 0;
+  if (input.transientFailure) return input.current;
   return input.current + 1;
 }
 
 /**
  * Tools that do real work — write a file, run a check or a command, verify
- * a preview, build the site, generate an image. Reading is not work: a
- * round that only re-reads files the model already read (read_file,
- * list_files, web_search, fetch_url, ...) changed nothing and verified
- * nothing, so it must NOT count as progress.
+ * a preview, build the site. Reading is not work: a round that only
+ * re-reads files the model already read (read_file, list_files, web_search,
+ * fetch_url, ...) changed nothing and verified nothing, so it must NOT
+ * count as progress.
  *
  * Why this exists (2026-12-05 Max live test): the drain counted EVERY tool
  * call as an action, so a round with 58 "Reading project files…" stages
  * counted as full progress and the two-round no-progress stop never fired
  * — the run looped on reads for 14 minutes with no writes and no finish.
  * Only work tools reset the silent-round counter now.
+ *
+ * generate_image is deliberately NOT here: it persists no file into the
+ * project, runs no check and no command — it returns a URL the model may
+ * or may not use later. A round that only generated an image wrote nothing
+ * and verified nothing, so it is silent for build purposes; when the
+ * image lands in a written file, that write_file call counts as progress.
+ * (2026-12-05 Max live test: generate_image calls between silent rounds
+ * kept resetting the counter while zero files were written.)
  */
 export const WORK_TOOL_NAMES: ReadonlySet<string> = new Set([
   "write_file",
@@ -157,7 +172,6 @@ export const WORK_TOOL_NAMES: ReadonlySet<string> = new Set([
   "run_tests",
   "install_packages",
   "run_dev_server",
-  "generate_image",
 ]);
 
 export function isWorkTool(toolName: string | null | undefined): boolean {
@@ -209,4 +223,25 @@ export function shouldRetryStreamFailure(input: {
 }): boolean {
   if (input.transientFailure) return true;
   return input.lastFailureWasStreamError && input.lastFailKind === "other";
+}
+
+/**
+ * The continuation instruction for a round that ended with ZERO files
+ * written. The old inline nudge assumed build_website had failed ("If
+ * build_website failed, do not call it again... write the site yourself
+ * with write_file") — but it fired on ANY empty round, including rounds
+ * the model spent entirely on research/reads without ever calling
+ * build_website. That steered the model OFF the one tool that writes
+ * every file and persists each one the moment it is generated (so a cut
+ * mid-build keeps the finished files) and ONTO write_file, one file at a
+ * time, all-or-nothing per file: a stream cut mid-generation loses the
+ * whole file, so only the smallest file (the index.html shell) ever
+ * survived (2026-12-05 Max live test: one bare shell, no styles.css, no
+ * script.js). Lead with build_website; write_file stays the fallback for
+ * when build_website already failed in this run — the model knows that
+ * from the tool error it saw, which tells it not to call build_website
+ * again.
+ */
+export function emptyBuildContinueInstruction(): string {
+  return `IMPORTANT: the last round ended with ZERO files written — the project is still empty. Build the site NOW with build_website: it writes every file and saves each one to the project the moment it is generated, so a cut mid-build keeps the finished files instead of losing everything. Only if build_website already failed in this run (you saw its error telling you not to call it again), write the site yourself with write_file, one file per call (index.html first, then styles.css, then script.js). Do not mark your tasks done until the files exist.`;
 }

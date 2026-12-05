@@ -193,16 +193,21 @@ describe("nextNoProgressRounds — capacity rounds are failed rounds, not silent
     ).toBe(0);
   });
 
-  it("a capacity round resets the counter instead of consuming the budget", () => {
+  it("a capacity round pauses the counter instead of consuming the budget", () => {
     // The Spider-Verse failure: a capacity round showed up as
     // "This round ran no commands and changed no files (1/2)" even
-    // though the provider never answered.
+    // though the provider never answered. A capacity round must not
+    // consume the budget — but the old rule RESET it to 0, so a silent
+    // round (1/2) followed by a capacity round went back to 0 and the
+    // next silent round showed (1/2) again forever (2026-12-05 Max live
+    // test: 15 minutes of looping, never (2/2)). Pausing keeps the
+    // Spider-Verse fix while letting the next silent round stop the run.
     expect(
       nextNoProgressRounds({ actions: 0, files: 0, commands: 0, transientFailure: true, current: 1 }),
-    ).toBe(0);
+    ).toBe(1);
   });
 
-  it("a capacity round after a silent round does not reach the limit", () => {
+  it("a capacity round after a silent round does not consume the budget — the next silent round stops the run", () => {
     const afterSilent = nextNoProgressRounds({
       actions: 0,
       files: 0,
@@ -210,6 +215,7 @@ describe("nextNoProgressRounds — capacity rounds are failed rounds, not silent
       transientFailure: false,
       current: 0,
     });
+    expect(afterSilent).toBe(1);
     const afterCapacity = nextNoProgressRounds({
       actions: 0,
       files: 0,
@@ -217,7 +223,16 @@ describe("nextNoProgressRounds — capacity rounds are failed rounds, not silent
       transientFailure: true,
       current: afterSilent,
     });
-    expect(afterCapacity).toBe(0);
+    expect(afterCapacity).toBe(1);
     expect(shouldStopForNoProgress(afterCapacity)).toBe(false);
+    const afterSilentAgain = nextNoProgressRounds({
+      actions: 0,
+      files: 0,
+      commands: 0,
+      transientFailure: false,
+      current: afterCapacity,
+    });
+    expect(afterSilentAgain).toBe(2);
+    expect(shouldStopForNoProgress(afterSilentAgain)).toBe(true);
   });
 });
