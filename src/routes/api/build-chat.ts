@@ -67,6 +67,7 @@ import {
   type ProviderCandidateInput,
 } from "@/lib/best-provider.server";
 import { describeAiError, isTransientAiFailure, toFailKind } from "@/lib/ai-errors";
+import { shouldRetryStreamFailure } from "@/lib/run-health";
 import { PHASE_LABEL, type AgentPhase } from "@/lib/agent-phase";
 import {
   buildThinkingPrompt,
@@ -5141,6 +5142,14 @@ export const Route = createFileRoute("/api/build-chat")({
             // minutes and lets the run re-select a different healthy
             // backup in the same run. Reset every attempt.
             let lastFailKind: "auth" | "request" | "capacity" | "dead" | "other" = "other";
+            // Whether the failure that ended the current attempt was a real
+            // stream/provider error (as opposed to a prose-only answer,
+            // which sets streamErrorMessage without any error ever being
+            // caught). Reset every attempt, set in the three error paths
+            // below. Drives shouldRetryStreamFailure: an unclassifiable
+            // stream error retries via the drain; a prose-only answer stays
+            // fatal.
+            let lastFailureWasStreamError = false;
             let finalStreamFinish: Parameters<typeof writer.write>[0] | null = null;
             let streamStarted = false;
             // ---- Thinking pass: the agent really thinks before it acts ----
@@ -5361,6 +5370,7 @@ export const Route = createFileRoute("/api/build-chat")({
               streamAbort = AbortSignal.timeout(600_000);
               transientFailure = false;
               lastFailKind = "other";
+              lastFailureWasStreamError = false;
               // A later attempt that actually serves the run must not inherit
               // the previous attempt's error, or a successful retry is thrown
               // away and the run is reported failed.
@@ -5387,6 +5397,7 @@ export const Route = createFileRoute("/api/build-chat")({
                 // fast failure of this candidate, same as a dead stream.
                 const described = describeAiError(err, attemptModelId);
                 lastFailKind = toFailKind(described.kind, err);
+                lastFailureWasStreamError = true;
                 streamErrorMessage = described.message;
                 lastFailStatus = described.status;
                 lastFailRaw = (err instanceof Error ? err.message : String(err ?? "")).slice(0, 600);
@@ -5423,6 +5434,7 @@ export const Route = createFileRoute("/api/build-chat")({
                     onError: (error: unknown) => {
                       const failure = describeAiError(error, attemptModelId);
                       lastFailKind = toFailKind(failure.kind, error);
+                      lastFailureWasStreamError = true;
                       // Keep it for onFinish: an errored run still gets an assistant
                       // record, so history never shows a bare prompt with no outcome.
                       // Provider names stay out of this message entirely (see
@@ -5495,6 +5507,7 @@ export const Route = createFileRoute("/api/build-chat")({
                   // losing the run to a bare "chat failed".
                   const described = describeAiError(thrown, attemptModelId);
                   lastFailKind = toFailKind(described.kind, thrown);
+                  lastFailureWasStreamError = true;
                   streamErrorMessage = isFableModelId(attemptModelId)
                     ? fableFailureMessage(attemptModelId, described.message)
                     : described.message;
@@ -5788,10 +5801,26 @@ export const Route = createFileRoute("/api/build-chat")({
             //  - a clean finish → the summary (and machine record) exactly as
             //    before.
             if (streamErrorMessage && !streamAbort?.aborted) {
-              if (transientFailure) {
+              if (
+                shouldRetryStreamFailure({
+                  transientFailure,
+                  lastFailureWasStreamError,
+                  lastFailKind,
+                })
+              ) {
                 // A temporary provider failure must never end the user's build.
                 // The drain retries the round from the last checkpoint (with
                 // backoff) instead of settling the run failed and refunding it.
+                // That includes an UNCLASSIFIABLE stream error: "unknown"
+                // means we do not know what happened, and the honest
+                // response is to retry — the drain re-selects a different
+                // provider and only a failure that survives every retry
+                // settles the run failed. (2026-12-05 Max live test: the
+                // retry run died at 5m 49s on exactly such an error, after
+                // files had landed and with the drain's retry budget
+                // unspent, because only `transientFailure` opened this
+                // path.) A prose-only answer is not a stream error, so it
+                // still falls through to the fatal branch below.
                 writer.write({
                   type: "data-run-retry",
                   data: { message: streamErrorMessage, at: Date.now() },

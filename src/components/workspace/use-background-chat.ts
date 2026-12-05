@@ -610,24 +610,16 @@ export function useBackgroundChat(opts: {
     const text =
       (lastUser?.parts ?? []).flatMap((p) => p.type === "text" ? [p.text] : []).join("\n").trim();
     if (!text) return;
-    // The prompt is already the last user message in the conversation:
-    // resume the run from the existing history instead of appending a
-    // duplicate copy of the prompt. The old code re-sent it through
-    // sendMessage, so "Retry run" added a second — then third —
-    // identical user bubble, and the server persisted each one.
-    const last = msgs[msgs.length - 1];
-    if (last?.role === "user" && last.id !== BG_MSG_ID) {
-      const lastText = (last.parts ?? [])
-        .flatMap((p) => (p.type === "text" ? [p.text] : []))
-        .join("\n")
-        .trim();
-      if (lastText === text) {
-        void startRun([...msgs.filter((m) => m.id !== BG_MSG_ID)], text);
-        return;
-      }
-    }
-    void sendMessage({ text });
-  }, [sendMessage, startRun]);
+    // The prompt is already in history — resume the run from it, never
+    // append it again. The old code only resumed when the LAST message
+    // was the user message; after a failed run the last message is the
+    // assistant's error message, so it fell through to sendMessage and
+    // appended a second identical user bubble (and the server persisted
+    // it — a fresh `user-` id passes the dedupe check). That is exactly
+    // how "Retry run" duplicated the prompt in the 2026-12-05 Max
+    // re-test, even though the first send showed it once.
+    void startRun([...msgs.filter((m) => m.id !== BG_MSG_ID)], text);
+  }, [startRun]);
 
   // Keep the module-level token in step with Supabase's own refresh, so the
   // poll loop uses the refreshed credential.

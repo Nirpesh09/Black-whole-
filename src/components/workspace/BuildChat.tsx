@@ -210,7 +210,7 @@ function Bubble({
         <ThinkingStream
           parts={parts}
           streaming={streaming}
-          hasActions={liveActivity.steps.length > 0}
+          hasActions={liveActivity.steps.length > 0 || liveActivity.timelineEntries.length > 0}
         />
         {/* The run's real web research (High/Max): its own block with the
             source URLs, or the honest no-sources note — never merged into
@@ -264,7 +264,7 @@ function Bubble({
               )}
               <span>{normalMotion ? "Agent activity" : cardOpen ? "Hide agent work" : "Show agent work"}</span>
               <span className="agent-live-chip" data-live="false">
-                {liveActivity.steps.length} step{liveActivity.steps.length === 1 ? "" : "s"}
+                {liveActivity.steps.length || liveActivity.timelineEntries.length} step{(liveActivity.steps.length || liveActivity.timelineEntries.length) === 1 ? "" : "s"}
               </span>
               {normalMotion && <ChevronDown className="bw-work-chevron" aria-hidden="true" />}
             </button>

@@ -293,6 +293,10 @@ export function LiveStatusLine({ parts, busy }: { parts: AnyPart[]; busy: boolea
   const label = phase ? PHASE_LABEL[phase] : "Thinking";
   const runningStep = [...activity.steps].reverse().find((s) => s.status === "running");
   const detail = runningStep?.label ?? activity.phase?.note;
+  // A background run has no tool parts — its stages are timeline lines.
+  // Count those when there are no steps, or the footer reads
+  // "Thinking · 0 steps" for the whole run while files are being written.
+  const stepCount = activity.steps.length || activity.timelineEntries.length;
   return (
     <div className="flex items-center gap-2.5 px-1 pb-2" aria-live="polite">
       <WorkingMark active className="agent-working-mark-small" />
@@ -300,7 +304,7 @@ export function LiveStatusLine({ parts, busy }: { parts: AnyPart[]; busy: boolea
         {label}
         {detail && label !== detail ? ` — ${detail}` : ""}
       </span>
-      <LiveChip steps={activity.steps.length} elapsed={elapsed} />
+      <LiveChip steps={stepCount} elapsed={elapsed} />
     </div>
   );
 }

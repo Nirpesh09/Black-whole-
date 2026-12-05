@@ -171,3 +171,42 @@ export function countWorkActions(toolNames: ReadonlyArray<string | null | undefi
   for (const name of toolNames) if (isWorkTool(name)) n += 1;
   return n;
 }
+
+/**
+ * Should a failed stream end as a drain retry (data-run-retry) instead of
+ * a fatal run error (data-run-error)?
+ *
+ * Why this exists (2026-12-05 Max live test): the retry run wrote
+ * styles.css + index.html, survived several mid-run tool failures, then
+ * died at 5m 49s with "Agent chat failed, try again later." — a stream
+ * error `describeAiError` could not classify ("unknown") and
+ * `isTransientAiFailure` could not rescue (the raw text matched none of
+ * its patterns). The attempt loop broke, the drain saw a non-transient
+ * error and settled the run failed — even though the drain's 10-retry
+ * transient budget was unspent and the next round would have re-selected
+ * a different provider (the failed one is excluded for 10 min). A single
+ * unclassifiable mid-stream failure was fatal by construction.
+ *
+ * The rule: a failure the code already knows is transient retries, as
+ * before. An UNCLASSIFIABLE ("unknown" → failKind "other") STREAM error
+ * also retries: "unknown" means we do not know what happened, and the
+ * honest response to not-knowing is to retry from the last checkpoint —
+ * the drain retries at most 10 times with backoff, and only a failure
+ * that survives every retry settles the run failed. Known-permanent
+ * failures (auth, dead model, bad request shape, capacity is already
+ * transient) keep their current behaviour.
+ *
+ * The prose-only case is NOT a stream error: the provider answered, it
+ * just returned no tool calls — deterministic, retrying the same
+ * provider cannot help, so it stays fatal. Callers pass
+ * lastFailureWasStreamError=false for it (it is only true when a real
+ * stream/provider error was caught in this attempt).
+ */
+export function shouldRetryStreamFailure(input: {
+  transientFailure: boolean;
+  lastFailureWasStreamError: boolean;
+  lastFailKind: "auth" | "request" | "capacity" | "dead" | "other";
+}): boolean {
+  if (input.transientFailure) return true;
+  return input.lastFailureWasStreamError && input.lastFailKind === "other";
+}

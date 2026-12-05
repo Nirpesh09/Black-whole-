@@ -60,6 +60,17 @@ export type ActivityImage = {
 
 export type Activity = {
   steps: ActivityStep[];
+  /**
+   * Timeline lines from a background run (`data-timeline` parts). A
+   * background run streams its progress as timeline TEXT, not tool
+   * parts — so `steps` stays empty for the whole run while the timeline
+   * grows to 34 stages, and every surface that counts steps (the footer
+   * "Thinking · N steps", the LiveRun chip) showed 0 the entire run
+   * (2026-12-05 Max re-test). Count these separately so the counter
+   * reflects the run's real stages without turning timeline lines into
+   * tool steps (which would double-render them in the timeline rows).
+   */
+  timelineEntries: string[];
   /** Real per-file diffs returned by build_website / apply_patch (latest wins per file). */
   diffs: ActivityDiff[];
   /** Latest tracked task list streamed by update_tasks. */
@@ -261,6 +272,7 @@ export function collectActivity(parts: AnyPart[], streaming: boolean): Activity 
   const files: { path: string; bytes: number }[] = [];
   const screenshots: string[] = [];
   let searches = 0;
+  const timelineEntries: string[] = [];
   const diffMap = new Map<string, ActivityDiff>();
   const skills: ActivitySkill[] = [];
   const seenSkills = new Set<string>();
@@ -277,6 +289,18 @@ export function collectActivity(parts: AnyPart[], streaming: boolean): Activity 
 
     if (type === "data-tasks" && Array.isArray(p.data?.tasks)) {
       tasks = p.data.tasks;
+      continue;
+    }
+
+    // Background-run timeline lines: the run's real stages, streamed as
+    // text because the drain has no tool parts to send. Counted
+    // separately (see the Activity type) so the step counter reflects
+    // them; never turned into steps, or the timeline rows would render
+    // each line twice.
+    if (type === "data-timeline" && Array.isArray(p.entries)) {
+      for (const entry of p.entries) {
+        if (typeof entry === "string" && entry.trim()) timelineEntries.push(entry);
+      }
       continue;
     }
 
@@ -390,6 +414,7 @@ export function collectActivity(parts: AnyPart[], streaming: boolean): Activity 
   const running = streaming && (steps.length > 0 || currentPhase !== null);
   return {
     steps,
+    timelineEntries,
     diffs: [...diffMap.values()],
     tasks,
     skills,

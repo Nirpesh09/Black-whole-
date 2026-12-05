@@ -282,13 +282,17 @@ export function parseResearchQueries(text: string, maxQueries: number): string[]
   }
 }
 
-/** Format live research findings for the run's system prompt. Sources are real or the section says plainly that none were found — never invented. */
-export function formatResearchForSystem(findings: ResearchFinding[]): string {
+/** Format live research findings for the run's system prompt. Sources are real or the section says plainly that none were found — never invented. The retrieval date rides along: without a "today" anywhere in the prompt the model invented one ("Prices verified as of 23 Dec 2026" on 5 Dec 2026) — a date claim with no source behind it. */
+export function formatResearchForSystem(
+  findings: ResearchFinding[],
+  retrievedAt: Date = new Date(),
+): string {
+  const retrieved = retrievedAt.toISOString().slice(0, 10);
   if (findings.length === 0) {
     return `## Research — no live sources\nLive web research returned no usable sources for this request. Build from the request alone. Do NOT invent facts, versions, prices, documentation, or sources — if you do not know something, say so or leave it out.`;
   }
   const lines: string[] = [
-    `## Research — live sources (use these facts; cite them with their URLs when you mention them)`,
+    `## Research — live sources, retrieved ${retrieved} (use these facts; cite them with their URLs when you mention them)`,
   ];
   for (const f of findings) {
     lines.push(`\n### ${f.query} (via ${f.provider})`);
@@ -313,6 +317,7 @@ export function capabilityBlock(level: ReasoningLevel): string {
     `## Capability — ${level === "max" ? "MAX" : "HIGH"} mode`,
     depth,
     `NOTHING GUESSED: every fact, version, price, or claim in the build must come from live research results in this run (see the Research section) or from the files you actually read. If research returned nothing useful for a point, say so in one line and build from the request alone — never invent a source, a version number, or a fact. A cited source with a real URL beats a confident guess, every time.`,
+    `DATES: today is ${new Date().toISOString().slice(0, 10)}. Never write a "verified as of", "updated", or publication date unless it comes from a research source — if no source gives a date, write no date at all. An invented date is a guessed fact.`,
     `TEST EVERYTHING IN A LOOP: after writing, run the checks (run_checks, verify_preview, run_tests where a suite exists, run_dev_server to prove it serves). If anything fails, read the REAL error, fix the cause, and re-verify — repeat until clean or the repair budget is spent. Only report "done" when the latest checks actually passed. Never report a fix you did not re-run the failing check for.`,
   ].join("\n");
 }

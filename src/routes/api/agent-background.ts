@@ -98,6 +98,15 @@ const bgBodySchema = z.object({
   previewErrors: z.array(z.unknown()).max(12).optional(),
   /** Resume a stalled run instead of starting a new one. */
   resumeRunId: z.string().uuid().optional(),
+  /**
+   * Diagnostics, opt-in only: the client sends diag:true when the
+   * workspace URL carries ?diag=1. This field MUST be declared here:
+   * zod strips undeclared keys on parse, so without it the flag was
+   * silently dropped at this gate and build-chat's diagRequested was
+   * always false on the normal client path — which is why ?diag=1
+   * showed no raw failure detail at all (2026-12-05 Max re-test).
+   */
+  diag: z.boolean().optional(),
 });
 
 /**
