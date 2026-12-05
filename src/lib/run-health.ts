@@ -133,3 +133,41 @@ export function nextNoProgressRounds(input: {
   if (roundMadeProgress(input)) return 0;
   return input.current + 1;
 }
+
+/**
+ * Tools that do real work — write a file, run a check or a command, verify
+ * a preview, build the site, generate an image. Reading is not work: a
+ * round that only re-reads files the model already read (read_file,
+ * list_files, web_search, fetch_url, ...) changed nothing and verified
+ * nothing, so it must NOT count as progress.
+ *
+ * Why this exists (2026-12-05 Max live test): the drain counted EVERY tool
+ * call as an action, so a round with 58 "Reading project files…" stages
+ * counted as full progress and the two-round no-progress stop never fired
+ * — the run looped on reads for 14 minutes with no writes and no finish.
+ * Only work tools reset the silent-round counter now.
+ */
+export const WORK_TOOL_NAMES: ReadonlySet<string> = new Set([
+  "write_file",
+  "apply_patch",
+  "build_website",
+  "run_checks",
+  "verify_preview",
+  "run_command",
+  "run_tests",
+  "install_packages",
+  "run_dev_server",
+  "generate_image",
+]);
+
+export function isWorkTool(toolName: string | null | undefined): boolean {
+  if (!toolName) return false;
+  return WORK_TOOL_NAMES.has(toolName);
+}
+
+/** Count only the work-tool calls in a round's tool names. */
+export function countWorkActions(toolNames: ReadonlyArray<string | null | undefined>): number {
+  let n = 0;
+  for (const name of toolNames) if (isWorkTool(name)) n += 1;
+  return n;
+}

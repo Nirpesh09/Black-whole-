@@ -316,3 +316,91 @@ export function capabilityBlock(level: ReasoningLevel): string {
     `TEST EVERYTHING IN A LOOP: after writing, run the checks (run_checks, verify_preview, run_tests where a suite exists, run_dev_server to prove it serves). If anything fails, read the REAL error, fix the cause, and re-verify — repeat until clean or the repair budget is spent. Only report "done" when the latest checks actually passed. Never report a fix you did not re-run the failing check for.`,
   ].join("\n");
 }
+
+// ─── Resume detection ─────────────────────────────────────────────────────
+// The drain resumes a run in two ways, and both prepend an instruction
+// instead of a user message: the continuation nudge ("Continue the task
+// you were given...") and the guardian resume ("[Continuing an interrupted
+// run..."). A round whose last user text is one of those is a RESUME round,
+// not a fresh turn: the thinking plan and the research findings from the
+// first round are already in the conversation history, so re-running the
+// thinking + research pre-pass would only burn minutes of the round's
+// stream budget and re-stream the same blocks. And such an instruction
+// must never be persisted as a user chat message.
+export const RESUME_MARKERS = [
+  "Continue the task you were given",
+  "[Continuing an interrupted run",
+] as const;
+
+export function isResumeInstruction(text: string): boolean {
+  const t = (text ?? "").trim();
+  if (!t) return false;
+  return RESUME_MARKERS.some((m) => t.startsWith(m));
+}
+
+// ─── Research data part ───────────────────────────────────────────────────
+// The forced research pass used to stream only as reasoning deltas, which
+// the client merges into the single "Thought process" block with the
+// thinking text — so the research was never visible as its own block, and
+// when no provider answered there was nothing to see at all. It now also
+// streams as a structured data-research part the client renders as a
+// second, dedicated Research block (real source URLs when search worked,
+// an explicit no-sources note when it did not — never invented URLs).
+export type ResearchData = {
+  queries: string[];
+  sourcesFound: boolean;
+  /** Present only when no usable sources were found. */
+  note: string | null;
+  findings: Array<{
+    query: string;
+    provider: string;
+    answer: string | null;
+    results: Array<{ title: string; url: string; snippet: string }>;
+  }>;
+};
+
+export const NO_RESEARCH_SOURCES_NOTE =
+  "Live web research returned no usable sources for this request — building from the request alone, no invented sources.";
+
+export function buildResearchData(
+  findings: ResearchFinding[],
+  queries: string[],
+): ResearchData {
+  if (findings.length === 0) {
+    return { queries, sourcesFound: false, note: NO_RESEARCH_SOURCES_NOTE, findings: [] };
+  }
+  return {
+    queries,
+    sourcesFound: true,
+    note: null,
+    findings: findings.map((f) => ({
+      query: f.query,
+      provider: f.provider,
+      answer: f.answer,
+      results: f.results.map((r) => ({ title: r.title, url: r.url, snippet: r.snippet })),
+    })),
+  };
+}
+
+// ─── User-message persistence ─────────────────────────────────────────────
+// build-chat's onFinish used to insert the last user message into history
+// on EVERY stream finish — so a continuation round persisted the drain's
+// "Continue the task..." instruction as a user message, and a retry/resume
+// persisted the already-saved prompt a second (and third) time. The rule:
+// never persist a resume instruction, and never persist a user message the
+// database already holds from this turn.
+export function shouldPersistUserMessage(input: {
+  /** The message id the client sent (fresh sends carry a `user-` id). */
+  id?: string | null;
+  text: string;
+  /** An identical user message already saved for this project recently. */
+  hasRecentIdentical: boolean;
+}): boolean {
+  if (isResumeInstruction(input.text)) return false;
+  if (!input.hasRecentIdentical) return true;
+  // A fresh client send (optimistic `user-<timestamp>` id) is a genuinely
+  // new turn even when the text matches an earlier one — persist it. A
+  // history id (or no id) with a recent identical row is a resume or a
+  // re-entry of the same turn — the row already exists, skip it.
+  return typeof input.id === "string" && input.id.startsWith("user-");
+}

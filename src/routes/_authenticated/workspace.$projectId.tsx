@@ -295,6 +295,17 @@ function Workspace() {
     setFocusMode("split");
   }, [qc, projectId]);
 
+  // A file was just written mid-run: the database preview_html is already
+  // updated (persistFileSet), so refetch the project row and let the
+  // hydration effect above pick the saved preview up — the Preview tab
+  // used to stay on its loading screen until the run ended, because only
+  // build_website outputs and the run-end transition ever refreshed it.
+  // Deliberately no view/focus change here: mid-run the user may be
+  // reading the chat, and a write must not yank them back to the preview.
+  const onFilesSaved = useCallback(() => {
+    qc.invalidateQueries({ queryKey: ["project", projectId] });
+  }, [qc, projectId]);
+
   // X-Ray: receive the pick from the sandboxed preview frame.
   useEffect(() => {
     if (!xrayOn) return;
@@ -529,6 +540,7 @@ function Workspace() {
             activityOpen={view === "activity"}
             onBusyChange={onBusyChange}
             onVerifiedEdit={onVerifiedEdit}
+            onFilesSaved={onFilesSaved}
             onActivityChange={setActivity}
             previewErrors={previewErrors}
             onDismissPreviewErrors={dismissPreviewErrors}

@@ -79,6 +79,9 @@ import {
   parseResearchQueries,
   formatResearchForSystem,
   capabilityBlock,
+  isResumeInstruction,
+  buildResearchData,
+  shouldPersistUserMessage,
   type ResearchFinding,
 } from "@/lib/reasoning-effort";
 // The build turn's operating contract. Without this import every build path
@@ -2977,6 +2980,37 @@ export const Route = createFileRoute("/api/build-chat")({
                 phase: "verify",
               });
 
+              // A clean static verification IS the verdict for a plain
+              // HTML/CSS/JS project (no build script exists): record it,
+              // so the drain can finish the run instead of nudging it
+              // forever on re-reads. Projects with a real build/typecheck
+              // script leave the verdict to autoCheck, which also runs
+              // the real compiler — a static pass must never claim a
+              // broken build is clean.
+              const pkgFile = files.find((f) => /(^|\/)package\.json$/i.test(f.path));
+              let hasBuildScript = false;
+              if (pkgFile) {
+                try {
+                  const scripts = (
+                    JSON.parse(pkgFile.content) as { scripts?: Record<string, unknown> }
+                  ).scripts ?? {};
+                  hasBuildScript = ["build", "typecheck", "check", "lint"].some(
+                    (name) =>
+                      typeof scripts[name] === "string" &&
+                      (scripts[name] as string).trim().length > 0,
+                  );
+                } catch {
+                  hasBuildScript = false;
+                }
+              }
+              if (!hasBuildScript) {
+                lastChecksOk = errors.length === 0;
+                lastCheckSummary =
+                  errors.length === 0
+                    ? "Checks passed."
+                    : `Checks found ${errors.length} error(s). Fix them now with apply_patch.`;
+              }
+
               return {
                 ...report,
                 summary: `${report.filesChecked} file(s) checked — ${errors.length} error(s), ${
@@ -5121,14 +5155,23 @@ export const Route = createFileRoute("/api/build-chat")({
             let thinkingTokens = 0;
             if (intent !== "conversation" && candidates.length > 0) {
               const thinkingLevel = normalizeReasoningLevel(body.reasoning);
+              // A resume round already carries the first round's thinking
+              // plan and research findings in the conversation history:
+              // re-running the thinking + research pre-pass would burn
+              // minutes of this round's 600s stream budget (and re-stream
+              // the same blocks) before the model does any work. Skip
+              // both on resume rounds; the capability contract below
+              // still applies every round.
+              const isResumeRound = isResumeInstruction(lastUserText);
               const thinkingCfg = REASONING_LEVELS[thinkingLevel];
               const thinkingPrompt = buildThinkingPrompt({
                 level: thinkingLevel,
                 prompt: lastUserText,
                 intent,
                 mode: body.mode,
-                isResume: lastUserText.includes("Continue the task you were given"),
+                isResume: isResumeRound,
               });
+              if (!isResumeRound) {
               for (const thinkModelId of candidates.slice(0, 2)) {
                 try {
                   const thinkProvider = getModelProvider(thinkModelId);
@@ -5284,28 +5327,21 @@ export const Route = createFileRoute("/api/build-chat")({
                 }
                 const researchSection = formatResearchForSystem(findings);
                 system += `\n\n${researchSection}`;
+                // Stream the research as its own structured part: the
+                // client renders it as a second, dedicated Research block
+                // (real source URLs, or an explicit no-sources note).
+                // The old reasoning-delta stream merged invisibly into the
+                // single "Thought process" block, so the research was
+                // never visible as its own block at all.
                 try {
-                  const researchText = findings.length
-                    ? findings
-                        .map(
-                          (f) =>
-                            `Research: ${f.query} (via ${f.provider})\n${f.results.map((r) => `- ${r.title} — ${r.url}`).join("\n")}`,
-                        )
-                        .join("\n\n")
-                        .slice(0, 6000)
-                    : "Live web research returned no usable sources for this request — building from the request alone, no invented sources.";
-                  writer.write({ type: "reasoning-start", id: "research" });
-                  for (let i = 0; i < researchText.length; i += 500) {
-                    writer.write({
-                      type: "reasoning-delta",
-                      id: "research",
-                      delta: researchText.slice(i, i + 500),
-                    });
-                  }
-                  writer.write({ type: "reasoning-end", id: "research" });
+                  writer.write({
+                    type: "data-research",
+                    data: buildResearchData(findings, queries),
+                  });
                 } catch {
                   /* stream closed — never fail a real build over UI */
                 }
+              }
               }
               // The capability contract for this level: research mandate,
               // no-guessing rule, test loop. Empty on Low/Medium.
@@ -5928,13 +5964,50 @@ export const Route = createFileRoute("/api/build-chat")({
             clearInterval(heartbeat);
             try {
               if (lastUser) {
-                await supabase.from("messages").insert({
-                  project_id: projectId,
-                  user_id: userId,
-                  role: "user",
-                  content: textOf(lastUser),
-                  parts: JSON.parse(JSON.stringify({ ui: lastUser.parts ?? [] })),
-                });
+                // The user turn is persisted at most once. The old code
+                // inserted it on EVERY stream finish, so a continuation
+                // round persisted the drain's "Continue the task..."
+                // instruction as a user message, and a retry/resume
+                // persisted the already-saved prompt a second and third
+                // time — the prompt duplication the user saw in chat.
+                const lastUserText = textOf(lastUser);
+                let hasRecentIdentical = false;
+                if (lastUserText && !isResumeInstruction(lastUserText)) {
+                  try {
+                    const { data: existing } = await supabase
+                      .from("messages")
+                      .select("id")
+                      .eq("project_id", projectId)
+                      .eq("user_id", userId)
+                      .eq("role", "user")
+                      .eq("content", lastUserText)
+                      .gte(
+                        "created_at",
+                        new Date(Date.now() - 30 * 60_000).toISOString(),
+                      )
+                      .order("created_at", { ascending: false })
+                      .limit(1);
+                    hasRecentIdentical = (existing?.length ?? 0) > 0;
+                  } catch {
+                    /* a failed dedupe check must never drop the message */
+                    hasRecentIdentical = false;
+                  }
+                }
+                if (
+                  shouldPersistUserMessage({
+                    id: (lastUser as { id?: string }).id,
+                    text: lastUserText,
+                    hasRecentIdentical,
+                  })
+                ) {
+                  await supabase.from("messages").insert({
+                    project_id: projectId,
+                    user_id: userId,
+                    role: "user",
+                    content: lastUserText,
+                    parts: JSON.parse(JSON.stringify({ ui: lastUser.parts ?? [] })),
+                  });
+                }
               }
               const errorSummary =
                 streamErrorMessage ||

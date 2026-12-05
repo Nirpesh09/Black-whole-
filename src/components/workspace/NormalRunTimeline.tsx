@@ -13,7 +13,7 @@ import { MorphSpinner, WorkingWord } from "@/components/agent/anim/AgentAnimatio
  */
 type Row = {
   id: string;
-  kind: "thinking" | "tool" | "step";
+  kind: "thinking" | "tool" | "step" | "research";
   tool?: string;
   label: string;
   preview: string;
@@ -61,8 +61,49 @@ export function rowsFromParts(parts: AnyPart[], live: boolean, activity: Activit
       });
       continue;
     }
-    if (type === "data-step" && p.data?.id) {
-      const d = p.data;
+    // The forced research pass (High/Max) streams its findings as a
+    // structured data-research part: its own row with the real source
+    // URLs (or the honest no-sources note), never merged into the
+    // thinking row and never invented.
+    if (type === "data-research" && p.data && typeof p.data === "object") {
+      const d = p.data as {
+        sourcesFound?: boolean;
+        note?: string | null;
+        findings?: Array<{
+          query?: string;
+          provider?: string;
+          results?: Array<{ title?: string; url?: string }>;
+        }>;
+      };
+      const findings = Array.isArray(d.findings) ? d.findings : [];
+      const sources = findings.flatMap((f) => (Array.isArray(f.results) ? f.results : []));
+      const withUrl = sources.filter((r) => typeof r?.url === "string" && r.url);
+      const detail = d.sourcesFound
+        ? findings
+            .map((f) =>
+              [
+                f.query ? `${f.query} (via ${f.provider ?? "web"})` : "",
+                ...(f.results ?? []).map((r) => `- ${r.title ?? r.url} — ${r.url}`),
+              ]
+                .filter(Boolean)
+                .join("\n"),
+            )
+            .join("\n\n")
+        : (d.note ?? "Live web research returned no usable sources for this request.");
+      put({
+        id: `research-${i}`,
+        kind: "research",
+        tool: "web_search",
+        label: d.sourcesFound
+          ? `Research — ${withUrl.length} source${withUrl.length === 1 ? "" : "s"}`
+          : "Research — no live sources",
+        preview: withUrl[0]?.title ?? withUrl[0]?.url ?? (d.note ?? "").slice(0, 90),
+        status: live && i === parts.length - 1 ? "running" : "done",
+        detail,
+      });
+      continue;
+    }
+    if (type === "data-step" && p.data?.id) {      const d = p.data;
       put({
         id: `step-${d.id}`, kind: "tool", tool: d.group, label: d.label,
         preview: d.detail || d.path || "",
@@ -183,7 +224,7 @@ function Particles({ burst }: { burst: number }) {
 function TimelineRow({ row, time, onStop }: { row: Row; time?: { start: number; end?: number }; onStop?: () => void }) {
   const [open, setOpen] = useState<boolean | null>(null);
   const [burst, setBurst] = useState(0);
-  const expanded = open ?? (row.kind === "thinking" && row.status === "running");
+  const expanded = open ?? ((row.kind === "thinking" || row.kind === "research") && row.status === "running");
   const running = row.status === "running";
   const Icon = row.kind === "thinking" ? Brain : toolIcon(row.tool);
   const secs = time?.end !== undefined ? (time.end - time.start) / 1000 : null;

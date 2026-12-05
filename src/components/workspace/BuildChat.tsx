@@ -26,6 +26,8 @@ import { useQuery } from "@tanstack/react-query";
 import { LiveRun } from "@/components/agent/run/LiveRun";
 import { IntentFrame } from "@/components/workspace/IntentFrame";
 import { ThinkingStream } from "@/components/workspace/ThinkingStream";
+import { ResearchBlock } from "@/components/workspace/ResearchBlock";
+import { latestWrittenFileKey } from "@/lib/agent-message-parts";
 import { restorePreviewHtml } from "@/lib/agent-feedback.functions";
 import { trackBehavior } from "@/lib/checkpoints.functions";
 import { ClarificationCard, clarificationFromParts } from "@/components/agent/ClarificationCard";
@@ -210,6 +212,10 @@ function Bubble({
           streaming={streaming}
           hasActions={liveActivity.steps.length > 0}
         />
+        {/* The run's real web research (High/Max): its own block with the
+            source URLs, or the honest no-sources note — never merged into
+            the thinking block, never invented. */}
+        <ResearchBlock parts={parts} streaming={streaming} />
         </>}
         {/* Once settled: what the agent said before it started, then the
             run's steps pulled up into one collapsible row — and no
@@ -350,6 +356,7 @@ export function BuildChat({
   activityOpen,
   onBusyChange,
   onVerifiedEdit,
+  onFilesSaved,
   onActivityChange,
   isGame,
   isOs,
@@ -369,6 +376,8 @@ export function BuildChat({
   activityOpen?: boolean;
   onBusyChange?: (busy: boolean) => void;
   onVerifiedEdit?: () => void;
+  /** A file was just written mid-run: refresh the saved preview (no view change). */
+  onFilesSaved?: () => void;
   onActivityChange?: (activity: Activity) => void;
   isGame?: boolean;
   /** OS project: the run carries buildKind "os" so build-chat loads the OS spec. */
@@ -570,7 +579,10 @@ export function BuildChat({
   activityChangeRef.current = onActivityChange;
   const verifiedEditRef = useRef(onVerifiedEdit);
   verifiedEditRef.current = onVerifiedEdit;
+  const filesSavedRef = useRef(onFilesSaved);
+  filesSavedRef.current = onFilesSaved;
   const lastEditRef = useRef("");
+  const lastWrittenRef = useRef("");
 
   useEffect(() => {
     onBusyChange?.(busy);
@@ -608,7 +620,13 @@ export function BuildChat({
     }
 
     // The brief is sitting there unanswered — run it instead of posting it again.
+    // Only when THIS session did not just send it: after the seed send above,
+    // the effect re-runs while the run is still starting (busy is not set
+    // yet) and the just-sent brief looks "stalled" — the old code then
+    // regenerated it, sending the same brief a second time. A brief left
+    // by a previous mount (seededRef false here) still recovers.
     const stalled =
+      !seededRef.current &&
       last?.role === "user" &&
       (last.parts ?? []).some((part) => part.type === "text" && part.text.trim() === brief);
     if (stalled && !resumedRef.current) {
@@ -704,6 +722,22 @@ export function BuildChat({
       }
     }
   }, [messages, onSite, busy, historyLoaded, runStart]);
+
+  // write_file is the Normal Agent's primary write path — but the effect
+  // above only ever watched build_website outputs (and only after the run
+  // ends: it returns early while busy), so a write_file run saved
+  // preview_html to the database while the Preview tab stayed on its
+  // loading screen until the run ended. A new written file refreshes the
+  // saved preview now, mid-run. This is deliberately a separate effect
+  // with NO busy guard: the whole point is to fire while the run is live.
+  useEffect(() => {
+    if (!historyLoaded || !runStart) return;
+    const writtenKey = latestWrittenFileKey(messages as AnyPart[]);
+    if (writtenKey && writtenKey !== lastWrittenRef.current) {
+      lastWrittenRef.current = writtenKey;
+      filesSavedRef.current?.();
+    }
+  }, [messages, historyLoaded, runStart]);
 
   const restore = useServerFn(restorePreviewHtml);
 

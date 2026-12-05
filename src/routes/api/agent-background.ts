@@ -40,6 +40,7 @@ import {
   nextNoProgressRounds,
   shouldStopForNoProgress,
   sanitizeDetail,
+  isWorkTool,
 } from "@/lib/run-health";
 import { NO_HEALTHY_PROVIDER_MESSAGE } from "@/lib/best-provider.server";
 import { capabilityConfig, normalizeReasoningLevel } from "@/lib/reasoning-effort";
@@ -309,6 +310,20 @@ function mapStreamEvent(
       const files = Number(d.added ?? 0) + Number(d.modified ?? 0) + Number(d.removed ?? 0);
       const cmds = Number(d.commandsRun ?? 0);
       return `✓ Finished — ${files} file${files === 1 ? "" : "s"} changed · ${cmds} command${cmds === 1 ? "" : "s"}`;
+    }
+    case "data-research": {
+      const findings = Array.isArray(d.findings) ? d.findings : [];
+      const sources = findings.reduce(
+        (n: number, f: unknown) =>
+          n +
+          (Array.isArray((f as { results?: unknown[] }).results)
+            ? (f as { results: unknown[] }).results.length
+            : 0),
+        0,
+      );
+      return d.sourcesFound
+        ? `🔍 Researched the live web — ${sources} source${sources === 1 ? "" : "s"}`
+        : "🔍 Live research found no usable sources — building from the request alone";
     }
     case "data-own-model":
       return "✓ Answered with your own model";
@@ -993,6 +1008,12 @@ The previous attempt failed because every AI provider was temporarily out of cap
           // Track files the agent starts writing/editing for done/left summaries,
           // and toolCallId -> tool name so a tool-output-error line can say
           // WHICH tool failed (the SDK error part carries only the call id).
+          // Only WORK tools count toward the round's actions: a round that
+          // only re-reads files (read_file, list_files, web_search, ...)
+          // changed nothing and verified nothing, so it must NOT count as
+          // progress — counting reads as progress is what let the 2026-12-05
+          // Max live test loop on "Reading project files…" for 14 minutes
+          // without the two-round no-progress stop ever firing.
           if (evt?.type === "tool-input-available") {
             if (evt.toolName === "write_file" || evt.toolName === "apply_patch") {
               const p = (evt.input as { path?: unknown } | undefined)?.path;
@@ -1000,7 +1021,13 @@ The previous attempt failed because every AI provider was temporarily out of cap
             }
             const e = evt as { toolCallId?: string; toolName?: string };
             if (e.toolCallId && e.toolName) toolCallNames.set(e.toolCallId, e.toolName);
-            roundActions += 1;
+            if (isWorkTool(e.toolName)) roundActions += 1;
+          }
+          // The forced research pass streams its findings as a structured
+          // part: keep them on the run record so the live view renders
+          // the Research block, and the timeline says what it found.
+          if (evt?.type === "data-research") {
+            progress.research = evt.data ?? null;
           }
           const mapped = mapStreamEvent(evt, toolCallNames);
           if (mapped) pushLine(mapped);
@@ -1154,7 +1181,7 @@ The previous attempt failed for a temporary reason (the AI service was busy or t
     const continued = await buildContinueBody(
       normalBuilder
         ? CONTINUE_PREAMBLE +
-            "\nInspect the saved files and latest task checkpoint. Continue unfinished items, repair any failed checks, and run_checks on the current files before reporting completion."
+            "\nDo NOT re-read files you already read this run — the files on disk are unchanged since your last round unless you wrote them. Continue unfinished items: write the missing fix, run the failing check, or report plainly what is still missing and stop. Do not end the turn after only reading files."
         : emptyBuildRound
           ? CONTINUE_PREAMBLE +
             `

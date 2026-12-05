@@ -34,4 +34,48 @@ describe("normal background activity", () => {
     expect(result[0]?.status).toBe("error");
     expect(result[0]?.exitCode).toBe(1);
   });
+  it("shows the research block as its own row with real source URLs", () => {
+    const result = rows([
+      { type: "reasoning", text: "Planning the build" },
+      {
+        type: "data-research",
+        data: {
+          sourcesFound: true,
+          queries: ["Ather 450X price India 2026"],
+          findings: [
+            {
+              query: "Ather 450X price India 2026",
+              provider: "tavily",
+              results: [
+                { title: "Ather 450X Price", url: "https://www.atherenergy.com/450x" },
+                { title: "Ather review", url: "https://example.com/ather-review" },
+              ],
+            },
+          ],
+        },
+      },
+    ]);
+    const research = result.find(r => r.kind === "research");
+    expect(research?.label).toBe("Research — 2 sources");
+    expect(research?.detail).toContain("https://www.atherenergy.com/450x");
+    expect(research?.detail).toContain("https://example.com/ather-review");
+    // Thinking stays its own row — research never merges into it.
+    expect(result.filter(r => r.kind === "thinking")).toHaveLength(1);
+  });
+  it("shows the honest no-sources note when research found nothing", () => {
+    const result = rows([
+      {
+        type: "data-research",
+        data: {
+          sourcesFound: false,
+          note: "Live web research returned no usable sources for this request — building from the request alone, no invented sources.",
+          findings: [],
+        },
+      },
+    ]);
+    const research = result.find(r => r.kind === "research");
+    expect(research?.label).toBe("Research — no live sources");
+    expect(research?.detail).toContain("no usable sources");
+    expect(research?.detail).not.toContain("http");
+  });
 });

@@ -292,7 +292,7 @@ export function useBackgroundChat(opts: {
 
   /** Render the run's live timeline as a synthetic assistant message. */
   const renderProgress = useCallback(
-    (timeline: string[], reasoning?: string, tasks?: AnyPart[] | null, lastServerUpdateMs?: number, opening?: string) => {
+    (timeline: string[], reasoning?: string, tasks?: AnyPart[] | null, lastServerUpdateMs?: number, opening?: string, research?: AnyPart | null) => {
     const text = timeline.join("\n");
     setMessages((prev) => {
       const idx = prev.findIndex((m) => m.id === BG_MSG_ID);
@@ -302,6 +302,9 @@ export function useBackgroundChat(opts: {
       // activity cards render every step as it happens, and the agent's real
       // task list rides along as a data-tasks part so the floating task
       // card above the prompt bar is always the live agent state.
+      // The forced research findings ride along as a data-research part so
+      // the Research block renders live with its real source URLs (or the
+      // honest no-sources note) instead of staying invisible until reload.
       // The drain's record stamp rides along as a data-heartbeat part so
       // the live surface can say "last server update Ns ago" instead of
       // reading frozen during a quiet-but-alive stretch. The synthetic
@@ -309,6 +312,7 @@ export function useBackgroundChat(opts: {
       // persisted history.
       const parts: AnyPart[] = [];
       if (reasoning && reasoning.trim()) parts.push({ type: "reasoning", text: reasoning });
+      if (research && typeof research === "object") parts.push({ type: "data-research", data: research });
       if (opening?.trim()) parts.push({ type: "data-public-opening", data: { text: opening } });
       parts.push({ type: "data-timeline", entries: [...timeline] });
       if (lastServerUpdateMs && lastServerUpdateMs > 0)
@@ -410,12 +414,13 @@ export function useBackgroundChat(opts: {
       Number(progress.drainClaimedAt) || 0,
     );
     const reasoning = typeof progress.reasoning === "string" ? progress.reasoning : "";
+    const research = (progress.research ?? null) as AnyPart | null;
     const runTasks = Array.isArray(progress.tasks) ? (progress.tasks as AnyPart[]) : null;
     setRun((prev) =>
       prev ? { ...prev, currentStep: String(s.current_step ?? prev.currentStep) } : prev,
     );
     renderProgress(timeline, reasoning, runTasks, stamp > 0 ? stamp : undefined,
-      typeof progress.publicOpening === "string" ? progress.publicOpening : undefined);
+      typeof progress.publicOpening === "string" ? progress.publicOpening : undefined, research);
 
     if (s.status === "completed" || s.status === "failed" || s.status === "stopped") {
       await finishRun(
@@ -453,6 +458,69 @@ export function useBackgroundChat(opts: {
     document.addEventListener("visibilitychange", onVisible);
     return () => document.removeEventListener("visibilitychange", onVisible);
   }, [pollOnce]);
+
+  /**
+   * Start a run on an already-built message list (no append). Shared by a
+   * fresh send (which appends first) and by regenerate/Retry (which must
+   * NOT append — the prompt is already the last user message, and
+   * appending it again is exactly how "Retry run" duplicated the prompt
+   * in chat).
+   */
+  const startRun = useCallback(
+    async (next: UIMessage[], prompt: string) => {
+      setError(null);
+      try {
+        const res = await authFetch("/api/agent-background", {
+          method: "POST",
+          headers: await freshAuthHeaders(),
+          body: JSON.stringify(getBodyRef.current(withoutDanglingToolCalls(next))),
+        });
+        if (!res.ok) {
+          const t = await res.text().catch(() => "");
+          if (res.status === 401) {
+            throw new Error(
+              "Your session expired, so the agent could not start. Reload the page and send again — nothing in this project was lost.",
+            );
+          }
+          if (res.status === 402) {
+            // Out of build credits: say it plainly, with the way out.
+            toast.error(extractErrorMessage(t, res.status), {
+              duration: 9000,
+              action: {
+                label: "See plans",
+                onClick: () => {
+                  window.location.href = "/pricing";
+                },
+              },
+            });
+          }
+          throw new Error(extractErrorMessage(t, res.status));
+        }
+        await consumeRunStream(res, (envelope) => {
+          if (envelope.resumed) toast.info("The agent is already working — watching the live run.");
+          startPolling({ runId: envelope.runId, prompt, startedAt: Date.now() });
+        });
+        return; // polling owns the UI from here
+      } catch (e) {
+        const msg = cleanErrorMessage(
+          e instanceof Error ? e.message : "Could not start the run.",
+          "Could not start the run. Please try again.",
+        );
+        setError(new Error(msg));
+        // A failed run-start never throws a window-level error, so Watcher
+        // would never see it. Report explicitly.
+        void reportWatcherError({ data: {
+          errorType: "agent_failure",
+          message: `Could not start background agent run (project: ${projectId}): ${msg}`,
+          url: typeof window !== "undefined" ? window.location.href : "",
+        } }).catch(() => {
+          /* watcher reporting must never break chat */
+        });
+        return;
+      }
+    },
+    [startPolling],
+  );
 
   const sendMessage = useCallback(
     async ({ text, files, displayText }: { text: string; files?: FileList; displayText?: string }) => {
@@ -502,58 +570,9 @@ export function useBackgroundChat(opts: {
       } as UIMessage;
       const next = [...messagesRef.current.filter((m) => m.id !== BG_MSG_ID), userMsg];
       setMessages(next);
-
-      try {
-        const res = await authFetch("/api/agent-background", {
-          method: "POST",
-          headers: await freshAuthHeaders(),
-          body: JSON.stringify(getBodyRef.current(withoutDanglingToolCalls(next))),
-        });
-        if (!res.ok) {
-          const t = await res.text().catch(() => "");
-          if (res.status === 401) {
-            throw new Error(
-              "Your session expired, so the agent could not start. Reload the page and send again — nothing in this project was lost.",
-            );
-          }
-          if (res.status === 402) {
-            // Out of build credits: say it plainly, with the way out.
-            toast.error(extractErrorMessage(t, res.status), {
-              duration: 9000,
-              action: {
-                label: "See plans",
-                onClick: () => {
-                  window.location.href = "/pricing";
-                },
-              },
-            });
-          }
-          throw new Error(extractErrorMessage(t, res.status));
-        }
-        await consumeRunStream(res, (envelope) => {
-          if (envelope.resumed) toast.info("The agent is already working — watching the live run.");
-          startPolling({ runId: envelope.runId, prompt: text, startedAt: Date.now() });
-        });
-        return; // polling owns the UI from here
-      } catch (e) {
-        const msg = cleanErrorMessage(
-          e instanceof Error ? e.message : "Could not start the run.",
-          "Could not start the run. Please try again.",
-        );
-        setError(new Error(msg));
-        // A failed run-start never throws a window-level error, so Watcher
-        // would never see it. Report explicitly.
-        void reportWatcherError({ data: {
-          errorType: "agent_failure",
-          message: `Could not start background agent run (project: ${projectId}): ${msg}`,
-          url: typeof window !== "undefined" ? window.location.href : "",
-        } }).catch(() => {
-          /* watcher reporting must never break chat */
-        });
-        return;
-      }
+      await startRun(next, text);
     },
-    [authHeaders, startPolling],
+    [startRun],
   );
 
   const stop = useCallback(async () => {
@@ -584,13 +603,31 @@ export function useBackgroundChat(opts: {
 
   const regenerate = useCallback(() => {
     if (runRef.current) return;
-    const lastUser = [...messagesRef.current]
+    const msgs = messagesRef.current;
+    const lastUser = [...msgs]
       .reverse()
       .find((m) => m.role === "user" && m.id !== BG_MSG_ID);
     const text =
       (lastUser?.parts ?? []).flatMap((p) => p.type === "text" ? [p.text] : []).join("\n").trim();
-    if (text) void sendMessage({ text });
-  }, [sendMessage]);
+    if (!text) return;
+    // The prompt is already the last user message in the conversation:
+    // resume the run from the existing history instead of appending a
+    // duplicate copy of the prompt. The old code re-sent it through
+    // sendMessage, so "Retry run" added a second — then third —
+    // identical user bubble, and the server persisted each one.
+    const last = msgs[msgs.length - 1];
+    if (last?.role === "user" && last.id !== BG_MSG_ID) {
+      const lastText = (last.parts ?? [])
+        .flatMap((p) => (p.type === "text" ? [p.text] : []))
+        .join("\n")
+        .trim();
+      if (lastText === text) {
+        void startRun([...msgs.filter((m) => m.id !== BG_MSG_ID)], text);
+        return;
+      }
+    }
+    void sendMessage({ text });
+  }, [sendMessage, startRun]);
 
   // Keep the module-level token in step with Supabase's own refresh, so the
   // poll loop uses the refreshed credential.
