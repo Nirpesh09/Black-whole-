@@ -1366,11 +1366,39 @@ export function getPost(slug: string): BlogPost | undefined {
   return BLOG_POSTS.find((p) => p?.slug === slug);
 }
 
+
+/** Minimum article length (words) before Google may index it or show ads on it. */
+export const MIN_INDEXABLE_WORDS = 800;
+
+export function postWordCount(post: BlogPost): number {
+  const text = [
+    ...post.intro,
+    ...post.sections.flatMap((s) => [s.heading, ...s.paragraphs, ...(s.bullets ?? [])]),
+    ...post.faq.flatMap((f) => [f.question, f.answer]),
+  ].join(" ");
+  return text.split(/\s+/).filter(Boolean).length;
+}
+
+/** Thin articles stay readable by link but are hidden from search, the sitemap, the blog list and ads. */
+export function isIndexablePost(post: BlogPost): boolean {
+  return postWordCount(post) >= MIN_INDEXABLE_WORDS;
+}
+
+export const INDEXABLE_BLOG_POSTS = BLOG_POSTS.filter(isIndexablePost);
+
 export function getAdjacent(slug: string): { prev?: BlogPost; next?: BlogPost } {
-  const i = BLOG_POSTS.findIndex((p) => p?.slug === slug);
+  const i = INDEXABLE_BLOG_POSTS.findIndex((p) => p?.slug === slug);
   if (i < 0) return {};
   return {
-    prev: i > 0 ? BLOG_POSTS[i - 1] : undefined,
-    next: i < BLOG_POSTS.length - 1 ? BLOG_POSTS[i + 1] : undefined,
+    prev: i > 0 ? INDEXABLE_BLOG_POSTS[i - 1] : undefined,
+    next: i < INDEXABLE_BLOG_POSTS.length - 1 ? INDEXABLE_BLOG_POSTS[i + 1] : undefined,
   };
+}
+
+/** True for non-blog links, and for blog links whose article is indexable. */
+export function isIndexableBlogPath(path: string): boolean {
+  const m = /^\/blog\/([^/?#]+)/.exec(path);
+  if (!m?.[1]) return true;
+  const post = getPost(m[1]);
+  return !!post && isIndexablePost(post);
 }

@@ -2,7 +2,7 @@ import { safeJsonLd } from "@/lib/html-sanitize";
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight, Clock } from "lucide-react";
 import { PageShell, Section, P } from "@/components/site/PageShell";
-import { getPost, getAdjacent } from "@/lib/blog-posts";
+import { getPost, getAdjacent, isIndexablePost } from "@/lib/blog-posts";
 import { AdUnit } from "@/components/ads/AdUnit";
 
 export const Route = createFileRoute("/blog/$slug")({
@@ -38,7 +38,7 @@ export const Route = createFileRoute("/blog/$slug")({
         { name: "twitter:card", content: "summary_large_image" },
         { name: "twitter:title", content: loaderData.title },
         { name: "twitter:description", content: loaderData.description },
-        { name: "robots", content: "index, follow" },
+        { name: "robots", content: isIndexablePost(loaderData) ? "index, follow" : "noindex, follow" },
       ],
       links: [{ rel: "canonical", href: url }],
     };
@@ -171,7 +171,7 @@ function BlogPostPage() {
           </div>
         </Section>
       )}
-      <AdUnit key={post.slug} publisherArticle slot="7391204865" format="auto" className="my-6" />
+      {isIndexablePost(post) && <AdUnit key={post.slug} publisherArticle slot="7391204865" format="auto" className="my-6" />}
 
       <nav
         className="grid gap-3 border-t pt-8 sm:grid-cols-2"

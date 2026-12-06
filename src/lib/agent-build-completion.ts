@@ -69,7 +69,7 @@ export function isEvidenceCompleteRun(input: {
   checksOk: unknown;
   projectFiles: unknown;
   filesChanged: unknown;
-  tasks?: ReadonlyArray<{ status: string }>;
+  tasks?: ReadonlyArray<{ status: string; title?: string }>;
 }): boolean {
   if (input.checksOk !== true) return false;
   if (!Array.isArray(input.projectFiles) || input.projectFiles.length === 0) return false;

@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import type {} from "@tanstack/react-start";
-import { BLOG_LAST_UPDATED, BLOG_POSTS } from "@/lib/blog-posts";
+import { BLOG_LAST_UPDATED, INDEXABLE_BLOG_POSTS } from "@/lib/blog-posts";
 
 const BASE_URL = "https://blackwhole.online";
 
@@ -42,7 +42,7 @@ export const Route = createFileRoute("/sitemap.xml")({
           { path: "/guides/how-to-build-a-website-with-ai", lastmod: "2026-09-23", changefreq: "monthly", priority: "0.9" },
           { path: "/guides/vibe-coding-tools", lastmod: "2026-10-07", changefreq: "weekly", priority: "0.95" },
           { path: "/blog", lastmod: BLOG_LAST_UPDATED, changefreq: "weekly", priority: "0.9" },
-          ...BLOG_POSTS.map((post) => ({
+          ...INDEXABLE_BLOG_POSTS.map((post) => ({
             path: `/blog/${encodeURIComponent(post.slug)}`,
             lastmod: post.dateModified ?? post.datePublished,
             changefreq: "monthly" as const,

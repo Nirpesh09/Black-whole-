@@ -5644,7 +5644,7 @@ export const Route = createFileRoute("/api/build-chat")({
                       verifyPreviewCalled,
                       availableTools: Object.keys(attemptTools as Record<string, unknown>),
                     });
-                    return allowed === null ? base : { ...base, activeTools: allowed };
+                    return allowed === null ? base : { ...base, activeTools: [...allowed] };
                   },
                   stopWhen: stepCountIs(150),
                   providerOptions: getModelProviderOptions(
@@ -6014,8 +6014,9 @@ export const Route = createFileRoute("/api/build-chat")({
                 // The provider told us exactly where the wall is: honour it and
                 // retry the same model with a budget that provably fits, rather
                 // than guessing a number and failing again.
-                const window = contextOverflow?.window ?? NaN;
-                const promptTokens = contextOverflow?.promptTokens ?? NaN;
+                const overflow = contextOverflow as ReturnType<typeof isContextLengthError>;
+                const window = overflow?.window ?? NaN;
+                const promptTokens = overflow?.promptTokens ?? NaN;
                 const nextCap =
                   Number.isFinite(window) && Number.isFinite(promptTokens)
                     ? Math.max(1500, window - promptTokens - 800)

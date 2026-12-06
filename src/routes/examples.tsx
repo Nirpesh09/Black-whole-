@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { isIndexableBlogPath } from "@/lib/blog-posts";
 import { PageShell, Section } from "@/components/site/PageShell";
 import { WORKSHOP_URL } from "@/lib/workshop-example";
 
@@ -108,7 +109,7 @@ function ExamplesPage() {
       <section style={{ maxWidth: 860, margin: "0 auto", padding: "0 20px 40px" }}>
         <h2 className="mb-5 text-2xl font-semibold">Engineering walkthroughs</h2>
         <div style={{ display: "grid", gap: 18 }}>
-          {EXAMPLES.map((e) => (
+          {EXAMPLES.filter((item) => isIndexableBlogPath(item.link)).map((e) => (
             <article
               key={e.title}
               style={{ border: "1px solid rgba(28,25,23,0.10)", borderRadius: 14, padding: "20px 22px" }}

@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { isIndexableBlogPath } from "@/lib/blog-posts";
 import { PageShell } from "@/components/site/PageShell";
 
 const PAGE_URL = "https://blackwhole.online/guides";
@@ -145,7 +146,7 @@ function GuidesHub() {
           is genuinely broken.
         </p>
         <div style={{ display: "grid", gap: 12 }}>
-          {ENGINEERING.map((g) => (
+          {ENGINEERING.filter((item) => isIndexableBlogPath(item.to)).map((g) => (
             <Link
               key={g.to}
               to={g.to}

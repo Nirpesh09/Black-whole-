@@ -2,7 +2,7 @@ import { safeJsonLd } from "@/lib/html-sanitize";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowRight, Clock } from "lucide-react";
 import { PageShell, P } from "@/components/site/PageShell";
-import { BLOG_LAST_UPDATED, BLOG_POSTS } from "@/lib/blog-posts";
+import { BLOG_LAST_UPDATED, INDEXABLE_BLOG_POSTS } from "@/lib/blog-posts";
 
 const BLOG_URL = "https://blackwhole.online/blog";
 
@@ -39,7 +39,7 @@ function BlogIndex() {
     description:
       "Practical guides to building websites with AI: briefing, comparing builders, SEO, pricing, copywriting, and maintenance.",
     url: BLOG_URL,
-    blogPost: BLOG_POSTS.map((p) => ({
+    blogPost: INDEXABLE_BLOG_POSTS.map((p) => ({
       "@type": "BlogPosting",
       headline: p.title,
       description: p.description,
@@ -61,7 +61,7 @@ function BlogIndex() {
         dangerouslySetInnerHTML={{ __html: safeJsonLd(structuredData) }}
       />
       <div className="grid gap-4">
-        {BLOG_POSTS.map((post) => (
+        {INDEXABLE_BLOG_POSTS.map((post) => (
           <Link
             key={post.slug}
             to="/blog/$slug"

@@ -39,3 +39,4 @@
 - Chat endpoints keep only assistant turns matching server-stored replies (src/lib/trusted-history.ts); client-sent history must never inject assistant messages.
 - OAuth and checkout return URLs are allowlisted to our own hosts; X-Ray picks fill the composer and never auto-send, because preview code can forge frame messages.
 - The homepage is the user-supplied scroll-story landing in src/components/home/BlackWholeLanding.tsx; edit only branding/links there, add new content as sections below it.
+- AdSense/SEO: blog articles under MIN_INDEXABLE_WORDS are noindexed, ad-free and hidden from sitemap, blog list, guides/examples and next/prev (src/lib/blog-posts.ts isIndexablePost); thin pages caused the "Low value content" rejection.
