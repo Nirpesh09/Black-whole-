@@ -1071,6 +1071,10 @@ The previous attempt failed because every AI provider was temporarily out of cap
             if (verifyCompletion && d.checksOk === true) progress.needsBuildCheck = false;
             if (verifyCompletion && d.checksOk === false) progress.needsBuildCheck = true;
             // Trimmed copy for the final summary written to the run record.
+            // Read the previous verdict before the assignment: inside the
+            // object literal TypeScript narrows `lastSummary` to the type
+            // being assigned, which is `never` while it is still circular.
+            const previousChecksOk: unknown = (lastSummary as Record<string, unknown> | null)?.checksOk;
             lastSummary = {
               tasks: Array.isArray(d.tasks) ? d.tasks : [],
               filesChanged: Array.isArray(d.filesChanged) ? d.filesChanged.slice(0, 30) : [],
@@ -1098,7 +1102,7 @@ The previous attempt failed because every AI provider was temporarily out of cap
               // mergeSummaryChecksOk): a later files-only round would
               // otherwise clobber the verified evidence the finish rules
               // need, and a completed build would settle failed.
-              checksOk: mergeSummaryChecksOk(lastSummary?.checksOk, d.checksOk),
+              checksOk: mergeSummaryChecksOk(previousChecksOk, d.checksOk),
               checksSummary: d.checksSummary ?? null,
               preview:
                 d.preview && typeof d.preview === "object"
