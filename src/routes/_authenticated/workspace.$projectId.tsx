@@ -70,6 +70,7 @@ import { useMe } from "@/hooks/use-me";
 import { Button } from "@/components/ui/button";
 import { getGameByProjectId } from "@/lib/games.functions";
 import { detectOsKind, isOsBuild, type OsKind } from "@/lib/os-mode";
+import { diagValidatedValue } from "@/lib/diag-flag";
 import { OsDeviceFrame, OsFrameToggle } from "@/components/os/OsDeviceFrame";
 
 export const Route = createFileRoute("/_authenticated/workspace/$projectId")({
@@ -83,7 +84,13 @@ export const Route = createFileRoute("/_authenticated/workspace/$projectId")({
     // Diagnostic flag (?diag=1): must survive here or TanStack Router
     // strips it on navigation and BuildChat's window.location.search read
     // never sees it — the flag was lost exactly this way on 2026-12-05.
-    diag: s.diag === true || s.diag === "1" || s.diag === "true",
+    // Never return `false`: a `false` here makes the router write
+    // `diag=false` into the URL when it syncs the validated search, and
+    // from then on the flag reads as explicitly off (2026-12-06 Max live
+    // test: the workspace URL came back `?fresh=true&diag=false` and no
+    // raw error detail was ever recorded). Absent means `undefined` — the
+    // key stays out of the URL entirely.
+    diag: diagValidatedValue(s.diag),
   }),
   // The project is fetched BEFORE the route mounts: opening a project used to
   // mount an empty workspace shell ("Loading…", no preview) while the project
@@ -384,7 +391,7 @@ function Workspace() {
       <Navigate
         to="/agent/games/build/$projectId"
         params={{ projectId }}
-        search={{ fresh: fresh || undefined, template: templateId }}
+        search={{ fresh: fresh || undefined, template: templateId, diag: diag || undefined }}
         replace
       />
     );

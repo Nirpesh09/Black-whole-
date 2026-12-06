@@ -196,8 +196,20 @@ describe("shouldRetryFatalMidRepair gates the fatal-to-retry conversion", () => 
     expect(shouldRetryFatalMidRepair({ hasFiles: true, checksOk: true })).toBe(false);
   });
 
-  it("does not retry on a stale null verdict — a run that never verified still fails", () => {
-    expect(shouldRetryFatalMidRepair({ hasFiles: true, checksOk: null })).toBe(false);
-    expect(shouldRetryFatalMidRepair({ hasFiles: true, checksOk: undefined })).toBe(false);
+  it("retries on a null verdict — a run that wrote files but never verified retries, it does not finish", () => {
+    // 2026-12-06 Max live test: the run wrote index.html, styles.css and
+    // script.js, then died on a provider error before any check ran —
+    // checksOk null, not false — and the old `=== false` gate let it
+    // settle failed with the build sitting on disk. A null verdict now
+    // retries (same as a real failure). This is still safe: the retry
+    // only buys another round, and the finish rules still require a real
+    // passing check (checksOk === true) to complete, so a run that never
+    // verifies can be retried but can never finish.
+    expect(shouldRetryFatalMidRepair({ hasFiles: true, checksOk: null })).toBe(true);
+    expect(shouldRetryFatalMidRepair({ hasFiles: true, checksOk: undefined })).toBe(true);
+    // And a run that wrote nothing still never retries, null or not
+    // (Spider-Verse protection).
+    expect(shouldRetryFatalMidRepair({ hasFiles: false, checksOk: null })).toBe(false);
+    expect(shouldRetryFatalMidRepair({ hasFiles: false, checksOk: undefined })).toBe(false);
   });
 });

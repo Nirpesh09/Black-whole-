@@ -298,27 +298,70 @@ export function shouldRetryStreamFailure(input: {
 
 /**
  * A fatal stream error (auth / dead model / bad request — the provider
- * cannot serve) that lands MID-REPAIR must not end a build the model was
- * actively fixing: the failure is the provider's, not the build's. The
- * drain converts it into a bounded retry — the retry re-selects providers,
- * so a dead provider does not doom the repair turn, and the existing
- * transient-retry budget still bounds it.
+ * cannot serve) that lands while the build has files on disk must not
+ * end a build the model was actively working on: the failure is the
+ * provider's, not the build's. The drain converts it into a bounded
+ * retry — the retry re-selects providers, so a dead provider does not
+ * doom the turn, and the existing transient-retry budget still bounds
+ * it.
  *
- * The gate is deliberately narrow: files must be on disk AND the last
- * check verdict must be a REAL failure (checksOk === false, not a stale
- * null). A run that wrote nothing, never verified, or has no failed
- * verdict still settles failed as before (Spider-Verse protection), and
- * the finish rules still require a passing check to complete — this only
- * gives the repair loop another turn after a provider failure, it never
- * completes a broken build. (2026-12-06 Max live test: the final message
- * died on a provider error while the model was mid-repair — 4 patches in
- * — and the run settled failed instead of finishing the repair.)
+ * The gate is deliberately narrow on files, deliberately broad on the
+ * verdict: files must be on disk, and the last check verdict must NOT
+ * be a pass (checksOk !== true — a real failure OR no verdict at all).
+ * A run that wrote nothing still settles failed as before
+ * (Spider-Verse protection), and — critically — this only ever buys
+ * another ROUND, never a finish: the finish rules
+ * (isEvidenceCompleteRun / isCompleteBuildRun / canFinish via
+ * needsBuildCheck) all still require a real passing check
+ * (checksOk === true) to complete, so a run that never verifies can
+ * be retried but can never complete. Retry and finish stay distinct.
+ * (2026-12-06 Max live test: the run wrote index.html, styles.css
+ * and script.js, then died on a provider error before any check ran
+ * — checksOk null, not false — so the old `=== false` gate never
+ * fired and the run settled failed with the build sitting on disk.)
  */
 export function shouldRetryFatalMidRepair(input: {
   hasFiles: boolean;
   checksOk: boolean | null | undefined;
 }): boolean {
-  return input.hasFiles && input.checksOk === false;
+  return input.hasFiles && input.checksOk !== true;
+}
+
+/**
+ * A stream error recorded by the UI-stream onError counts as this
+ * attempt's failure only when the stream itself died. The onError
+ * callback fires for tool errors too (the SDK converts a thrown tool
+ * `execute` into a tool-output-error part through the same callback),
+ * but the stream CONTINUES after a tool error — the model sees the
+ * error as a tool result, recovers, and keeps working. Applying a
+ * tool error as the attempt's stream error poisons the whole attempt:
+ * the success check (`if (!streamErrorMessage)`) fails, the provider
+ * is demoted for a failure that was not its fault, and the signalling
+ * block writes a retry/error part instead of the clean summary even
+ * though the model recovered and finished the work (2026-12-06 Max
+ * live test: a mid-run write failure set streamErrorMessage, then
+ * styles.css and script.js were written anyway — yet the attempt
+ * counted as failed).
+ *
+ * The discriminator is the finish part: when the stream itself dies
+ * the SDK enqueues an "error" part and closes the stream with NO
+ * finish part; when the stream completes — even after tool errors —
+ * a finish part arrives. So a pending error applies only when no
+ * finish part arrived. Our own 600s abort also yields no finish part,
+ * but it has its own evidence-summary path (no retry/error signal),
+ * so it never applies here either.
+ */
+export function shouldApplyPendingStreamError(input: {
+  /** The onError callback recorded an error this attempt (tool or stream). */
+  hasPendingError: boolean;
+  /** A finish part arrived — the stream completed. */
+  streamFinished: boolean;
+  /** Our own 600s abort fired — handled by the abort path, not this one. */
+  streamAborted: boolean;
+}): boolean {
+  if (!input.hasPendingError) return false;
+  if (input.streamAborted) return false;
+  return !input.streamFinished;
 }
 
 /**

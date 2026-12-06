@@ -75,7 +75,7 @@ import {
   classifyFailureViaSidecarSoon,
   selectBestProviderViaSidecar,
 } from "@/lib/rust-harness-client";
-import { allowedToolsAfterVerification, shouldRetryStreamFailure } from "@/lib/run-health";
+import { allowedToolsAfterVerification, shouldApplyPendingStreamError, shouldRetryStreamFailure } from "@/lib/run-health";
 import { keepErrorHistoryParts } from "@/lib/agent-message-parts";
 import { PHASE_LABEL, type AgentPhase } from "@/lib/agent-phase";
 import {
@@ -5284,6 +5284,28 @@ export const Route = createFileRoute("/api/build-chat")({
             // stream error retries via the drain; a prose-only answer stays
             // fatal.
             let lastFailureWasStreamError = false;
+            // The latest error the UI-stream onError saw this attempt, NOT
+            // yet applied to the live flags: that callback fires for tool
+            // errors too (the SDK converts a thrown tool `execute` into a
+            // tool-output-error part through the same callback), and the
+            // stream CONTINUES after a tool error — the model sees it as a
+            // tool result, recovers, and keeps working. Applying it
+            // immediately poisons the whole attempt: the success check
+            // (`if (!streamErrorMessage)`) fails, the provider is demoted
+            // for a failure that was not its fault, and the signalling
+            // block writes a retry/error part instead of the clean summary
+            // even though the model recovered and finished the work
+            // (2026-12-06 Max live test). The pending error is applied to
+            // the live flags only after the stream ends, and only when
+            // the stream itself died (no finish part arrived — see
+            // shouldApplyPendingStreamError). Reset every attempt.
+            let pendingStreamError: {
+              message: string;
+              failKind: "auth" | "request" | "capacity" | "dead" | "other";
+              raw: string;
+              status?: number;
+              transient: boolean;
+            } | null = null;
             let finalStreamFinish: Parameters<typeof writer.write>[0] | null = null;
             let streamStarted = false;
             // ---- Thinking pass: the agent really thinks before it acts ----
@@ -5715,6 +5737,7 @@ export const Route = createFileRoute("/api/build-chat")({
               // the previous attempt's error, or a successful retry is thrown
               // away and the run is reported failed.
               streamErrorMessage = null;
+              pendingStreamError = null;
               let provider;
               try {
                 // A Fable pick serves on one pool key at a time: resolve
@@ -5798,8 +5821,13 @@ export const Route = createFileRoute("/api/build-chat")({
                     sendStart: !streamStarted,
                     onError: (error: unknown) => {
                       const failure = describeAiError(error, attemptModelId);
-                      lastFailKind = toFailKind(failure.kind, error);
-                      lastFailureWasStreamError = true;
+                      // Record, do not apply yet: this callback fires for
+                      // tool errors too, and the stream continues after
+                      // them — applying here would poison an attempt the
+                      // model recovers from (see pendingStreamError above).
+                      // The message itself is still returned so the error
+                      // part (stream error or tool-output-error) carries
+                      // it in the timeline.
                       // Keep it for onFinish: an errored run still gets an assistant
                       // record, so history never shows a bare prompt with no outcome.
                       // Provider names stay out of this message entirely (see
@@ -5808,35 +5836,43 @@ export const Route = createFileRoute("/api/build-chat")({
                       // One exception: a PICKED Fable model names itself — the
                       // picker is the user's explicit choice, so the failure
                       // says which model failed.
-                      streamErrorMessage = isFableModelId(attemptModelId)
+                      const message = isFableModelId(attemptModelId)
                         ? fableFailureMessage(attemptModelId, failure.message)
                         : failure.message;
-                      lastFailStatus = failure.status;
-                      lastFailRaw = rawFailureText(error);
-                      transientFailure = isTransientAiFailure(
-                        failure,
-                        error instanceof Error ? error.message : String(error ?? ""),
-                      );
+                      pendingStreamError = {
+                        message,
+                        failKind: toFailKind(failure.kind, error),
+                        raw: rawFailureText(error),
+                        status: failure.status,
+                        transient: isTransientAiFailure(
+                          failure,
+                          error instanceof Error ? error.message : String(error ?? ""),
+                        ),
+                      };
                       // Sidecar classification, fire-and-forget: this
                       // callback must return a message string
                       // synchronously, so it cannot await — the TS decision
                       // above stands. If the sidecar answers before the
-                      // attempt loop reads these flags, its (parity-checked,
-                      // agreeing) decision overwrites them; the attempt
-                      // guard keeps a late answer from stomping the NEXT
-                      // attempt's flags.
+                      // attempt loop applies the pending error, its
+                      // (parity-checked, agreeing) decision overwrites the
+                      // pending record; the attempt guard keeps a late
+                      // answer from stomping the NEXT attempt's flags.
                       const errorAttempt = attempt;
                       classifyFailureViaSidecarSoon(error, (classified) => {
                         if (attempt !== errorAttempt) return;
-                        lastFailKind = classified.failKind;
-                        lastFailStatus = classified.failure.status;
-                        lastFailRaw = classified.raw;
-                        transientFailure = isTransientAiFailure(
-                          classified.failure,
-                          error instanceof Error ? error.message : String(error ?? ""),
-                        );
+                        if (!pendingStreamError) return;
+                        pendingStreamError = {
+                          ...pendingStreamError,
+                          failKind: classified.failKind,
+                          status: classified.failure.status,
+                          raw: classified.raw,
+                          transient: isTransientAiFailure(
+                            classified.failure,
+                            error instanceof Error ? error.message : String(error ?? ""),
+                          ),
+                        };
                       });
-                      return streamErrorMessage;
+                      return message;
                     },
                   }),
                   (chunk) => {
@@ -5896,6 +5932,35 @@ export const Route = createFileRoute("/api/build-chat")({
                   } catch {}
                 }
               }
+              // Apply the pending stream error, if the stream itself died.
+              // The UI-stream onError records every error it sees — tool
+              // errors included — but only a dead stream (no finish part)
+              // makes it the attempt's failure. A pending error on a
+              // stream that COMPLETED was a tool error the model already
+              // recovered from: the tool-output-error row stays in the
+              // timeline and the model got the error as a tool result, but
+              // the attempt itself succeeded and the clean summary below
+              // must not be suppressed by it. (The catch above already
+              // applied its own failure directly, so this never runs for
+              // a throw outside the stream callbacks.)
+              if (
+                pendingStreamError &&
+                streamErrorMessage === null &&
+                shouldApplyPendingStreamError({
+                  hasPendingError: true,
+                  streamFinished: finalStreamFinish !== null,
+                  streamAborted: streamAbort?.aborted ?? false,
+                })
+              ) {
+                const pending = pendingStreamError;
+                lastFailKind = pending.failKind;
+                lastFailureWasStreamError = true;
+                streamErrorMessage = pending.message;
+                lastFailStatus = pending.status;
+                lastFailRaw = pending.raw;
+                transientFailure = pending.transient;
+              }
+              pendingStreamError = null;
               // A completed stream with no tool calls on a run that must
               // act is NOT a success: the old code promoted the provider
               // and stopped here, which is exactly the "agent replied

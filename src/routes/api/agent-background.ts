@@ -1395,7 +1395,7 @@ The previous attempt failed because every AI provider was temporarily out of cap
           CONTINUE_PREAMBLE +
             `
 
-The previous attempt failed for a temporary reason (the AI service was busy or the connection dropped). Nothing you already did is lost: the files you wrote are still there. Do not start over and do not repeat finished work — pick up exactly where you stopped and finish the remaining tasks.`,
+The previous attempt failed for a temporary reason (the AI service was busy or the connection dropped). Nothing you already did is lost: the files you wrote are still there. Do not start over and do not repeat finished work — pick up exactly where you stopped and finish the remaining tasks. First, call update_tasks to mark any task whose work is already on disk as done, so the task list reflects what is actually built before you continue (a task list left at 1/5 while its files exist is how a finished build looks unfinished).`,
         );
         if (!rebuilt) break;
         continue;

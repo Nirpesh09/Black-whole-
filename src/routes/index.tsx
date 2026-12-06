@@ -5,6 +5,7 @@ import { LiveStudio } from "@/components/home/LiveStudio";
 import { WatchItBuild } from "@/components/home/WatchItBuild";
 import { useAuth } from "@/hooks/use-auth";
 import { isAppHost } from "@/lib/app-host";
+import { diagSearchValue } from "@/lib/diag-flag";
 
 const SITE_URL = "https://blackwhole.online";
 
@@ -115,14 +116,20 @@ function HomePage() {
   const { user } = useAuth();
   const root = useRef<HTMLDivElement>(null);
 
-  // The app host never shows the marketing page.
+  // The app host never shows the marketing page. Carry the query string
+  // (in particular ?diag=1) across the redirect: dropping it here loses
+  // the diagnostics flag before the dashboard or workspace ever sees it
+  // (2026-12-06 Max live test: the workspace URL came back
+  // `?fresh=true&diag=false` and no raw error detail was recorded).
   useEffect(() => {
-    if (isAppHost()) window.location.replace("/dashboard");
+    if (isAppHost()) window.location.replace("/dashboard" + window.location.search);
   }, []);
 
-  // Signed-in visitors go straight to their dashboard.
+  // Signed-in visitors go straight to their dashboard. Carry the diag
+  // flag with it — the dashboard's startBuild already forwards it to the
+  // workspace, but there is nothing to forward once this navigate drops it.
   useEffect(() => {
-    if (user) navigate({ to: "/dashboard" });
+    if (user) navigate({ to: "/dashboard", search: { diag: diagSearchValue(window.location.search) } });
   }, [user, navigate]);
 
   // Sections fade up as they scroll into view.
