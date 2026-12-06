@@ -3528,6 +3528,13 @@ export const Route = createFileRoute("/api/build-chat")({
                 created: !existing,
                 lines: lineCount,
                 bytes: content.length,
+                // Feed Mission Control's file count like build_website /
+                // apply_patch do: collectActivity reads `files` off tool
+                // outputs, and write_file used to return none — so a file
+                // written this way (e.g. the og-image.svg fallback) never
+                // counted in the header (2026-12-06 Max live test: header
+                // said "3 files", Files panel listed 4).
+                files: [{ path: target, bytes: content.length }],
                 checks,
                 checkpoint: saved.checkpoint,
                 summary: `${existing ? "Rewrote" : "Created"} ${target} (${lineCount} lines). ${checks.summary}`,

@@ -265,11 +265,41 @@ function outputDetail(part: AnyPart): string | undefined {
   return undefined;
 }
 
+function addOutputFiles(
+  byPath: Map<string, { path: string; bytes: number }>,
+  part: AnyPart,
+) {
+  const out = part?.output;
+  if (!out || !Array.isArray(out.files)) return;
+  for (const f of out.files) {
+    if (f?.path) byPath.set(f.path, { path: f.path, bytes: f.bytes ?? 0 });
+  }
+}
+
+/**
+ * The distinct files a run's tool outputs report, by path, latest write
+ * wins. build_website returns the WHOLE file set on every call, so the
+ * same path appears once per call — without dedupe the Mission Control
+ * header over-counts ("6 files" for 3 real files after two builds).
+ * BuildChat feeds this across ALL assistant messages: files are
+ * cumulative project state (the Files panel reads the server list), so
+ * the header must not reset to only the latest message's files when a
+ * retry writes nothing.
+ */
+export function collectFiles(parts: AnyPart[]): { path: string; bytes: number }[] {
+  const byPath = new Map<string, { path: string; bytes: number }>();
+  for (const p of parts ?? []) {
+    if (!String(p?.type ?? "").startsWith("tool-")) continue;
+    addOutputFiles(byPath, p);
+  }
+  return [...byPath.values()];
+}
+
 /** Build the activity model for one assistant message from its real parts. */
 export function collectActivity(parts: AnyPart[], streaming: boolean): Activity {
   const steps: ActivityStep[] = [];
   const byId = new Map<string, number>();
-  const files: { path: string; bytes: number }[] = [];
+  const fileMap = new Map<string, { path: string; bytes: number }>();
   const screenshots: string[] = [];
   let searches = 0;
   const timelineEntries: string[] = [];
@@ -390,9 +420,7 @@ export function collectActivity(parts: AnyPart[], streaming: boolean): Activity 
 
     const out = p.output;
     if (out) {
-      if (Array.isArray(out.files)) {
-        for (const f of out.files) if (f?.path) files.push({ path: f.path, bytes: f.bytes ?? 0 });
-      }
+      addOutputFiles(fileMap, p);
       if (type === "tool-web_search") searches += 1;
       if (typeof out.screenshot === "string") screenshots.push(out.screenshot);
       if (out.ok && typeof out.url === "string" && typeof out.prompt === "string") {
@@ -420,7 +448,7 @@ export function collectActivity(parts: AnyPart[], streaming: boolean): Activity 
     skills,
     images,
     running,
-    files,
+    files: [...fileMap.values()],
     searches,
     screenshots,
     checkpoint,
@@ -525,6 +553,7 @@ const VERIFICATION_STEP_FAMILIES = new Set([
   "verify-render", // verify_preview — preview has real content
   "verify-audit", // verify_preview — forms/links audit of the whole page
   "verify-live", // verify_preview — the published live page loads
+  "preview", // ensureLivePreview — the live dev preview server, per write
 ]);
 
 /**
@@ -533,10 +562,20 @@ const VERIFICATION_STEP_FAMILIES = new Set([
  * trailing per-call timestamp stripped (`verify-audit-<ts>` →
  * "verify-audit"); ids that do not end in a timestamp — uuid-keyed steps
  * such as `img-<uuid>` or `cmd-<uuid>` — have no family.
+ *
+ * One exception: the live-preview step is keyed by the write's random run
+ * id (`<runId>-preview`, build-chat.ts ensureLivePreview), not by a
+ * timestamp — but it is the same re-runnable check every time (is the
+ * live preview up?), so a later "Live preview ready" proves the same
+ * condition an earlier "Live preview unavailable" failed. The stable
+ * "-preview" suffix is its family identity (2026-12-06 Max live test:
+ * the preview timed out once, then recovered, yet still counted as an
+ * issue because no later step could resolve it).
  */
 export function verificationFamily(step: ActivityStep): string | null {
   if (step.kind !== "step") return null;
   const id = step.key.replace(/^step:/, "");
+  if (id.endsWith("-preview")) return VERIFICATION_STEP_FAMILIES.has("preview") ? "preview" : null;
   const family = id.replace(/-\d+$/, "");
   if (!family || family === id) return null;
   return VERIFICATION_STEP_FAMILIES.has(family) ? family : null;

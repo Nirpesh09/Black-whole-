@@ -41,7 +41,7 @@ import type { OwnModelSelection } from "@/lib/own-model";
 import { useFableAccess } from "@/components/agent/FablePicker";
 import { FableModelBar, useFableSelection } from "@/components/agent/FableModelBar";
 import { CreditPill } from "@/components/agent/CreditPill";
-import { collectActivity, type Activity } from "@/components/agent/activity";
+import { collectActivity, collectFiles, type Activity } from "@/components/agent/activity";
 import {
   CopyMessageButton,
   InlineDiffs,
@@ -680,14 +680,28 @@ export function BuildChat({
   const { following, jumpToLive } = useLiveScroll(scrollRef, [messages, status]);
 
   // Keep the separate Activity view in sync with the same streamed parts as chat.
+  // Steps come from the latest assistant message only (Mission Control
+  // shows the current run). Files are cumulative project state — the Files
+  // panel reads the server list — so the header count must include files
+  // written in earlier messages too, or a retry message that writes
+  // nothing resets the count to zero even though the project has files
+  // (2026-12-06 Max live test: header "3 files" vs 4 in the panel).
   useEffect(() => {
     if (!isGame && !isOs && messages[messages.length - 1]?.role !== "assistant") {
       activityChangeRef.current?.(collectActivity([], busy));
       return;
     }
     const latest = [...messages].reverse().find((m) => m.role === "assistant");
-    if (latest)
-      activityChangeRef.current?.(collectActivity((latest.parts ?? []) as AnyPart[], busy));
+    if (latest) {
+      const activity = collectActivity((latest.parts ?? []) as AnyPart[], busy);
+      const byPath = new Map(activity.files.map((f) => [f.path, f]));
+      for (const m of messages) {
+        if (m.role !== "assistant") continue;
+        for (const f of collectFiles((m.parts ?? []) as AnyPart[])) byPath.set(f.path, f);
+      }
+      activity.files = [...byPath.values()];
+      activityChangeRef.current?.(activity);
+    }
   }, [messages, busy, isGame, isOs]);
 
   // Push every real build into the live preview panel.
