@@ -29,17 +29,69 @@ function publicClient() {
  * types, so it is reached through this one narrow accessor instead of editing
  * generated files.
  */
-function publicProfilesView(client: ReturnType<typeof publicClient>) {
+function publicProfilesView(
+  client: ReturnType<typeof publicClient>,
+  relation: "public_profiles" | "profiles" = "public_profiles",
+) {
   // Same row shape as the columns we select, so the "profiles" builder type fits.
-  // Calling .from("profiles") only to borrow its type is avoided: the view is
+  // Calling .from("profiles") only to borrow its type is avoided: the relation is
   // looked up by name and cast to the identical builder type.
   const untyped = client as unknown as { from: (relation: string) => unknown };
-  return untyped.from("public_profiles") as PublicProfilesBuilder;
+  return untyped.from(relation) as PublicProfilesBuilder;
 }
 
-type PublicProfilesBuilder = ReturnType<ReturnType<typeof publicClient>["from"]> extends infer B
-  ? B
-  : never;
+type ProfileQueryOutcome = {
+  data: unknown[] | null;
+  error: { code?: string; message?: string } | null;
+};
+
+/**
+ * Run a public-profile read against the `public_profiles` view, falling back to
+ * the base table with the identical column list while the migration that creates
+ * the view has not been applied to this database yet.
+ *
+ * The fallback is not a privacy regression: it selects only PUBLIC_COLUMNS and
+ * only rows with is_public = true, which is exactly what the view exposes. The
+ * view is tried first on every call, so once the migration runs this fallback is
+ * never used again.
+ */
+async function runPublicProfileQuery(
+  client: ReturnType<typeof publicClient>,
+  build: (rel: PublicProfilesBuilder) => unknown,
+): Promise<PublicProfile[]> {
+  const attempt = async (relation: "public_profiles" | "profiles") => {
+    const result = (await build(publicProfilesView(client, relation))) as ProfileQueryOutcome;
+    return result;
+  };
+
+  const viaView = await attempt("public_profiles");
+  if (!viaView.error) return (viaView.data ?? []) as PublicProfile[];
+
+  const missing =
+    viaView.error.code === "PGRST205" ||
+    /schema cache|does not exist/i.test(viaView.error.message ?? "");
+  if (!missing) return [];
+
+  const viaTable = await attempt("profiles");
+  if (viaTable.error) return [];
+  return (viaTable.data ?? []) as PublicProfile[];
+}
+
+/**
+ * The narrow shape of a PostgREST read on the public profile relation: only the
+ * filters and ordering this file uses, and thenable so it can be awaited. The
+ * relation itself is looked up by name, so the generated Database types (which
+ * predate the view) cannot describe it.
+ */
+type PublicProfilesBuilder = {
+  select: (columns: string) => PublicProfilesBuilder;
+  eq: (column: string, value: unknown) => PublicProfilesBuilder;
+  ilike: (column: string, value: string) => PublicProfilesBuilder;
+  or: (filter: string) => PublicProfilesBuilder;
+  order: (column: string, options?: { ascending?: boolean }) => PublicProfilesBuilder;
+  limit: (count: number) => PublicProfilesBuilder;
+  then: PromiseLike<unknown>["then"];
+};
 
 const PUBLIC_COLUMNS =
   "id, username, display_name, avatar_url, banner_url, bio, tagline, location, website_url, activity_streak, created_at";
@@ -67,18 +119,22 @@ export const searchProfiles = createServerFn({ method: "GET" })
   )
   .handler(async ({ data }) => {
     const supabase = publicClient();
-    let query = publicProfilesView(supabase)
-      .select(PUBLIC_COLUMNS)
-      .order("activity_streak", { ascending: false })
-      .limit(48);
-
     const qRaw = (data.q ?? "").trim();
     // Strip PostgREST filter syntax so the text can't change the query.
     const q = qRaw.replace(/[^\p{L}\p{N}\s_-]/gu, "").slice(0, 60);
-    if (q) query = query.or(`username.ilike.%${q}%,display_name.ilike.%${q}%,tagline.ilike.%${q}%`);
 
-    const { data: rows } = await query;
-    const profiles = (rows ?? []) as unknown as PublicProfile[];
+    const profiles = await runPublicProfileQuery(supabase, (rel) => {
+      let query = rel
+        .select(PUBLIC_COLUMNS)
+        .eq("is_public", true)
+        .order("activity_streak", { ascending: false })
+        .limit(48);
+      if (q)
+        query = query.or(
+          `username.ilike.%${q}%,display_name.ilike.%${q}%,tagline.ilike.%${q}%`,
+        );
+      return query;
+    });
     if (!profiles.length) return [] as (PublicProfile & { badges: ProfileBadge[] })[];
 
     const { data: badgeRows } = await supabase
@@ -111,12 +167,15 @@ export const getPublicProfile = createServerFn({ method: "GET" })
   )
   .handler(async ({ data }) => {
     const supabase = publicClient();
-    const { data: rows } = await publicProfilesView(supabase)
-      .select(PUBLIC_COLUMNS)
-      .ilike("username", data.username)
-      .limit(1);
+    const rows = await runPublicProfileQuery(supabase, (rel) =>
+      rel
+        .select(PUBLIC_COLUMNS)
+        .eq("is_public", true)
+        .ilike("username", data.username)
+        .limit(1),
+    );
 
-    const profile = (rows ?? [])[0] as unknown as PublicProfile | undefined;
+    const profile = rows[0];
     if (!profile) return null;
 
     // Prompts are fetched via the service role: the anon API grants
