@@ -361,6 +361,15 @@ export function GlassAuth({ redirectTo = "/dashboard" }: { redirectTo?: string }
   // over the styled button would swallow every click and the button would
   // look dead (the styled button's own bridge fallback handles the tap).
   const [gisRendered, setGisRendered] = useState(false);
+  // Coarse-pointer (touch) devices: the Google Identity Services popup is
+  // unreliable on mobile browsers — a blocked popup means the button looks
+  // dead and no callback ever fires. On touch, the overlay never captures
+  // taps, so they always reach the styled button, which runs the bridge
+  // (full-page redirect to Google OAuth) instead of the popup.
+  const [isCoarsePointer, setIsCoarsePointer] = useState(false);
+  useEffect(() => {
+    setIsCoarsePointer(window.matchMedia("(pointer: coarse)").matches);
+  }, []);
   const googleBusyRef = useRef(false);
   const googleWrapRef = useRef<HTMLDivElement | null>(null);
   const googleGisRef = useRef<HTMLDivElement | null>(null);
@@ -389,8 +398,11 @@ export function GlassAuth({ redirectTo = "/dashboard" }: { redirectTo?: string }
       });
       googleBusyRef.current = false;
       if (error) {
-        setOauthLoading(null);
-        toast.error("Google sign-in failed. Please try again.");
+        // The popup credential did not sign the user in (e.g. the Google
+        // provider is not enabled in Supabase, or the popup was cut off on
+        // a mobile browser). Fall back to the bridge's full-page redirect
+        // instead of leaving the user staring at a dead button.
+        await googleBridgeFallback();
         return;
       }
       // Signed in via Google one-tap: hop to the app subdomain when we
@@ -637,10 +649,25 @@ export function GlassAuth({ redirectTo = "/dashboard" }: { redirectTo?: string }
     try {
       const res = await runVerifyEmail({ data: { email, code: confirmCode } });
       if (res && typeof res === "object" && "ok" in res && res.ok) {
-        toast.success("Email verified! Sign in to continue.");
         setConfirmCode("");
-        setModalStatus("closed");
-        switchMode("signin");
+        // The server mints a session for the just-verified address: log the
+        // user in now instead of sending them back to sign in again by
+        // hand — the old "sign in to continue" step is exactly where the
+        // login loop lived on a slow connection. Without tokens (minting
+        // failed), fall back to the old manual sign-in.
+        const tokens = res as { accessToken?: string; refreshToken?: string };
+        if (tokens.accessToken && tokens.refreshToken) {
+          const { error: sessionError } = await supabase.auth.setSession({
+            access_token: tokens.accessToken,
+            refresh_token: tokens.refreshToken,
+          });
+          if (sessionError) throw sessionError;
+          setModalStatus("success");
+        } else {
+          toast.success("Email verified! Sign in to continue.");
+          setModalStatus("closed");
+          switchMode("signin");
+        }
       } else {
         const msg = res && typeof res === "object" && "error" in res ? String(res.error) : "";
         toast.error(msg || "That code didn't match. Check the email and try again.");
@@ -699,7 +726,7 @@ export function GlassAuth({ redirectTo = "/dashboard" }: { redirectTo?: string }
       // fall through to the message below
     }
     toast.error(
-      "Google sign-in couldn't start in this browser. Please open this page in Chrome, or continue with email.",
+      "Google sign-in isn't available right now. Please continue with email.",
     );
     setOauthLoading(null);
   };
@@ -899,7 +926,7 @@ export function GlassAuth({ redirectTo = "/dashboard" }: { redirectTo?: string }
                         <BlurFade delay={0.25 * 3}><div className="flex items-center justify-center gap-4 w-full">
                             <div ref={googleWrapRef} className="relative">
                                 <GlassButton contentClassName="flex items-center justify-center gap-2" size="sm" onClick={handleGoogle} disabled={!!oauthLoading} title={!humanOk ? "Complete the human check below first" : undefined}><GoogleIcon /><span className="font-semibold text-foreground">{oauthLoading === "google" ? "..." : "Google"}</span></GlassButton>
-                                <div ref={googleGisRef} className={`absolute inset-0 z-20 opacity-0 overflow-hidden rounded-full ${gisRendered && humanOk ? "" : "pointer-events-none"}`} />
+                                <div ref={googleGisRef} className={`absolute inset-0 z-20 opacity-0 overflow-hidden rounded-full ${gisRendered && humanOk && !isCoarsePointer ? "" : "pointer-events-none"}`} />
                             </div>
                             <GlassButton contentClassName="flex items-center justify-center gap-2" size="sm" onClick={handleGitHub} disabled={!!oauthLoading} title={!humanOk ? "Complete the human check below first" : undefined}><GitHubIcon /><span className="font-semibold text-foreground">{oauthLoading === "github" ? "..." : "GitHub"}</span></GlassButton>
                         </div></BlurFade>

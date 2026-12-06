@@ -21,10 +21,8 @@ export function useAuth() {
     mounted.current = true;
 
     let unsubscribe: (() => void) | undefined;
-    let timedOut = false;
     const timeout = setTimeout(() => {
       if (!mounted.current) return;
-      timedOut = true;
       setLoading(false);
     }, SESSION_RESTORE_TIMEOUT_MS);
 
@@ -41,13 +39,23 @@ export function useAuth() {
       void supabase.auth
         .getSession()
         .then(({ data }) => {
-          if (!mounted.current || timedOut) return;
+          if (!mounted.current) return;
           setSession(data.session);
           setUser(data.session?.user ?? null);
         })
         // A slow first restore (e.g. right after a deploy) must not read as
         // "logged out": a second pass settles any pending token refresh.
+        // The second pass used to discard its result — the session it
+        // settled never reached state, so a slow restore stayed logged-out
+        // until the auth-state listener happened to fire.
         .then(() => supabase.auth.getSession())
+        .then(({ data }) => {
+          if (!mounted.current) return;
+          if (data.session) {
+            setSession(data.session);
+            setUser(data.session.user);
+          }
+        })
         .catch((error: unknown) => {
           console.error("Unable to restore the authentication session:", error);
         })

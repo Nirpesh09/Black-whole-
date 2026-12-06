@@ -2,6 +2,7 @@ import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
 import { BadgeUnlockWatcher } from "@/components/rewards/BadgeUnlockWatcher";
 import { supabase } from "@/integrations/supabase/client";
 import { StaffPortalGuard } from "@/components/admin/StaffPortalGuard";
+import { readStoredSession } from "@/lib/auth-session";
 
 // getSession() can make a token-refresh network call. On a bad connection
 // that call can hang indefinitely with no built-in timeout, which would hang
@@ -43,6 +44,20 @@ export const Route = createFileRoute("/_authenticated")({
       user = data.session?.user;
     }
     if (!user) {
+      // getSession() can still return null transiently while a token refresh
+      // is in flight — or failed once — on a slow connection, even though
+      // the sign-in is real and sits in storage. The old code failed closed
+      // here and redirected to /auth, while the /auth page bounces a
+      // signed-in user straight back to /dashboard: the login page
+      // "fluctuated" forever, and only a hard refresh (which re-read the
+      // session from storage) fixed it. A non-expired token in storage
+      // proves the sign-in with no network at all, so let the navigation
+      // through — the client hydrates the session a moment later, and the
+      // server functions independently require a valid token anyway.
+      const stored = readStoredSession();
+      if (stored?.user) {
+        return { user: stored.user as NonNullable<typeof user> };
+      }
       throw redirect({
         to: "/auth",
         search: {

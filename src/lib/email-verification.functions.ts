@@ -86,6 +86,35 @@ async function markVerifiedAndWelcome(userId: string, email: string) {
 }
 
 
+/** Mint a session for an address that just proved it owns its mailbox.
+ * The verification code itself carries no session, so without this the user
+ * has to sign in again by hand after verifying — and on a slow connection
+ * that second sign-in is exactly where the login loop lived. Reuses the
+ * Google bridge's redeem pattern (generateLink magiclink + redeemActionLink):
+ * the browser never sees a link, it just receives tokens to store with
+ * setSession(). Returns null when minting fails; callers then fall back to
+ * manual sign-in, so verification itself never breaks. */
+async function mintSessionForVerified(
+  email: string,
+): Promise<{ accessToken: string; refreshToken: string } | null> {
+  try {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { redeemActionLink } = await import("./github-login.functions");
+    const { data: link, error: linkError } = await supabaseAdmin.auth.admin.generateLink({
+      type: "magiclink",
+      email,
+      options: {
+        redirectTo: `${process.env.SITE_URL || "https://blackwhole.online"}/auth`,
+      },
+    });
+    const actionLink = (link?.properties?.action_link as string | undefined) || null;
+    if (linkError || !actionLink) return null;
+    return await redeemActionLink(actionLink);
+  } catch {
+    return null;
+  }
+}
+
 /** Verifies the 6-digit code and marks the account verified. */
 export const verifyEmailSecure = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) =>
@@ -96,7 +125,9 @@ export const verifyEmailSecure = createServerFn({ method: "POST" })
       })
       .parse(data),
   )
-  .handler(async ({ data }): Promise<{ ok: boolean; error?: string }> => {
+  .handler(async ({
+    data,
+  }): Promise<{ ok: boolean; error?: string; accessToken?: string; refreshToken?: string }> => {
     const { sha256, ipRateLimited, clientIp, createPublicAuthClient } = await import(
       "./auth-guard.server"
     );
@@ -148,7 +179,10 @@ export const verifyEmailSecure = createServerFn({ method: "POST" })
         .eq("email", data.email)
         .is("consumed_at", null);
       await markVerifiedAndWelcome(match.user_id, data.email);
-      return { ok: true };
+      // The code proved the mailbox: hand the browser a session now instead
+      // of sending the user back to sign in again by hand.
+      const session = await mintSessionForVerified(data.email);
+      return { ok: true, ...(session ?? {}) };
     }
 
     // No live code of ours on file: fall back to the provider's own OTP
@@ -165,7 +199,8 @@ export const verifyEmailSecure = createServerFn({ method: "POST" })
       });
       if (!otpError && otp.user) {
         await markVerifiedAndWelcome(otp.user.id, data.email);
-        return { ok: true };
+        const session = await mintSessionForVerified(data.email);
+        return { ok: true, ...(session ?? {}) };
       }
     }
     return { ok: false, error: "That code didn't match. Check your email and try again." };

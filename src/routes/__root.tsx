@@ -36,6 +36,8 @@ import {
 } from "@/lib/maintenance";
 import { LoadingScreen } from "@/components/brand/LoadingScreen";
 import { RouteLoadingOverlay } from "@/components/brand/RouteLoadingOverlay";
+import { supabase } from "@/integrations/supabase/client";
+import { clearCachedToken, rememberToken } from "@/lib/auth-session";
 
 function NotFoundComponent() {
   return <NotFoundPage />;
@@ -260,6 +262,23 @@ function RootComponent() {
   // 24/7 watcher: report real-user errors to the owner (de-duplicated server-side).
   useEffect(() => {
     installUserErrorReporter();
+  }, []);
+
+  // ─── Keep the in-memory access-token cache in step with Supabase ─────
+  // auth-fetch.ts and the server-function attacher serve the cached token
+  // while it is fresh, so API calls no longer await getSession() every time.
+  // The cache must follow sign-out exactly: a signed-out user must never
+  // send a cached token again. This listener is mounted with the app shell,
+  // so it runs on every page — unlike the workspace-only listener, which
+  // never fires on the dashboard or the home page. It also primes the cache
+  // on mount via the INITIAL_SESSION event.
+  useEffect(() => {
+    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
+      const token = session?.access_token;
+      if (token) rememberToken(token);
+      else clearCachedToken();
+    });
+    return () => sub.subscription.unsubscribe();
   }, []);
 
   // ─── Black Whole theme (bw.theme) ─────────────────────────────────────────
