@@ -497,6 +497,77 @@ export function summaryLine(a: Activity): string {
 }
 
 /**
+ * Verification re-runs that clear a stale error step — 2026-12-06 Max live
+ * test (workspace e06d3b00): the run finished cleanly (all tasks closed,
+ * final checks 0 errors, preview verified) yet Mission Control said
+ * "Finished with issues" at 35/36 steps. The cause: verify_preview emits
+ * one data-step per call with a timestamped id (`verify-audit-<ts>`), and
+ * run_checks does the same (`checks-<ts>`). The first audit found one
+ * issue (form #1: no action, no submit handler) so its step is status
+ * "error"; the agent fixed it and re-verified clean, which emits a NEW
+ * step with status "done". collectActivity keeps both (it merges only on
+ * identical ids), so the stale "error" step poisoned the verdict forever —
+ * and activityStepTotals counts only status "done", so the count could
+ * never reach N/N either.
+ *
+ * A verification step is RESOLVED when the same check is re-run later in
+ * the run and passes: the final state of that check is clean, so the
+ * earlier failure is a transient finding, not an open issue. Only the
+ * checks whose semantics are "re-run the whole check" resolve this way.
+ * Tool steps never resolve: a failed tool call has no retry link (each
+ * invocation gets its own id), so it stays an open issue by design — a
+ * run with a genuinely failed tool call must still show "with issues".
+ * Likewise a check that failed and was never re-run, or failed again on
+ * its last run, stays unresolved.
+ */
+const VERIFICATION_STEP_FAMILIES = new Set([
+  "checks", // run_checks — checks every project file, per call
+  "verify-render", // verify_preview — preview has real content
+  "verify-audit", // verify_preview — forms/links audit of the whole page
+  "verify-live", // verify_preview — the published live page loads
+]);
+
+/**
+ * The verification family of a data-step, or null when the step is not a
+ * re-runnable verification round. The family is the step id with its
+ * trailing per-call timestamp stripped (`verify-audit-<ts>` →
+ * "verify-audit"); ids that do not end in a timestamp — uuid-keyed steps
+ * such as `img-<uuid>` or `cmd-<uuid>` — have no family.
+ */
+export function verificationFamily(step: ActivityStep): string | null {
+  if (step.kind !== "step") return null;
+  const id = step.key.replace(/^step:/, "");
+  const family = id.replace(/-\d+$/, "");
+  if (!family || family === id) return null;
+  return VERIFICATION_STEP_FAMILIES.has(family) ? family : null;
+}
+
+/**
+ * The error steps no later successful re-run of the same check has
+ * superseded. Scanned from the end: a family becomes resolved the moment
+ * a "done" step in it is seen, so an error only resolves when a LATER
+ * step in its family passed — a check that passed once and then failed
+ * again (and was never re-passed) stays unresolved. Tool steps and
+ * uuid-keyed steps have no family and are always unresolved.
+ */
+export function unresolvedErrorSteps(steps: ActivityStep[]): ActivityStep[] {
+  const resolved = new Set<string>();
+  const out: ActivityStep[] = [];
+  for (let i = steps.length - 1; i >= 0; i--) {
+    const step = steps[i];
+    const family = verificationFamily(step);
+    if (family && step.status === "done") resolved.add(family);
+    if (step.status === "error" && !(family && resolved.has(family))) out.push(step);
+  }
+  return out.reverse();
+}
+
+/** Whether the run has any error no later re-verification has cleared. */
+export function hasUnresolvedErrors(steps: ActivityStep[]): boolean {
+  return unresolvedErrorSteps(steps).length > 0;
+}
+
+/**
  * Step counts for surfaces that show "N/M steps" for a run. A background
  * run streams its stages as data-timeline TEXT, not tool parts, so
  * `steps` stays empty for the whole run while the timeline grows — the
@@ -507,8 +578,15 @@ export function summaryLine(a: Activity): string {
  */
 export function activityStepTotals(a: Activity): { done: number; total: number } {
   const timeline = a.timelineEntries?.length ?? 0;
+  const unresolved = unresolvedErrorSteps(a.steps);
+  // A verification error superseded by a later clean re-run counts as
+  // done: the check's final state is clean, so the run's step count can
+  // reach N/N. Anything still unresolved stays out of the done count.
+  const doneSteps = a.steps.filter(
+    (s) => s.status === "done" || (s.status === "error" && !unresolved.includes(s)),
+  ).length;
   return {
-    done: a.steps.filter((s) => s.status === "done").length + timeline,
+    done: doneSteps + timeline,
     total: a.steps.length + timeline,
   };
 }

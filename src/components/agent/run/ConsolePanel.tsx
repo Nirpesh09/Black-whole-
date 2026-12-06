@@ -7,7 +7,7 @@
 
 import { useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Activity, buildTree, asText, activityStepTotals } from "@/components/agent/activity";
+import { Activity, buildTree, asText, activityStepTotals, hasUnresolvedErrors, unresolvedErrorSteps } from "@/components/agent/activity";
 import { terminalFromParts, formatDuration } from "@/lib/agent-terminal";
 import { Check, ChevronDown, ChevronRight, Clock, FileCode2, Globe, Search, Terminal as TerminalIcon, X, Zap } from "lucide-react";
 import { LiveDot, ProgressRail, StepChip, LiveDuration, Ellipsis } from "./bits";
@@ -88,7 +88,7 @@ function StepRow({
 function PhaseSection({ phase, label, steps, running }: { phase: AgentPhase; label: string; steps: Activity["steps"]; running: boolean }) {
   const accent = PHASE_ACCENT[phase];
   const hasRunning = steps.some((s) => s.status === "running");
-  const hasError = steps.some((s) => s.status === "error");
+  const hasError = unresolvedErrorSteps(steps).length > 0;
   const [open, setOpen] = useState(true);
   return (
     <section className="space-y-0.5">
@@ -143,7 +143,11 @@ export function ConsolePanel({
   // (2026-12-05 Max live test).
   const { done: doneCount, total: totalSteps } = activityStepTotals(activity);
   const pct = totalSteps ? Math.round((doneCount / totalSteps) * 100) : 0;
-  const anyError = activity.steps.some((s) => s.status === "error");
+  // A verification error the agent fixed and re-verified clean is a
+  // resolved issue, not an open one (2026-12-06 Max live test: one stale
+  // verify-audit error step kept a clean run at "Finished with issues",
+  // 35/36). Only errors no later re-run has cleared count here.
+  const anyError = hasUnresolvedErrors(activity.steps);
   const accent = activity.phase ? PHASE_ACCENT[activity.phase.phase] : PHASE_ACCENT.build;
 
   const orderedPhases: AgentPhase[] = ["understand", "plan", "research", "build", "command", "verify", "debug"];
