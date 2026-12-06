@@ -103,6 +103,33 @@ export function rowsFromParts(parts: AnyPart[], live: boolean, activity: Activit
       });
       continue;
     }
+    // The run-level error part (data-run-error) carries the failure's
+    // failDetail — the raw provider error — but rowsFromParts used to
+    // have NO case for it, so the only visible trace of a failed final
+    // message was the plain text part ("Agent chat failed, try again
+    // later.") with no raw line when expanded. The drain timeline DID
+    // render raw for data-run-error (mapStreamEvent), so the first-run
+    // failures showed "— raw: {…Scaleway 423…}" — but the LATER failures
+    // (write-file failures inside the second message and the final
+    // message, 2026-12-06 Max live test) showed no raw at all, because
+    // their failDetail rode on a part the chat never rendered. Tool
+    // rows still show only errorText (no raw is ever attached to
+    // tool-output-error events) — the run-level row next to them now
+    // carries the cause instead.
+    if (type === "data-run-error" && p.data && typeof p.data === "object") {
+      const d = p.data as { message?: unknown; failDetail?: unknown };
+      const msg = typeof d.message === "string" && d.message ? d.message : "The run hit an error";
+      const raw = typeof d.failDetail === "string" ? d.failDetail : "";
+      put({
+        id: `run-error-${i}`,
+        kind: "step",
+        label: msg,
+        preview: raw ? raw.slice(0, 90) : "",
+        status: "error",
+        detail: raw ? `${msg}\n\n— raw: ${raw}` : msg,
+      });
+      continue;
+    }
     if (type === "data-step" && p.data?.id) {      const d = p.data;
       put({
         id: `step-${d.id}`, kind: "tool", tool: d.group, label: d.label,

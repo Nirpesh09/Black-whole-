@@ -40,6 +40,7 @@ import {
   isEvidenceCompleteRun,
   isLoopFinishedRun,
   isTerminalBuildReport,
+  mergeSummaryChecksOk,
 } from "@/lib/agent-build-completion";
 import {
   categorizeRunFailure,
@@ -1061,7 +1062,12 @@ The previous attempt failed because every AI provider was temporarily out of cap
               commandsSucceeded: d.commandsSucceeded ?? 0,
               commandsFailed: d.commandsFailed ?? 0,
               failedCommands: Array.isArray(d.failedCommands) ? d.failedCommands.slice(0, 5) : [],
-              checksOk: d.checksOk ?? null,
+              // A null verdict is "this round did not check" — it must not
+              // erase a real verdict an earlier round recorded (see
+              // mergeSummaryChecksOk): a later files-only round would
+              // otherwise clobber the verified evidence the finish rules
+              // need, and a completed build would settle failed.
+              checksOk: mergeSummaryChecksOk(lastSummary?.checksOk, d.checksOk),
               checksSummary: d.checksSummary ?? null,
               preview:
                 d.preview && typeof d.preview === "object"

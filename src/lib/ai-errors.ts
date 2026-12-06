@@ -168,6 +168,29 @@ export function isContextLengthError(
 }
 
 /**
+ * Is this failure the provider saying the MODEL ITSELF is switched off /
+ * disabled (HTTP 423, "has been disabled", "disabled from quotas")?
+ * Unlike a capacity blip or a prompt that is merely too big, this can
+ * never heal by waiting: that model will not start serving on that
+ * provider until it is re-enabled — so the selector must exclude it for
+ * a day, not re-pick it ten minutes later (see toFailKind "dead").
+ *
+ * Proven by the 2026-12-06 Max live test: Scaleway answered
+ * {"error":{"code":423,"message":"This model has been disabled from
+ * quotas or consumption limits..."}} and describeAiError fell through
+ * to "unknown" (no branch matched 423 or "has been disabled"), so the
+ * run kept re-picking the disabled model and dying on "Agent chat
+ * failed" with no exclusion.
+ */
+export function isDisabledModelFailure(err: unknown): boolean {
+  const { status, text } = unwrapProviderError(err);
+  if (status === 423) return true;
+  return /has been disabled|is disabled|disabled from (quotas|consumption)|turned off|no longer available/i.test(
+    text,
+  );
+}
+
+/**
  * Map a classified AI failure to the durable health kind build-chat records
  * against the provider. "dead" is new: a provider that answered "unknown
  * model" / 404 is permanently unusable for that model id — the run must
@@ -182,7 +205,8 @@ export function toFailKind(
   err?: unknown,
 ): "auth" | "request" | "capacity" | "dead" | "other" {
   if (kind === "auth") return "auth";
-  if (kind === "model") return isUnknownModelFailure(err) ? "dead" : "request";
+  if (kind === "model")
+    return isUnknownModelFailure(err) || isDisabledModelFailure(err) ? "dead" : "request";
   if (kind === "credits" || kind === "rate_limit" || kind === "exhausted")
     return "capacity";
   return "other";
@@ -261,10 +285,22 @@ export function describeAiError(err: unknown, modelId?: string): AiFailure {
     };
   }
   // A provider switching a model off ("… is turned off on the Coarena Model
-  // API right now"). This check sits BEFORE the auth branch on purpose:
-  // the provider reports a switched-off model with an auth-looking status,
-  // and the text — not the status — is what identifies the real cause.
-  if (/turned off|is disabled|no longer available/i.test(raw)) {
+  // API right now") — or disabling it from quotas (HTTP 423: "This model
+  // has been disabled from quotas or consumption limits", Scaleway,
+  // 2026-12-06 Max live test). This check sits BEFORE the auth branch on
+  // purpose: the provider reports a switched-off model with an
+  // auth-looking status, and the text — not the status — is what
+  // identifies the real cause. The old pattern missed the Scaleway
+  // wording ("has been disabled" contains "been disabled", not "is
+  // disabled") and 423 matched no status branch at all, so the failure
+  // fell through to "unknown" and the run kept re-picking the disabled
+  // model.
+  if (
+    status === 423 ||
+    /turned off|is disabled|has been disabled|disabled from (quotas|consumption)|no longer available/i.test(
+      raw,
+    )
+  ) {
     return {
       status,
       kind: "model",

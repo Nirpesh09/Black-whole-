@@ -105,6 +105,24 @@ export function isLoopFinishedRun(input: {
 }
 
 /**
+ * A data-summary's checks verdict, merged with the previous round's: a
+ * round that did not run a check reports null, which is "no new
+ * information" — it must not erase a real verdict an earlier round
+ * recorded, or a later files-only round clobbers the verified evidence
+ * the finish rules need (the drain replaces lastSummary wholesale on
+ * every data-summary, and a verify-only round's successor can carry
+ * checksOk null). A real verdict (true/false) always wins: a fresh
+ * failure must override an earlier pass, and a fresh pass must override
+ * an earlier failure.
+ */
+export function mergeSummaryChecksOk(prev: unknown, next: unknown): boolean | null {
+  if (typeof next === "boolean") return next;
+  if (prev === true) return true;
+  if (prev === false) return false;
+  return null;
+}
+
+/**
  * The filesChanged evidence for isEvidenceCompleteRun: the latest
  * summary's list when it has entries, else the files the run actually
  * touched (accumulated across rounds). A round that only verified the

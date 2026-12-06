@@ -555,6 +555,39 @@ export function existingResearchFromMessages(messages: unknown[]): {
   return null;
 }
 
+/**
+ * The system-prompt research section for a RESUME round, built from the
+ * first round's streamed sources — no query-gen, no new searches, no
+ * re-streamed data-research block, no metering. Returns "" when there is
+ * nothing to reuse.
+ *
+ * Why this exists: on a resume round the forced research pre-pass is
+ * skipped, so the system prompt carries NO research section — and the
+ * first run's sources exist ONLY as a data-research UI part in history,
+ * which never reaches the model (convertToModelMessages drops data-*
+ * parts; the repo carries research to the model via the system prompt).
+ * The model therefore has zero sources in context while the capability
+ * block simultaneously says "do NOT re-research" AND "every fact must
+ * come from live research results in this run (see the Research
+ * section)" — a Research section that does not exist in its context.
+ * Re-searching is the rational resolution: the 2026-12-06 Max live test
+ * showed the drain's continuation re-running 4 web searches instead of
+ * reusing the first run's 30 sources. The 52e41c1f reuse (this helper's
+ * source) only ran INSIDE the pre-pass, which is skipped on resume
+ * rounds, so it could never help a drain continuation.
+ */
+export function resumeResearchSection(
+  messages: unknown[],
+  maxChars: number,
+): { section: string; findings: ResearchFinding[]; trimmed: boolean } {
+  const reused = existingResearchFromMessages(messages);
+  if (!reused) return { section: "", findings: [], trimmed: false };
+  const findings = trimResearchFindings(reused.findings, maxChars);
+  // trimResearchFindings returns the same reference when nothing was
+  // cut, so a new array means the section was trimmed to fit.
+  return { section: formatResearchForSystem(findings), findings, trimmed: findings !== reused.findings };
+}
+
 // ─── User-message persistence ─────────────────────────────────────────────
 // build-chat's onFinish used to insert the last user message into history
 // on EVERY stream finish — so a continuation round persisted the drain's

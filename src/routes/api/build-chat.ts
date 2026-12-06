@@ -87,6 +87,7 @@ import {
   isResumeInstruction,
   buildResearchData,
   existingResearchFromMessages,
+  resumeResearchSection,
   shouldPersistUserMessage,
   type ResearchFinding,
 } from "@/lib/reasoning-effort";
@@ -5507,15 +5508,57 @@ export const Route = createFileRoute("/api/build-chat")({
                   /* stream closed — never fail a real build over UI */
                 }
               }
+              } else if (capabilityConfig(thinkingLevel).researchQueries > 0) {
+                // Resume rounds skip the thinking pass and fresh searches,
+                // but the model still needs the first round's sources IN
+                // CONTEXT: the data-research part is UI-only and never
+                // reaches the model, so without this the system prompt
+                // has no Research section at all — while the capability
+                // block still demands every fact come from one. The model
+                // resolves that contradiction by re-searching on its own
+                // (2026-12-06 Max live test: the drain's continuation
+                // re-ran 4 web searches instead of reusing the first
+                // run's 30 sources). Reuse the findings instead — no
+                // query-gen, no new searches, no re-streamed block, no
+                // metering (see resumeResearchSection). The fit budget
+                // mirrors the main branch: 24000 tokens minus the
+                // reserve and 1000 tokens of headroom.
+                const reusedCapBlock = capabilityBlock(thinkingLevel);
+                const resumeFitReserve =
+                  thinkingLevel === "expert" || thinkingLevel === "max" ? 3000 : 1500;
+                const resumeFitBudgetTokens = 24000 - resumeFitReserve - 1000;
+                const resumeFitOtherTokens =
+                  estimateTextTokens(
+                    system.length +
+                      (reusedCapBlock ? `\n\n${reusedCapBlock}`.length : 0) +
+                      JSON.stringify(modelMessages).length,
+                  ) +
+                  Object.keys(attemptTools).length * TOOL_DEFINITION_TOKEN_ALLOWANCE;
+                const resumeFitResearchChars = Math.max(
+                  0,
+                  Math.floor(((resumeFitBudgetTokens - resumeFitOtherTokens) * 4) / 1.08),
+                );
+                const reusedResearch = resumeResearchSection(messages, resumeFitResearchChars);
+                if (reusedResearch.trimmed) reliefTrail.push("research-trimmed");
+                promptResearchFindings = reusedResearch.findings;
+                promptResearchSection = reusedResearch.section;
+                for (const f of promptResearchFindings) {
+                  if (!researchProviders.includes(f.provider)) {
+                    researchProviders.push(f.provider);
+                  }
+                }
+              }
               // Append the fitted pre-pass: the thinking plan, then the
-              // research section. Resume rounds skip this whole block —
-              // both already ride in the conversation history.
+              // research section. Resume rounds append the REUSED research
+              // section here too — the findings do NOT ride in the
+              // conversation history for the model (data-research parts
+              // are UI-only), so skipping the append leaves the run with
+              // no sources in context.
               if (thinkingText) {
                 system += `\n\n## Your thinking plan — follow it\n${thinkingText}`;
               }
               if (promptResearchSection) {
                 system += `\n\n${promptResearchSection}`;
-              }
               }
               // The capability contract for this level: research mandate,
               // no-guessing rule, test loop. Empty on Low/Medium.
@@ -6128,6 +6171,21 @@ export const Route = createFileRoute("/api/build-chat")({
                   },
                 });
               } else {
+                // A fatal failure must not hide a finished build from the
+                // drain: the evidence summary carries the checks verdict
+                // and the file list the settle needs, and the fatal path
+                // used to send none — so a run whose final message failed
+                // AFTER the build was verified settled "failed" with no
+                // "Run complete" even though every finish rule's evidence
+                // was in hand (2026-12-06 Max live test: the verifying
+                // round wrote nothing, verified, then the stream failed;
+                // the drain's lastSummary stayed stale and no finish
+                // rule could fire). Same guard as the retry/abort paths:
+                // files written this invocation, or the build verified.
+                // A summary on a failed round can never fake a finish
+                // for work that did not happen: the evidence rules
+                // require checksOk===true AND files changed.
+                if (runDiffs.size > 0 || lastChecksOk === true) await writeEvidenceSummary();
                 // The raw failure text rides along ONLY when the owner
                 // asked for diagnostics (?diag=1): without it the run
                 // error is just the generic message, and the next
