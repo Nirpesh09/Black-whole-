@@ -98,6 +98,26 @@ function ValueTick({
   );
 }
 
+/**
+ * Rupee axis tick — its own component rather than a `prefix` prop, because
+ * Recharts rebuilds a custom tick's props and drops anything it does not know.
+ */
+function RupeeTick({
+  x = 0,
+  y = 0,
+  payload,
+}: {
+  x?: number;
+  y?: number;
+  payload?: { value?: string | number };
+}) {
+  return (
+    <text x={x} y={y} dy={4} textAnchor="end" className="fill-muted-foreground text-[11px]">
+      ₹{payload?.value}
+    </text>
+  );
+}
+
 const rupees = (n: number) => `₹${n.toLocaleString("en-IN")}`;
 
 const creditsPerMonth = WARP_PLANS.map((plan) => ({
@@ -194,13 +214,7 @@ export function PlanComparisonCharts() {
           <BarChart data={pricePerMonth} margin={{ top: 18, right: 8, bottom: 0, left: 6 }}>
             <CartesianGrid stroke={GRID} strokeDasharray="2 4" vertical={false} />
             <XAxis axisLine={false} dataKey="plan" tick={<AxisTick />} tickLine={false} />
-            <YAxis
-              axisLine={false}
-              tick={<ValueTick />}
-              tickFormatter={(value: number) => `₹${value}`}
-              tickLine={false}
-              width={56}
-            />
+            <YAxis axisLine={false} tick={<RupeeTick />} tickLine={false} width={56} />
             <Tooltip content={<TipBox />} cursor={{ fill: "rgba(148,163,184,0.08)" }} />
             <Bar dataKey="price" name="Price / month" radius={[8, 8, 0, 0]}>
               {pricePerMonth.map((row) => (
@@ -226,13 +240,7 @@ export function PlanComparisonCharts() {
           <BarChart data={pricePer100Credits} margin={{ top: 18, right: 8, bottom: 0, left: 6 }}>
             <CartesianGrid stroke={GRID} strokeDasharray="2 4" vertical={false} />
             <XAxis axisLine={false} dataKey="plan" tick={<AxisTick />} tickLine={false} />
-            <YAxis
-              axisLine={false}
-              tick={<ValueTick />}
-              tickFormatter={(value: number) => `₹${value}`}
-              tickLine={false}
-              width={56}
-            />
+            <YAxis axisLine={false} tick={<RupeeTick />} tickLine={false} width={56} />
             <Tooltip content={<TipBox />} cursor={{ fill: "rgba(148,163,184,0.08)" }} />
             <Bar dataKey="per100" name="₹ per 100 credits" radius={[8, 8, 0, 0]}>
               {pricePer100Credits.map((row) => (
