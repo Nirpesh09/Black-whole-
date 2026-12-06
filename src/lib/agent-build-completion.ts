@@ -78,3 +78,49 @@ export function isEvidenceCompleteRun(input: {
   if (tasks.some((t) => t.status === "failed")) return false;
   return true;
 }
+
+/**
+ * The loop-level finish the clean-end checks already use, as one rule:
+ * the agent closed every task it set itself, or the work is on disk
+ * after at least one nudge round. (2026-12-06 Max live test: the final
+ * message failed AFTER tasks 5/5 done and files written — the
+ * transient-error path never reached these checks, so the drain burned
+ * its retries and settled failed instead of finishing. The same rule now
+ * runs on the error path and at settle, so a failure after the work is
+ * done finishes the run instead of retrying it.) Mirrors the two
+ * clean-end blocks in the drain (tasks-closed, work-on-disk-after-nudge)
+ * so all three sites agree on what "done" means.
+ */
+export function isLoopFinishedRun(input: {
+  tasks: ReadonlyArray<{ status: string }>;
+  filesTouched: number;
+  continuationRounds: number;
+}): boolean {
+  if (input.filesTouched <= 0) return false;
+  const tasks = input.tasks ?? [];
+  const tasksClosed =
+    tasks.length > 0 && tasks.every((t) => t.status === "done" || t.status === "skipped");
+  if (tasksClosed) return true;
+  return input.continuationRounds >= 1;
+}
+
+/**
+ * The filesChanged evidence for isEvidenceCompleteRun: the latest
+ * summary's list when it has entries, else the files the run actually
+ * touched (accumulated across rounds). A round that only verified the
+ * build writes no files, so its summary carries filesChanged=[] even
+ * though the run wrote files in earlier rounds — without the fallback
+ * the evidence finish can never fire for a verify-only round.
+ */
+export function evidenceFilesChanged(
+  summaryFilesChanged: unknown,
+  filesTouched: ReadonlySet<string> | ReadonlyArray<string>,
+): Array<{ path: string }> {
+  if (Array.isArray(summaryFilesChanged) && summaryFilesChanged.length > 0) {
+    return summaryFilesChanged as Array<{ path: string }>;
+  }
+  const touched = Array.isArray(filesTouched) ? filesTouched : [...filesTouched];
+  return touched
+    .filter((p): p is string => typeof p === "string" && p.length > 0)
+    .map((path) => ({ path }));
+}

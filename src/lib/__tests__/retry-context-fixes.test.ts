@@ -274,7 +274,8 @@ describe("rawFailureText", () => {
     expect(rawFailureText("plain string")).toBe("plain string");
     const long = "x".repeat(1000);
     expect(rawFailureText(new Error(long)).length).toBe(600);
-    expect(rawFailureText(undefined)).toBe("");
+    // An empty error object is itself the diagnosis — never silently "".
+    expect(rawFailureText(undefined)).toBe("stream failed with no error object");
   });
 });
 

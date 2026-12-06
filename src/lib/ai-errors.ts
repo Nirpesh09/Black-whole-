@@ -377,25 +377,38 @@ export function sanitizeUserText(text: string, maxLen = 300): string {
 /**
  * The raw provider text behind a failure, for diagnostics (?diag=1).
  * The SDK wraps failures (RetryError / AiError JSON-string bodies), so the
- * useful text is the nested responseBody plus the error message itself.
- * Capped at 600 chars; never shown unless the owner asked for diagnostics,
- * and always passed through sanitizeUserText before it reaches a record.
- * The stream-error handler inside the attempt loop built this inline; the
- * outer stream onError below never built it at all, so a failure reaching
- * the outer handler produced a generic "Agent chat failed" with an EMPTY
- * failDetail even with ?diag=1 (2026-12-05 Max live test) — the one error
- * path that recorded nothing about what actually failed.
+ * useful text is usually NESTED (lastError / errors[] / cause) — the
+ * top-level message alone is often empty or just the wrapper's own text
+ * ("Failed after 3 attempts..."). Walk the wrappers first, exactly like
+ * describeAiError does, so the raw cause survives even when the top level
+ * carries nothing (2026-12-06 Max live test: the final message failed
+ * with "Agent chat failed" and NO "— raw:" line anywhere, even with
+ * ?diag=1 — every failure's top-level text was empty, so failDetail was
+ * "" and every downstream gate dropped it). Capped at 600 chars; never
+ * shown unless the owner asked for diagnostics, and always passed through
+ * sanitizeUserText before it reaches a record.
  */
 export function rawFailureText(error: unknown): string {
-  return [
+  const unwrapped = unwrapProviderError(error).text;
+  if (unwrapped) return unwrapped.slice(0, 600);
+  const top = [
     typeof (error as { responseBody?: unknown })?.responseBody === "string"
       ? String((error as { responseBody?: string }).responseBody)
       : "",
     error instanceof Error ? error.message : String(error ?? ""),
   ]
     .filter(Boolean)
-    .join(" ")
-    .slice(0, 600);
+    .join(" ");
+  if (top) return top.slice(0, 600);
+  // Still nothing: say so and name the shape, so ?diag=1 never goes
+  // silent again — an empty error object IS the diagnosis (the provider /
+  // SDK produced no error text at all), and the next failure of the same
+  // kind is diagnosable from the client instead of a bare generic line.
+  if (error === undefined) return "stream failed with no error object";
+  if (error === null) return "stream failed with a null error";
+  if (error instanceof Error) return `stream failed: ${error.name || "Error"} with no message`;
+  if (typeof error === "string") return "stream failed with an empty error string";
+  return `stream failed: ${typeof error} error with no message`;
 }
 
 /**
@@ -412,6 +425,20 @@ export function terminalRetryError(message: string, failDetail?: string | null):
   const raw = typeof failDetail === "string" ? failDetail.trim() : "";
   if (!raw) return message;
   return `${message} — raw: ${sanitizeUserText(raw, 200)}`;
+}
+
+/**
+ * The " — raw: …" suffix for a retry timeline line, or "" when there is
+ * no raw detail. The drain's retry lines used to show only the generic
+ * message ("↻ Agent chat failed — retrying from where it stopped") even
+ * when the retry signal carried the raw text — the data-run-error line
+ * rendered it, the data-run-retry line never did (2026-12-06 Max live
+ * test: every retry notice was plain text).
+ */
+export function retryRawSuffix(failDetail?: string | null): string {
+  const raw = typeof failDetail === "string" ? failDetail.trim() : "";
+  if (!raw) return "";
+  return ` — raw: ${sanitizeUserText(raw, 160)}`;
 }
 
 /** Rethrows as a plain Error whose message is user-readable. */

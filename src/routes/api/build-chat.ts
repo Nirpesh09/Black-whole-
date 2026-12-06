@@ -3322,7 +3322,14 @@ export const Route = createFileRoute("/api/build-chat")({
                 .min(1)
                 .max(300)
                 .describe("The command that starts the server in the foreground."),
-              port: z.number().int().min(1).max(65535).describe("The port the server listens on."),
+              port: z.coerce
+                .number()
+                .int()
+                .min(1)
+                .max(65535)
+                .describe(
+                  "The port the server listens on. The model often passes it as a string (\"4321\"); coerce so that validates instead of failing the tool call with '\"port\": expected integer, got string' (2026-12-06 Max live test).",
+                ),
             }),
             execute: async ({ command, port }: { command: string; port: number }) => {
               const stepId = `dev-${crypto.randomUUID().slice(0, 8)}`;
@@ -3917,26 +3924,49 @@ export const Route = createFileRoute("/api/build-chat")({
                 /* stream closed */
               }
               const open = tasks.filter((t) => t.status === "pending" || t.status === "running");
-              // Honesty guard: "all tasks done" on an empty project means
-              // the build never actually wrote anything (e.g. build_website
-              // failed on every provider and the agent closes its tasks
-              // anyway). Return an explicit warning so the next turn writes
-              // the files itself instead of ending the run with zero files.
-              let emptyProjectWarning: string | undefined;
-              if (!planMode && open.length === 0) {
+              // Honesty guards — the task list is model-reported, so check
+              // it against the files that actually exist before the run
+              // finishes over work that never landed:
+              //  - "all tasks done" on an empty project means the build
+              //    never actually wrote anything (e.g. build_website
+              //    failed on every provider and the agent closes its tasks
+              //    anyway). Return an explicit warning so the next turn
+              //    writes the files itself instead of ending the run with
+              //    zero files.
+              //  - a task marked done that NAMES a file the project does
+              //    not have ("Write script.js interactions" done, no
+              //    script.js anywhere — 2026-12-06 Max live test). The
+              //    work may legitimately live inline in another file, so
+              //    this is advisory only: the model says which, or writes
+              //    the file. Never blocks, never invents a file.
+              const warnings: string[] = [];
+              if (!planMode && (open.length === 0 || tasks.some((t) => t.status === "done"))) {
                 try {
                   const projectFiles = await loadFiles();
-                  if (projectFiles.length === 0) {
-                    emptyProjectWarning =
-                      "The project still has NO files, so the build is not done. If build_website failed, do not end the run and do not mark tasks done: write the site yourself right now with write_file, one file per call (index.html, then styles.css, then script.js), then verify it.";
+                  if (open.length === 0 && projectFiles.length === 0) {
+                    warnings.push(
+                      "The project still has NO files, so the build is not done. If build_website failed, do not end the run and do not mark tasks done: write the site yourself right now with write_file, one file per call (index.html, then styles.css, then script.js), then verify it.",
+                    );
+                  }
+                  if (projectFiles.length > 0) {
+                    const { missingClaimedFiles } = await import("@/lib/task-file-claims");
+                    const missing = missingClaimedFiles(
+                      tasks.filter((t) => t.status === "done"),
+                      projectFiles.map((f) => f.path),
+                    );
+                    for (const { file, task } of missing) {
+                      warnings.push(
+                        `Task "${task}" is marked done but ${file} does not exist in the project. If the work lives inline in another file, say so in the task note; otherwise write the file before finishing.`,
+                      );
+                    }
                   }
                 } catch {
-                  /* file check is advisory only */
+                  /* file checks are advisory only */
                 }
               }
               return {
                 open: open.length,
-                ...(emptyProjectWarning ? { warning: emptyProjectWarning } : {}),
+                ...(warnings.length ? { warning: warnings.join(" ") } : {}),
                 summary: open.length
                   ? `${open.length} task(s) still open: ${open.map((t) => t.title).join("; ")}`
                   : "All tasks closed.",
@@ -5499,7 +5529,12 @@ export const Route = createFileRoute("/api/build-chat")({
             // written on clean rounds as before. A summary on an errored
             // round can never fake a finish for work that did not happen:
             // the evidence rules require checksOk===true AND files changed.
-            // Never called when this invocation wrote nothing.
+            // Called when this invocation wrote files OR verified the build
+            // (lastChecksOk===true) — a verify-only round carries no
+            // file diffs, but its checks verdict + project file list are
+            // the evidence the drain needs to finish (2026-12-06 Max
+            // live test: the verifying round wrote nothing, sent no
+            // summary, and the drain retried a finished build to death).
             const writeEvidenceSummary = async (): Promise<void> => {
               try {
                 const finalFiles = await loadFiles();
@@ -5573,7 +5608,7 @@ export const Route = createFileRoute("/api/build-chat")({
                 lastFailureWasStreamError = true;
                 streamErrorMessage = described.message;
                 lastFailStatus = described.status;
-                lastFailRaw = (err instanceof Error ? err.message : String(err ?? "")).slice(0, 600);
+                lastFailRaw = rawFailureText(err);
                 transientFailure = isTransientAiFailure(described, String(err));
               }
               if (provider) {
@@ -5698,10 +5733,7 @@ export const Route = createFileRoute("/api/build-chat")({
                     ? fableFailureMessage(attemptModelId, described.message)
                     : described.message;
                   lastFailStatus = described.status ?? lastFailStatus;
-                  lastFailRaw = (thrown instanceof Error ? thrown.message : String(thrown)).slice(
-                    0,
-                    600,
-                  );
+                  lastFailRaw = rawFailureText(thrown);
                   try {
                     console.error("[build-chat] attempt threw", thrown);
                   } catch {}
@@ -6065,8 +6097,17 @@ export const Route = createFileRoute("/api/build-chat")({
                 // landed and been verified: tell the drain what happened
                 // before the retry signal, or it has no evidence to finish
                 // on and retries into another research loop (2026-12-05
-                // Max live test: verified at ~5m29s, then looped).
-                if (runDiffs.size > 0) await writeEvidenceSummary();
+                // Max live test: verified at ~5m29s, then looped). A
+                // round that only VERIFIED (run_checks passed) wrote no
+                // files this invocation, so the old runDiffs-only guard
+                // sent no summary at all — and the drain's lastSummary
+                // stayed at the stale checksOk=false from the mid-run
+                // rounds, so no finish rule could fire on the final
+                // message failure (2026-12-06 Max live test: tasks 5/5,
+                // checks passed, yet the run retried into failure).
+                // lastChecksOk===true is evidence too: send the summary
+                // with the real project file list so the drain can finish.
+                if (runDiffs.size > 0 || lastChecksOk === true) await writeEvidenceSummary();
                 // The raw failure text rides the retry signal too — the
                 // drain's retry signal used to carry only {message}, so
                 // when the transient retries ran out the run settled
@@ -6100,9 +6141,10 @@ export const Route = createFileRoute("/api/build-chat")({
             } else if (streamAbort?.aborted) {
               // Our own 600s timeout mid-work: no retry/error part (as
               // before), but write the evidence summary when files landed
-              // this invocation, so the drain can finish a verified build
-              // instead of nudging into another research round.
-              if (runDiffs.size > 0) await writeEvidenceSummary();
+              // this invocation — or when the round verified the build —
+              // so the drain can finish a verified build instead of
+              // nudging into another research round.
+              if (runDiffs.size > 0 || lastChecksOk === true) await writeEvidenceSummary();
             } else if (!streamErrorMessage) {
               // ---- The full end-of-run summary -------------------------------
               // Assembled only from things the tools really recorded: the classified

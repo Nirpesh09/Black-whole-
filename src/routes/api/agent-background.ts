@@ -17,7 +17,7 @@ import {
   formatProgressSummary,
   formatFinalSummary,
 } from "@/lib/agent-runs.server";
-import { sanitizeUserText, terminalRetryError } from "@/lib/ai-errors";
+import { retryRawSuffix, sanitizeUserText, terminalRetryError } from "@/lib/ai-errors";
 import {
   derivedGuardianSecret,
   drainGuardianSecret,
@@ -34,7 +34,13 @@ import {
   CLASS_LEDGER_REASONS,
 } from "@/lib/credits.server";
 import { meterRunUsage } from "@/lib/usage-meter.server";
-import { isCompleteBuildRun, isEvidenceCompleteRun, isTerminalBuildReport } from "@/lib/agent-build-completion";
+import {
+  evidenceFilesChanged,
+  isCompleteBuildRun,
+  isEvidenceCompleteRun,
+  isLoopFinishedRun,
+  isTerminalBuildReport,
+} from "@/lib/agent-build-completion";
 import {
   categorizeRunFailure,
   nextNoProgressRounds,
@@ -358,8 +364,14 @@ function mapStreamEvent(
       const raw = (d as { failDetail?: string }).failDetail;
       return raw ? `⚠ ${msg} — raw: ${sanitizeUserText(String(raw), 160)}` : `⚠ ${msg}`;
     }
-    case "data-run-retry":
-      return `↻ ${sanitizeUserText(String((d as { message?: string }).message ?? "The AI service is busy"), 120)} — retrying from where it stopped`;
+    case "data-run-retry": {
+      // The raw failure text rides along when the owner asked for
+      // diagnostics (?diag=1): the error line rendered it, but the retry
+      // line never did — every retry notice was plain text (2026-12-06
+      // Max live test), so the cause stayed invisible across all retries.
+      const raw = retryRawSuffix((d as { failDetail?: string }).failDetail);
+      return `↻ ${sanitizeUserText(String((d as { message?: string }).message ?? "The AI service is busy"), 120)}${raw} — retrying from where it stopped`;
+    }
     case "tool-input-available":
       return `→ ${formatTool(String(evt.toolName ?? "tool"), evt.input)}`;
     case "tool-output-available":
@@ -767,7 +779,7 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
       isEvidenceCompleteRun({
         checksOk: lastSummary?.checksOk,
         projectFiles: lastSummary?.projectFiles,
-        filesChanged: lastSummary?.filesChanged,
+        filesChanged: evidenceFilesChanged(lastSummary?.filesChanged, filesTouched),
         tasks: prevTasks,
       })
     ) {
@@ -849,7 +861,7 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
             isEvidenceCompleteRun({
               checksOk: lastSummary?.checksOk,
               projectFiles: lastSummary?.projectFiles,
-              filesChanged: lastSummary?.filesChanged,
+              filesChanged: evidenceFilesChanged(lastSummary?.filesChanged, filesTouched),
               tasks: prevTasks,
             })
           ) {
@@ -913,7 +925,7 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
             isEvidenceCompleteRun({
               checksOk: lastSummary?.checksOk,
               projectFiles: lastSummary?.projectFiles,
-              filesChanged: lastSummary?.filesChanged,
+              filesChanged: evidenceFilesChanged(lastSummary?.filesChanged, filesTouched),
               tasks: prevTasks,
             })
           ) {
@@ -1264,9 +1276,22 @@ The previous attempt failed because every AI provider was temporarily out of cap
         isEvidenceCompleteRun({
           checksOk: lastSummary?.checksOk,
           projectFiles: lastSummary?.projectFiles,
-          filesChanged: lastSummary?.filesChanged,
+          filesChanged: evidenceFilesChanged(lastSummary?.filesChanged, filesTouched),
           tasks: prevTasks,
-        })
+        }) ||
+        // The loop-level finish (tasks closed, or work on disk after a
+        // nudge): the clean-end checks below already finish on this, but
+        // a round that ends on a transient error never reaches them —
+        // the retry below fires first. A failure AFTER the work is done
+        // must finish the run, not burn the retry budget (2026-12-06
+        // Max live test: tasks 5/5, files written, checks passed — yet
+        // the final-message failure retried into a failed run).
+        (!verifyCompletion &&
+          isLoopFinishedRun({
+            tasks: prevTasks,
+            filesTouched: filesTouched.size,
+            continuationRounds,
+          }))
       ) {
         pushLine("✓ Run complete — every planned task is done");
         break;
@@ -1281,7 +1306,7 @@ The previous attempt failed because every AI provider was temporarily out of cap
         const wait = TRANSIENT_BACKOFF_MS[Math.min(attempts, TRANSIENT_BACKOFF_MS.length - 1)];
         const what = retrySignal?.message ?? "The connection to the agent dropped";
         pushLine(
-          `↻ ${what} — retrying from where it stopped (${transientRetries}/${MAX_TRANSIENT_RETRIES})`,
+          `↻ ${what}${retryRawSuffix(retrySignal?.failDetail)} — retrying from where it stopped (${transientRetries}/${MAX_TRANSIENT_RETRIES})`,
         );
         retrySignal = null;
         runError = null;
@@ -1388,9 +1413,22 @@ The previous attempt failed for a temporary reason (the AI service was busy or t
       isEvidenceCompleteRun({
         checksOk: lastSummary?.checksOk,
         projectFiles: lastSummary?.projectFiles,
-        filesChanged: lastSummary?.filesChanged,
+        filesChanged: evidenceFilesChanged(lastSummary?.filesChanged, filesTouched),
         tasks: prevTasks,
-      })
+      }) ||
+      // The loop itself may have decided the run is done (tasks closed,
+      // or work on disk after a nudge) and broken out — the settle must
+      // honour that decision instead of pausing on a stale summary: the
+      // loop's finish sets sawSummary but canFinish() also needs a
+      // non-empty summary, and the evidence checks above need a fresh
+      // checksOk, so without this the timeline says "Run complete" while
+      // the record stays paused (2026-12-06 Max live test).
+      (!verifyCompletion &&
+        isLoopFinishedRun({
+          tasks: prevTasks,
+          filesTouched: filesTouched.size,
+          continuationRounds,
+        }))
     ) {
       pushLine("✓ Run complete");
       await settleRunCredits(runId);
