@@ -363,6 +363,32 @@ export function trimResearchFindings(
   return trimmed;
 }
 
+// ─── Mode statement ───────────────────────────────────────────────────────
+// The effort level is applied server-side (budgets, research pass, repair
+// rounds, provider preference) but the model itself was never TOLD which
+// mode it is on — on Low/Medium the capability block is empty, so the
+// system prompt carries no level at all, and on High/Max only the
+// capability mandate hints at it. A user on Plan mode with nothing chosen
+// (the default) runs on Low and the agent has no way to know it, so it
+// cannot work "according to the mode". This line goes into the system
+// prompt on EVERY level and every run (build and plan alike): the mode
+// identity plus how that mode works. Unset/normalised-away levels are
+// Low by construction (normalizeReasoningLevel defaults to "standard").
+// Credit caps and level definitions are unchanged — only visibility.
+export function modeStatement(level: ReasoningLevel): string {
+  const per: Record<ReasoningLevel, string> = {
+    standard: `Work fast and light: think briefly (2-4 bullets), make the change, verify once with the healthiest provider. Do NOT do deep web research, multi-round repair loops, or strongest-model routing — that is not what this level is for. If the user wants more depth they will pick a higher level.`,
+    deep: `Think before you write — the right choice for most builds. Plan the pieces, build them, verify once and fix what fails. No forced web research and no extended repair loop: keep it to the work in front of you.`,
+    expert: `Research first, then build, then test in a loop. Use web_search for the facts this build depends on, verify with run_checks / verify_preview, and repair until clean or the repair budget is spent.`,
+    max: `Nothing held back: the deepest research and the fullest test loop, the best healthy AI available. Research everything relevant, test everything in a loop until clean, leave no claim ungrounded.`,
+  };
+  const lead =
+    level === "standard"
+      ? `You are running on LOW mode — the default when the user picks no level.`
+      : `You are running on ${REASONING_LEVELS[level].label.toUpperCase()} mode.`;
+  return `## Mode — ${REASONING_LEVELS[level].label}\n${lead} ${per[level]}`;
+}
+
 /** The capability block appended to the run's system prompt on High/Max. Empty on Low/Medium — normal behaviour there. */
 export function capabilityBlock(level: ReasoningLevel): string {
   if (level !== "expert" && level !== "max") return "";

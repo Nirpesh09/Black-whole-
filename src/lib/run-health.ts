@@ -137,7 +137,21 @@ export function nextNoProgressRounds(input: {
   current: number;
   /** Any tool call went out this round (work or not). Defaults false. */
   hadToolCalls?: boolean;
+  /**
+   * This round proposed a plan the user must approve (plan mode). A
+   * proposed plan IS the plan run's deliverable — the round did its job,
+   * so it resets the counter instead of counting as silent. Without
+   * this, every plan-mode round is "no actions" by construction (plan
+   * mode writes no files and runs no commands), so the first round
+   * shows (1/2) and the second fails the run with "no actions across
+   * two rounds" — the 2026-12-06 Plan-mode live failure, where the
+   * agent proposed the plan exactly as instructed and the drain killed
+   * the run for it.
+   */
+  planProposed?: boolean;
 }): number {
+  // A proposed plan is progress: the round delivered what plan mode is for.
+  if (input.planProposed) return 0;
   // Work that landed resets the counter even when the stream later died
   // mid-round: the files/commands are on disk, so the run did progress.
   if (roundMadeProgress(input)) return 0;

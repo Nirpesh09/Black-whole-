@@ -733,6 +733,18 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
   let roundToolCalls = 0;
   /** Consecutive rounds that ran nothing and wrote nothing. */
   let noProgressRounds = 0;
+  /**
+   * True once this run proposed a plan the user must approve (plan mode
+   * only — set from the data-summary's planProposed flag). A plan-mode
+   * round writes no files and runs no commands by design, so without
+   * this the drain reads the round as an empty build: it nudges the
+   * model to "build now with build_website" (a tool plan mode cannot
+   * call) and fails the run with "no actions across two rounds" — the
+   * 2026-12-06 Plan-mode failure, where the agent proposed the plan
+   * exactly as instructed and the run died for it. A proposed plan is
+   * the plan run's deliverable: the run finishes awaiting approval.
+   */
+  let planProposed = false;
   let runProjectId: string | null = null;
   let runUserId: string | null = null;
   let runRouteClass: string | null = null;
@@ -757,6 +769,14 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
     (runRouteClass === "build" || runRouteClass === "game") &&
     summaryFiles === 0 &&
     summaryCommands === 0 &&
+    // A round that proposed a plan is never an empty build: plan mode
+    // writes no files by design, and the plan is the deliverable. (The
+    // route class says "build" for plan runs too — classifyRoute at run
+    // creation never receives the mode, so it cannot return "ask" —
+    // which is why this guard lives here, not in the classifier.
+    // Passing the mode into classifyRoute would also reprice plan runs
+    // from 2 to 1 credits; deliberately not done.)
+    !planProposed &&
     !(normalBuilder && lastSummary?.checksOk === true);
 
   let waitingForUser = false;
@@ -1025,6 +1045,17 @@ The previous attempt failed because every AI provider was temporarily out of cap
           if (evt?.type === "data-summary") {
             sawSummary = true;
             const d = (evt.data ?? {}) as Record<string, unknown>;
+            // Plan mode: the run proposed a plan and is waiting for the
+            // user. That is a finished round, not an empty build — the
+            // plan IS the deliverable, and the user decides next in the
+            // approval pop-up above the prompt bar. Recorded once, with
+            // a timeline line, so the no-progress counter and the
+            // empty-build nudge both stand down for this run.
+            if (d.planProposed === true && !planProposed) {
+              planProposed = true;
+              progress.planProposed = true;
+              pushLine("📋 Plan ready — waiting for your approval");
+            }
             summaryFiles = Number(d.added ?? 0) + Number(d.modified ?? 0) + Number(d.removed ?? 0);
             summaryCommands = Number(d.commandsRun ?? 0);
             // Thinking tokens accumulate across rounds (each round runs its
@@ -1245,6 +1276,9 @@ The previous attempt failed because every AI provider was temporarily out of cap
         transientFailure: retrySignal !== null,
         current: noProgressRounds,
         hadToolCalls: roundToolCalls > 0,
+        // A proposed plan is this round's progress: the counter resets
+        // instead of counting the plan round as silent (1/2).
+        planProposed,
       });
       progress.noProgressRounds = noProgressRounds;
       if (noProgressRounds > before) {

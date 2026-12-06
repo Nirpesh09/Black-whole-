@@ -63,7 +63,13 @@ import {
   plansFromParts,
   approvalMessage,
   editMessage,
+  latestPendingPlanEntry,
+  loadPlanDecisions,
+  writePlanDecision,
+  type AgentPlan,
+  type PlanDecision,
 } from "@/components/agent/PlanCard";
+import { PlanApprovalBar } from "@/components/workspace/PlanApprovalBar";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type AnyPart = any;
@@ -80,6 +86,7 @@ function Bubble({
   streaming,
   onSend,
   onApprovePlan,
+  planDecisions,
   onOpenActivity,
   activityOpen,
   projectId,
@@ -97,7 +104,9 @@ function Bubble({
   rating?: 1 | -1;
   streaming: boolean;
   onSend: (text: string) => void;
-  onApprovePlan: (plan: import("@/components/agent/PlanCard").AgentPlan) => void;
+  onApprovePlan: (plan: import("@/components/agent/PlanCard").AgentPlan, key?: string) => void;
+  /** Decisions already recorded about plans in this project (approved/denied, keyed by plan key). A decided plan's inline card goes quiet — it shares its state with the approval pop-up above the prompt bar. */
+  planDecisions?: Readonly<Record<string, PlanDecision>>;
   onOpenActivity: (activity: Activity, parts: AnyPart[]) => void;
   activityOpen: boolean;
   projectId: string;
@@ -320,8 +329,9 @@ function Bubble({
               key={key}
               plan={plan}
               disabled={streaming}
-              interactive
-              onApprove={(approved) => onApprovePlan(approved)}
+              interactive={!planDecisions?.[key]}
+              decision={planDecisions?.[key] ?? null}
+              onApprove={(approved) => onApprovePlan(approved, key)}
               onEdit={(current, change) => onSend(editMessage(current, change))}
             />
           ))}
@@ -571,6 +581,55 @@ export function BuildChat({
   // Show while the run works, or while something is still open; hide once
   // everything is genuinely closed and the run has settled.
   const showTasks = latestTasks.length > 0 && (busy || hasOpenTasks);
+
+  // Plan approval: the newest plan still waiting for the user, and the
+  // decisions already recorded about plans in this project (approved /
+  // denied — loaded from localStorage so a reload never resurrects a
+  // decided plan's pop-up). The inline card under the plan message and
+  // the pop-up above the prompt bar both read this same state, so they
+  // can never disagree. A decision is recorded, not sent as a message:
+  // Deny must not start a new run — the plan run already finished
+  // cleanly — and Approve sends the approval text itself.
+  const pendingPlanEntry = useMemo(
+    () => latestPendingPlanEntry(messages as { parts?: unknown[] }[]),
+    [messages],
+  );
+  const [planDecisions, setPlanDecisions] = useState<Record<string, PlanDecision>>(() =>
+    loadPlanDecisions(projectId),
+  );
+  const pendingPlan =
+    pendingPlanEntry && !planDecisions[pendingPlanEntry.key] ? pendingPlanEntry : null;
+  const showPlanPopup = !!pendingPlan && !busy;
+  const recordPlanDecision = useCallback(
+    (key: string, decision: PlanDecision) => {
+      writePlanDecision(projectId, key, decision);
+      setPlanDecisions((current) => ({ ...current, [key]: decision }));
+    },
+    [projectId],
+  );
+  const handleApprovePlan = useCallback(
+    (plan: AgentPlan, key?: string) => {
+      // The approval action is the explicit boundary from read-only
+      // planning to a real build. Update the ref before sending so the
+      // same request is unambiguously treated as build mode.
+      if (key) recordPlanDecision(key, "approved");
+      modeRef.current = "build";
+      setBuildMode("build");
+      setRunStart(Date.now());
+      void sendMessage({ text: approvalMessage(plan) });
+    },
+    [recordPlanDecision, sendMessage, setBuildMode],
+  );
+  const handleDenyPlan = useCallback(
+    (plan: AgentPlan, key?: string) => {
+      // Deny ends the plan cleanly: no run starts, no error. The
+      // decision is recorded so the pop-up and the inline card both go
+      // quiet, and the composer takes focus for a new direction.
+      if (key) recordPlanDecision(key, "denied");
+      inputRef.current?.focus();
+    },
+    [recordPlanDecision],
+  );
   // Base44-style contextual follow-up suggestions: derived from the agent's
   // real last message, offered as chips + a Tab-to-accept ghost when idle.
   // Real run signals, so the chips describe what THIS run actually produced
@@ -972,15 +1031,8 @@ export function BuildChat({
               setRunStart(Date.now());
               void sendMessage({ text });
             }}
-            onApprovePlan={(plan) => {
-              // The approval action is the explicit boundary from read-only
-              // planning to a real build. Update the ref before sending so the
-              // same request is unambiguously treated as build mode.
-              modeRef.current = "build";
-              setBuildMode("build");
-              setRunStart(Date.now());
-              void sendMessage({ text: approvalMessage(plan) });
-            }}
+            onApprovePlan={(plan, key) => handleApprovePlan(plan, key)}
+            planDecisions={planDecisions}
             onOpenActivity={(a, p) => onOpenActivity?.(a, p)}
             activityOpen={!!activityOpen}
             projectId={projectId}
@@ -1045,10 +1097,32 @@ export function BuildChat({
         </div>
         {/* The task card floats above the composer instead of sitting in its
             flow — expanding it can no longer push the prompt bar around. */}
-        {showTasks && (
+        {showTasks && !showPlanPopup && (
           <div className="pointer-events-none absolute inset-x-3 bottom-full z-20 mb-1 flex max-h-[45vh] flex-col overflow-y-auto">
             <div className="pointer-events-auto bg-card">
               <FloatingTasksCard tasks={latestTasks} busy={busy} projectId={projectId} />
+            </div>
+          </div>
+        )}
+        {/* Plan approval pop-up — same floating slot above the prompt bar.
+            Shown once the plan run has finished (not while it works) and
+            the newest plan is still undecided. Approve builds it, Deny
+            ends it cleanly with no run, Review shows the full plan, Edit
+            revises it before approving. The task card yields this slot
+            while the pop-up is up: the decision outranks the task list. */}
+        {showPlanPopup && pendingPlan && (
+          <div className="pointer-events-none absolute inset-x-3 bottom-full z-20 mb-1 flex max-h-[45vh] flex-col overflow-y-auto">
+            <div className="pointer-events-auto">
+              <PlanApprovalBar
+                plan={pendingPlan.plan}
+                disabled={busy}
+                onApprove={(plan) => handleApprovePlan(plan, pendingPlan.key)}
+                onDeny={(plan) => handleDenyPlan(plan, pendingPlan.key)}
+                onEdit={(plan, change) => {
+                  setRunStart(Date.now());
+                  void sendMessage({ text: editMessage(plan, change) });
+                }}
+              />
             </div>
           </div>
         )}

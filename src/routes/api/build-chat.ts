@@ -84,6 +84,7 @@ import {
   estimateTextTokens,
   TOOL_DEFINITION_TOKEN_ALLOWANCE,
   capabilityBlock,
+  modeStatement,
   isResumeInstruction,
   buildResearchData,
   existingResearchFromMessages,
@@ -1215,6 +1216,15 @@ export const Route = createFileRoute("/api/build-chat")({
 
         const planMode = body.mode === "plan" && intent !== "conversation";
         let clarifyCount = 0;
+        // Whether this invocation proposed a plan the user must approve
+        // (plan mode only). The drain needs it in the data-summary: a
+        // plan-mode round writes no files and runs no commands by design,
+        // so without this flag the drain reads the round as an empty
+        // build, nudges it to "build now with build_website" (a tool plan
+        // mode cannot call), and fails it with "no actions across two
+        // rounds" — the 2026-12-06 Plan-mode failure. Set in the
+        // propose_plan tool below; reported in the end-of-run summary.
+        let planProposedThisRun = false;
 
         // A Normal Agent conversation must not get a code-writing tool merely because
         // the user is in a workspace. This is the safety boundary against false claims.
@@ -2629,6 +2639,11 @@ export const Route = createFileRoute("/api/build-chat")({
               files: string[];
               steps: string[];
             }) => {
+              // In plan mode this IS the run's deliverable: the drain
+              // finishes the run on it instead of counting a file-less
+              // round as no progress. In build mode the plan is internal
+              // only (awaiting_approval false), so it never sets the flag.
+              if (planMode) planProposedThisRun = true;
               setPhase("plan", "Planning the build");
               return {
                 plan: { ...plan, awaiting_approval: planMode },
@@ -5253,6 +5268,12 @@ export const Route = createFileRoute("/api/build-chat")({
             let promptResearchFindings: ResearchFinding[] = [];
             if (intent !== "conversation" && candidates.length > 0) {
               const thinkingLevel = normalizeReasoningLevel(body.reasoning);
+              // The mode identity line for this run's system prompt (see
+              // modeStatement): the model must SEE its level — Low when
+              // nothing was chosen — on every run, build and plan alike.
+              // Computed once here so both fit measurements below can
+              // count it before it is appended with the capability block.
+              const modeText = modeStatement(thinkingLevel);
               // A resume round already carries the first round's thinking
               // plan and research findings in the conversation history:
               // re-running the thinking + research pre-pass would burn
@@ -5467,6 +5488,7 @@ export const Route = createFileRoute("/api/build-chat")({
                         ? `\n\n## Your thinking plan — follow it\n${thinkingText}`.length
                         : 0) +
                       (capBlockText ? `\n\n${capBlockText}`.length : 0) +
+                      `\n\n${modeText}`.length +
                       JSON.stringify(modelMessages).length,
                   ) +
                   Object.keys(attemptTools).length * TOOL_DEFINITION_TOKEN_ALLOWANCE;
@@ -5538,6 +5560,7 @@ export const Route = createFileRoute("/api/build-chat")({
                   estimateTextTokens(
                     system.length +
                       (reusedCapBlock ? `\n\n${reusedCapBlock}`.length : 0) +
+                      `\n\n${modeText}`.length +
                       JSON.stringify(modelMessages).length,
                   ) +
                   Object.keys(attemptTools).length * TOOL_DEFINITION_TOKEN_ALLOWANCE;
@@ -5571,6 +5594,11 @@ export const Route = createFileRoute("/api/build-chat")({
               // no-guessing rule, test loop. Empty on Low/Medium.
               const capBlock = capabilityBlock(thinkingLevel);
               if (capBlock) system += `\n\n${capBlock}`;
+              // The mode identity: the agent must see which level it is
+              // on (Low when the user chose nothing), on every level and
+              // every round — plan mode included. Appended after the
+              // capability block so the mandate reads first on High/Max.
+              system += `\n\n${modeText}`;
             }
             // Minimal end-of-round summary for rounds that ended on a stream
             // error or our own 600s abort: the drain only learns checksOk /
@@ -5608,6 +5636,11 @@ export const Route = createFileRoute("/api/build-chat")({
                   type: "data-summary",
                   data: {
                     tasks: runTasks,
+                    // Plan mode only: this invocation proposed a plan the
+                    // user must approve. The drain finishes the run on
+                    // it (a plan-mode round writes no files by design).
+                    // False in build mode, where propose_plan is internal.
+                    planProposed: planProposedThisRun,
                     filesChanged: changed.map(([path, d]) => ({ path, ...d })),
                     added: changed.filter(([, d]) => d.status === "added").length,
                     modified: changed.filter(([, d]) => d.status === "modified").length,
@@ -6300,6 +6333,11 @@ export const Route = createFileRoute("/api/build-chat")({
                     failDetail:
                       diagRequested && streamErrorMessage ? lastFailRaw.slice(0, 300) : null,
                     tasks: runTasks,
+                    // Plan mode only: this invocation proposed a plan the
+                    // user must approve. The drain finishes the run on
+                    // it (a plan-mode round writes no files by design).
+                    // False in build mode, where propose_plan is internal.
+                    planProposed: planProposedThisRun,
                     filesChanged: changed.map(([path, d]) => ({ path, ...d })),
                     added: changed.filter(([, d]) => d.status === "added").length,
                     modified: changed.filter(([, d]) => d.status === "modified").length,
