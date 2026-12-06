@@ -13,7 +13,15 @@ export type TelegramLink = {
 function newCode(): string {
   const chars = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
   let out = "";
-  for (let i = 0; i < 6; i++) out += chars[Math.floor(Math.random() * chars.length)];
+  // Cryptographic randomness with rejection sampling, so codes cannot be predicted.
+  const limit = 256 - (256 % chars.length);
+  while (out.length < 6) {
+    const buf = crypto.getRandomValues(new Uint8Array(16));
+    for (const b of buf) {
+      if (out.length >= 6) break;
+      if (b < limit) out += chars[b % chars.length];
+    }
+  }
   return out;
 }
 

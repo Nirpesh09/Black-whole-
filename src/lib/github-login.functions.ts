@@ -149,7 +149,9 @@ export const completeGithubLogin = createServerFn({ method: "POST" })
       email?: string | null;
       avatar_url?: string | null;
     };
-    let email: string | null = ghUser?.email ?? null;
+    // Only an email GitHub has verified proves mailbox control; the public
+    // profile email is never trusted for account matching.
+    let email: string | null = null;
     if (emailsRes.ok) {
       const emails = (await emailsRes.json()) as Array<{
         email: string;
@@ -158,7 +160,7 @@ export const completeGithubLogin = createServerFn({ method: "POST" })
       }>;
       const primary =
         emails.find((e) => e.primary && e.verified) || emails.find((e) => e.verified);
-      email = primary?.email || email;
+      email = primary?.email ?? null;
     }
     if (!email) {
       throw new Error(

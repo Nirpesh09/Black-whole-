@@ -269,3 +269,28 @@ export async function screenMessage(opts: {
 
   return { banned: false, warning: null };
 }
+
+/**
+ * True when the account is banned or still suspended. Read with the service
+ * role so the caller cannot hide its own moderation row; fails closed.
+ */
+export async function isAccountBlocked(userId: string): Promise<boolean> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data, error } = await supabaseAdmin
+    .from("account_moderation")
+    .select("status, suspended_until")
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (error) return true;
+  if (!data) return false;
+  if (data.status === "banned") return true;
+  if (data.status === "suspended") {
+    return !data.suspended_until || new Date(data.suspended_until).getTime() > Date.now();
+  }
+  return false;
+}
+
+/** Throws for a banned or suspended account; use in server functions before AI work. */
+export async function assertAccountActive(userId: string): Promise<void> {
+  if (await isAccountBlocked(userId)) throw new Error("Your account is suspended.");
+}

@@ -29,6 +29,7 @@ export const analyzePrompt = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
+    await (await import("@/lib/moderation.server")).assertAccountActive(userId);
 
     const submitCost = estimatePromptCost(data.prompt);
     const analysisCost = Math.max(1, Math.ceil(submitCost / 2));
@@ -84,6 +85,7 @@ export const planBuild = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
+    await (await import("@/lib/moderation.server")).assertAccountActive(userId);
     const cost = estimateCredits(data.prompt);
 
     const { data: project } = await supabase

@@ -187,8 +187,12 @@ export const deployToVercel = createServerFn({ method: "POST" })
       vercel_url: stableUrl,
       vercel_state: "BUILDING",
     };
+    // Deployment bindings are written only by the server: signed-in users
+    // cannot set them directly (database trigger), so a stored binding
+    // always came from a real deploy.
+    const { supabaseAdmin: deployWriter } = await import("@/integrations/supabase/client.server");
     if (vercelProjectId) {
-      const { error: bindErr } = await supabase
+      const { error: bindErr } = await deployWriter
         .from("projects")
         .update({ ...baseUpdate, vercel_project_id: vercelProjectId })
         .eq("id", project.id)
@@ -196,14 +200,14 @@ export const deployToVercel = createServerFn({ method: "POST" })
       if (bindErr && /vercel_project_id|column/i.test(bindErr.message)) {
         // Column not migrated yet — store everything else, as before, and
         // let the next deploy re-bind once the migration is applied.
-        await supabase
+        await deployWriter
           .from("projects")
           .update(baseUpdate)
           .eq("id", project.id)
           .eq("user_id", userId);
       }
     } else {
-      await supabase
+      await deployWriter
         .from("projects")
         .update(baseUpdate)
         .eq("id", project.id)

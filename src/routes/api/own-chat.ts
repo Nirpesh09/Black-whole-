@@ -108,6 +108,9 @@ export const Route = createFileRoute("/api/own-chat")({
           data: { user },
         } = await supabase.auth.getUser();
         if (!user) return new Response("Unauthorized", { status: 401 });
+        if (await (await import("@/lib/moderation.server")).isAccountBlocked(user.id)) {
+          return new Response("Your account is suspended.", { status: 403 });
+        }
 
         // Per-account limit, on top of the per-IP check above (which runs
         // before auth, when no user id exists yet): one account behind many

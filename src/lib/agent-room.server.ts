@@ -317,18 +317,21 @@ export async function joinWithInvite(input: {
     .maybeSingle();
   if (existing) return { ok: true, role: invite.role };
 
+  // Claim a seat atomically before adding the member, so simultaneous joins
+  // can never exceed the invite's limit.
+  const { data: claimed } = await supabaseAdmin.rpc("bw_claim_room_invite", { p_token: invite.token });
+  if (claimed !== true) return { ok: false, reason: "invite_invalid" };
+
   const { error } = await supabaseAdmin.from("agent_room_people").insert({
     email,
     display_name: input.displayName.slice(0, 60) || email.split("@")[0],
     role: invite.role,
     invited_by: invite.created_by,
   });
-  if (error) return { ok: false, reason: "join_failed" };
-
-  await supabaseAdmin
-    .from("agent_room_invites")
-    .update({ used_count: invite.used_count + 1 })
-    .eq("token", invite.token);
+  if (error) {
+    await supabaseAdmin.rpc("bw_release_room_invite", { p_token: invite.token });
+    return { ok: false, reason: "join_failed" };
+  }
 
   return { ok: true, role: invite.role };
 }

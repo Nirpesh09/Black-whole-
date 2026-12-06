@@ -12,7 +12,13 @@ export async function getStaffRole(
 ): Promise<StaffRole | null> {
   const { data, error } = await supabase.rpc("staff_role", { _user_id: userId });
   if (error) throw new Error("Authorization check failed");
-  return (data as StaffRole | null) ?? null;
+  const role = (data as StaffRole | null) ?? null;
+  // A banned or suspended staff account holds no staff position anywhere.
+  if (role && role !== "owner") {
+    const { isAccountBlocked } = await import("./moderation.server");
+    if (await isAccountBlocked(userId)) return null;
+  }
+  return role;
 }
 
 export function atLeast(role: StaffRole | null, min: StaffRole): boolean {

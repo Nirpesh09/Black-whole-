@@ -855,7 +855,10 @@ export const Route = createFileRoute("/api/build-chat")({
           supabase.from("profiles").select("byok_enabled").eq("id", userId).maybeSingle(),
         ]);
         const isPro = (sub as { status?: string } | null)?.status === "pro";
-        const isPremium = (sub as { plan?: string } | null)?.plan === "premium";
+        // Premium only while the subscription is live: a past-due or canceled
+        // row keeps its plan name but no longer unlocks paid models.
+        const { resolveUserPlan } = await import("@/lib/credits.server");
+        const isPremium = (await resolveUserPlan(userId as string)) === "premium";
         // BYOK is an explicit Settings opt-in (slice 6): when it is off, a
         // `connection:` id is ignored and the run is routed (and charged)
         // as a normal house run.

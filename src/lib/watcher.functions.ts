@@ -72,10 +72,17 @@ export const trackVisitor = createServerFn({ method: "POST" })
     }
 
     // Upsert: find today's session for this IP hash, else create.
-    const { data: existing } = await db
+    // A shared network address never lets one visitor update another's
+    // session: signed-in visitors match only their own row, anonymous
+    // visitors only anonymous rows.
+    let sessionQuery = db
       .from("visitor_sessions")
       .select("id, page_views")
-      .eq("ip_hash", ipHash)
+      .eq("ip_hash", ipHash);
+    sessionQuery = sessionUserId
+      ? sessionQuery.eq("user_id", sessionUserId)
+      : sessionQuery.is("user_id", null);
+    const { data: existing } = await sessionQuery
       .order("last_seen", { ascending: false })
       .limit(1)
       .maybeSingle();

@@ -70,6 +70,9 @@ export const Route = createFileRoute("/api/bw-model/v1/chat/completions")({
         const { data: userData, error: userError } = await supabase.auth.getUser(token);
         const user = userData?.user;
         if (userError || !user) return err("unauthorized", "Invalid or expired token", 401);
+        if (await (await import("@/lib/moderation.server")).isAccountBlocked(user.id)) {
+          return err("account_suspended", "Your account is suspended", 403);
+        }
 
         const body = (await readJsonBody(request)) as {
           model?: string;

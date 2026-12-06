@@ -154,6 +154,18 @@ export async function verifyProvider(opts: {
   const format = opts.format ?? def?.format ?? "openai";
   const base = (opts.baseUrl || def?.baseUrl || "").replace(/\/$/, "");
 
+  // A caller-supplied endpoint must be a public HTTPS address: never a
+  // private, local or cloud-metadata host (the key is sent to it).
+  if (opts.baseUrl && opts.baseUrl.replace(/\/$/, "") !== (def?.baseUrl ?? "").replace(/\/$/, "")) {
+    try {
+      const { safeWebsiteUrl } = await import("./web-browse.server");
+      const checked = await safeWebsiteUrl(base);
+      if (checked.protocol !== "https:") return { ok: false, error: "Custom endpoints must use HTTPS." };
+    } catch {
+      return { ok: false, error: "That endpoint address is not allowed." };
+    }
+  }
+
   try {
     if (format === "bedrock") {
       const [accessKeyId, secretAccessKey, region = "us-east-1"] = opts.apiKey.split(":");

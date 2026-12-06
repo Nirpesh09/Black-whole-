@@ -117,7 +117,7 @@ function PublishedSite() {
         className="h-screen w-full border-0"
       />
       {/* For owners the badge explains the trust mark; for visitors it links to Black Whole */}
-      <MadeWithCosmic isOwner={isOwner} plan={site.owner_plan} />
+      <MadeWithCosmic isOwner={isOwner} plan={site.hide_badge ? "pro" : "free"} />
     </div>
   );
 }

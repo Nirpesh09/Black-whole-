@@ -10,6 +10,7 @@ export const runAutomationAI = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
+    await (await import("@/lib/moderation.server")).assertAccountActive(userId);
 
     const { data: automation } = await supabase
       .from("agent_automations")

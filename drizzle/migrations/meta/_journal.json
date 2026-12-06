@@ -204,6 +204,13 @@
       "when": 1796357803048,
       "tag": "0028_harden_checkpoints_and_rpc_grants",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1796534923020,
+      "tag": "0029_suspended_staff_and_safe_bindings",
+      "breakpoints": true
     }
   ]
 }

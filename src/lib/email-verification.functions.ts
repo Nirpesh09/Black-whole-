@@ -104,6 +104,15 @@ export const verifyEmailSecure = createServerFn({ method: "POST" })
 
     const ip = clientIp(getRequest().headers);
     if (await ipRateLimited(ip, 20, 15)) return { ok: false, error: TOO_MANY };
+    // Guess limits are kept per network address + email, never on the code
+    // row itself, so a stranger's wrong guesses cannot lock the owner out.
+    {
+      const { data: hits } = await supabaseAdmin.rpc("bw_rate_limit_hit", {
+        p_key: `ev-guess:${ip ?? "unknown"}:${data.email}`,
+        p_window_ms: 15 * 60_000,
+      });
+      if (typeof hits === "number" && hits > 6) return { ok: false, error: TOO_MANY };
+    }
 
     // Any of the few newest live codes is accepted (a public resend keeps
     // earlier codes valid).
@@ -131,14 +140,6 @@ export const verifyEmailSecure = createServerFn({ method: "POST" })
         return r.code_hash === expected;
       });
       if (!match) {
-        await Promise.all(
-          usable.map((r) =>
-            supabaseAdmin
-              .from("email_verifications")
-              .update({ attempts: r.attempts + 1 })
-              .eq("id", r.id),
-          ),
-        );
         return { ok: false, error: "That code didn't match. Check your email and try again." };
       }
       await supabaseAdmin
@@ -196,6 +197,20 @@ export const resendEmailCode = createServerFn({ method: "POST" })
       .maybeSingle();
 
     if (row?.user_id) {
+      // Only for accounts still waiting on verification, and at most a few
+      // emails per address per hour, so the action cannot be used to flood
+      // someone else's inbox.
+      const { data: prof } = await supabaseAdmin
+        .from("profiles")
+        .select("email_verified_at")
+        .eq("id", row.user_id)
+        .maybeSingle();
+      if (prof?.email_verified_at) return { ok: true };
+      const { data: hits } = await supabaseAdmin.rpc("bw_rate_limit_hit", {
+        p_key: `ev-resend:${data.email}`,
+        p_window_ms: 60 * 60_000,
+      });
+      if (typeof hits === "number" && hits > 3) return { ok: true };
       try {
         await issueEmailVerificationCode(data.email, row.user_id, { keepExisting: true });
       } catch (err) {

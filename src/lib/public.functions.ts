@@ -148,10 +148,11 @@ export const getPublishedSite = createServerFn({ method: "GET" })
       .maybeSingle();
     const active = sub && ["active", "trialing"].includes(String(sub.status ?? ""));
     // Only expose whether the badge shows, never the owner's actual plan.
-    const owner_plan = active && String(sub.plan ?? "free") !== "free" ? "pro" : "free";
+    // Only whether the "Made with" badge is hidden; never the plan or status.
+    const hide_badge = Boolean(active && String(sub.plan ?? "free") !== "free");
     const seo = extractPublishedHead(project.published_html);
     return {
-      owner_plan,
+      hide_badge,
       name: project.name,
       slug: project.slug,
       seo,

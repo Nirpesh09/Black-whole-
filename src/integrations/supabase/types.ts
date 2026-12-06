@@ -2899,6 +2899,7 @@ export type Database = {
       }
     }
     Functions: {
+      bw_claim_room_invite: { Args: { p_token: string }; Returns: boolean }
       bw_fable_add_purchased: {
         Args: { p_microcents: number; p_user_id: string }
         Returns: number
@@ -2928,6 +2929,7 @@ export type Database = {
         Args: { p_charge_id: string; p_user_id: string }
         Returns: undefined
       }
+      bw_release_room_invite: { Args: { p_token: string }; Returns: undefined }
       bw_reserve_credits: {
         Args: {
           p_allotment: number

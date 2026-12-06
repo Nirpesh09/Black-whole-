@@ -156,6 +156,9 @@ export const Route = createFileRoute("/api/agent-durable")({
           data: { user },
         } = await supabase.auth.getUser();
         if (!user) return json({ error: "unauthorized" }, 401);
+        if (await (await import("@/lib/moderation.server")).isAccountBlocked(user.id)) {
+          return json({ error: "account_suspended" }, 403);
+        }
 
         if (action === "create") {
           // Per-account limit: create runs up to 30 s of AI slices inside

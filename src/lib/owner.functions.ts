@@ -81,8 +81,24 @@ export const grantAdmin = createServerFn({ method: "POST" })
     );
     if (!target) return { ok: false as const, error: "No account with that email address." };
     // Staff roles only go to accounts that proved control of the mailbox.
-    if (!target.email_confirmed_at) {
-      return { ok: false as const, error: "That account has not confirmed its email address yet." };
+    // The auth provider's confirmed flag is not proof here (sign-ups can be
+    // auto-confirmed), so require our own emailed-code verification, or a
+    // Google sign-in whose address Google itself verified.
+    const { data: prof } = await supabaseAdmin
+      .from("profiles")
+      .select("email_verified_at")
+      .eq("id", target.id)
+      .maybeSingle();
+    const providers = ((target.app_metadata ?? {}) as { providers?: unknown }).providers;
+    const viaGoogle =
+      Array.isArray(providers) &&
+      providers.includes("google") &&
+      (target.identities ?? []).some(
+        (i) => i.provider === "google" && (i.identity_data as { email_verified?: unknown } | undefined)?.email_verified === true &&
+          String((i.identity_data as { email?: unknown }).email ?? "").toLowerCase() === data.email.toLowerCase(),
+      );
+    if (!target.email_confirmed_at || (!prof?.email_verified_at && !viaGoogle)) {
+      return { ok: false as const, error: "That account has not proved it owns this email address yet." };
     }
     // One position per person: clear old staff positions, then set the new one.
     await supabaseAdmin
