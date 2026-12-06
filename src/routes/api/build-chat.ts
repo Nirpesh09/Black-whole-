@@ -61,12 +61,20 @@ import {
 import { getModelProvider, getModelProviderOptions, getNvidiaKey, availableCoarenaKeyIndices, NVIDIA_GAME_MODEL_ID, NVIDIA_GAME_MODEL, providerSupportsStructuredOutputs, isGatewayLastResortConfigured } from "@/lib/ai-gateway.server";
 import { loadPersistedHealth, persistHealthSoon } from "@/lib/ai-health.server";
 import {
-  selectBestProvider,
   routeNeedsToolCalls,
   NO_HEALTHY_PROVIDER_MESSAGE,
   type ProviderCandidateInput,
 } from "@/lib/best-provider.server";
 import { describeAiError, isContextLengthError, isTransientAiFailure, isUnsupportedToolsError, rawFailureText, toFailKind } from "@/lib/ai-errors";
+// Rust harness sidecar client: provider selection and failure
+// classification go through the sidecar when BH_RUST_HARNESS_URL is set,
+// and fall back to the TypeScript functions invisibly otherwise (flag
+// off = this import changes nothing at runtime).
+import {
+  classifyFailureViaSidecar,
+  classifyFailureViaSidecarSoon,
+  selectBestProviderViaSidecar,
+} from "@/lib/rust-harness-client";
 import { allowedToolsAfterVerification, shouldRetryStreamFailure } from "@/lib/run-health";
 import { keepErrorHistoryParts } from "@/lib/agent-message-parts";
 import { PHASE_LABEL, type AgentPhase } from "@/lib/agent-phase";
@@ -1003,7 +1011,12 @@ export const Route = createFileRoute("/api/build-chat")({
             coolingDown: providerCoolingDown(id),
           }));
           bestProviderCandidates = candidateInputs;
-          const selection = selectBestProvider({
+          // Provider selection via the Rust harness sidecar when it is on
+          // (BH_RUST_HARNESS_URL set): the sidecar answer is used only
+          // when it agrees with the TypeScript decision; otherwise, and
+          // on any sidecar failure, the TypeScript selection is used
+          // invisibly. Flag off = this call is exactly selectBestProvider.
+          const selection = await selectBestProviderViaSidecar({
             routeClass: routed.routeClass,
             candidates: candidateInputs,
             health: providerHealthSnapshot(),
@@ -5318,7 +5331,12 @@ export const Route = createFileRoute("/api/build-chat")({
                     break;
                   }
                 } catch (thinkError) {
-                  const described = describeAiError(thinkError, thinkModelId);
+                  // Failure classification via the sidecar when on; the
+                  // client falls back to the TypeScript decision
+                  // invisibly (and only uses the Rust answer when it
+                  // agrees with TypeScript).
+                  const classified = await classifyFailureViaSidecar(thinkError);
+                  const described = classified.failure;
                   noteAttempt(
                     thinkModelId,
                     false,
@@ -5326,7 +5344,7 @@ export const Route = createFileRoute("/api/build-chat")({
                     thinkError instanceof Error
                       ? thinkError.message
                       : String(thinkError ?? ""),
-                    toFailKind(described.kind, thinkError),
+                    classified.failKind,
                   );
                   persistHealthSoon();
                   console.error(
@@ -5689,12 +5707,16 @@ export const Route = createFileRoute("/api/build-chat")({
               } catch (err) {
                 // A provider that cannot even be constructed counts as a
                 // fast failure of this candidate, same as a dead stream.
-                const described = describeAiError(err, attemptModelId);
-                lastFailKind = toFailKind(described.kind, err);
+                // Classification via the sidecar when on; TS otherwise
+                // (classified.raw is rawFailureText when the sidecar is
+                // off, the sidecar's own raw text when it answers).
+                const classified = await classifyFailureViaSidecar(err);
+                const described = classified.failure;
+                lastFailKind = classified.failKind;
                 lastFailureWasStreamError = true;
                 streamErrorMessage = described.message;
                 lastFailStatus = described.status;
-                lastFailRaw = rawFailureText(err);
+                lastFailRaw = classified.raw;
                 transientFailure = isTransientAiFailure(described, String(err));
               }
               if (provider) {
@@ -5767,6 +5789,25 @@ export const Route = createFileRoute("/api/build-chat")({
                         failure,
                         error instanceof Error ? error.message : String(error ?? ""),
                       );
+                      // Sidecar classification, fire-and-forget: this
+                      // callback must return a message string
+                      // synchronously, so it cannot await — the TS decision
+                      // above stands. If the sidecar answers before the
+                      // attempt loop reads these flags, its (parity-checked,
+                      // agreeing) decision overwrites them; the attempt
+                      // guard keeps a late answer from stomping the NEXT
+                      // attempt's flags.
+                      const errorAttempt = attempt;
+                      classifyFailureViaSidecarSoon(error, (classified) => {
+                        if (attempt !== errorAttempt) return;
+                        lastFailKind = classified.failKind;
+                        lastFailStatus = classified.failure.status;
+                        lastFailRaw = classified.raw;
+                        transientFailure = isTransientAiFailure(
+                          classified.failure,
+                          error instanceof Error ? error.message : String(error ?? ""),
+                        );
+                      });
                       return streamErrorMessage;
                     },
                   }),
@@ -5812,14 +5853,16 @@ export const Route = createFileRoute("/api/build-chat")({
                   // Something threw outside the stream callbacks (a tool, the
                   // provider adapter, our own code). Record it instead of
                   // losing the run to a bare "chat failed".
-                  const described = describeAiError(thrown, attemptModelId);
-                  lastFailKind = toFailKind(described.kind, thrown);
+                  // Classification via the sidecar when on; TS otherwise.
+                  const classified = await classifyFailureViaSidecar(thrown);
+                  const described = classified.failure;
+                  lastFailKind = classified.failKind;
                   lastFailureWasStreamError = true;
                   streamErrorMessage = isFableModelId(attemptModelId)
                     ? fableFailureMessage(attemptModelId, described.message)
                     : described.message;
                   lastFailStatus = described.status ?? lastFailStatus;
-                  lastFailRaw = rawFailureText(thrown);
+                  lastFailRaw = classified.raw;
                   try {
                     console.error("[build-chat] attempt threw", thrown);
                   } catch {}
@@ -5947,7 +5990,9 @@ export const Route = createFileRoute("/api/build-chat")({
                 !hasNextCandidate &&
                 candidates.length < 6
               ) {
-                const fresh = selectBestProvider({
+                // Re-selection via the sidecar when on (same contract as
+                // the initial selection: Rust only when it agrees with TS).
+                const fresh = await selectBestProviderViaSidecar({
                   routeClass: routed.routeClass,
                   candidates: bestProviderCandidates,
                   health: providerHealthSnapshot(),
