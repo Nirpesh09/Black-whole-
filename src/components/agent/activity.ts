@@ -295,6 +295,41 @@ export function collectFiles(parts: AnyPart[]): { path: string; bytes: number }[
   return [...byPath.values()];
 }
 
+/**
+ * The agent's REAL task list: the newest data-tasks part across ALL
+ * assistant messages, newest message first (and newest part first within
+ * a message). Tasks are cumulative run state like files: the live
+ * synthetic message carries the live list while a background run is
+ * working, and the persisted messages carry the final list after it ends
+ * — but the synthetic message is cleared on run end and the run's last
+ * message is often a text-only summary or an error message with no
+ * data-tasks at all. Reading only the latest message (the old normal
+ * branch in BuildChat) therefore showed a stale or empty list: the
+ * 2026-12-06 Max live test ended with all 5 tasks done, yet the header
+ * counter read 0/5. The game/OS branch already scanned all messages;
+ * this is the same scan for every mode.
+ */
+export function latestTasksFromMessages(
+  messages: Array<{ role?: string; parts?: AnyPart[] } | null | undefined>,
+): ActivityTask[] {
+  for (let i = (messages ?? []).length - 1; i >= 0; i--) {
+    const m = messages[i];
+    if (!m || m.role !== "assistant") continue;
+    const parts = (m.parts ?? []) as AnyPart[];
+    for (let j = parts.length - 1; j >= 0; j--) {
+      const p = parts[j];
+      if (
+        p?.type === "data-tasks" &&
+        Array.isArray(p?.data?.tasks) &&
+        p.data.tasks.length > 0
+      ) {
+        return p.data.tasks as ActivityTask[];
+      }
+    }
+  }
+  return [];
+}
+
 /** Build the activity model for one assistant message from its real parts. */
 export function collectActivity(parts: AnyPart[], streaming: boolean): Activity {
   const steps: ActivityStep[] = [];

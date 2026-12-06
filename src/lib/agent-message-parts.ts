@@ -97,11 +97,29 @@ export function newlyTouchedFiles(
  * the message is no longer a bare failure notice), and the server-side
  * sanitizers (sanitizeHistory / pairToolCalls) drop any dangling halves
  * at model-message conversion, so persisting them is safe.
+ *
+ * The failed round's task list (data-tasks) and run summary (data-summary)
+ * are kept too: the UI reads the PERSISTED parts after the run ends — the
+ * floating task card (latestTasks) and the run headline (runHeadline) both
+ * read them. Dropping them left a failed run's final state invisible: the
+ * 2026-12-06 Max live test ended with all 5 tasks done and 2 files written,
+ * yet the header counter read 0/5 and the summary counted 6 files (write
+ * operations) instead of 2 (distinct paths), because the persisted error
+ * message carried neither the final task list nor the deduped summary.
+ * data-* parts do not change the failure-notice classification (hasNonText
+ * ignores them), so this keeps the model's view exactly as it was — the
+ * parts are for the UI, not the model.
  */
 export function keepErrorHistoryParts(parts: AnyPart[]): AnyPart[] {
   return (parts ?? []).filter((p) => {
     if (!p || typeof p.type !== "string") return false;
-    if (p.type === "data-research" || p.type === "reasoning") return true;
+    if (
+      p.type === "data-research" ||
+      p.type === "reasoning" ||
+      p.type === "data-tasks" ||
+      p.type === "data-summary"
+    )
+      return true;
     if (p.type.startsWith("tool-")) {
       return p.state === "output-available" || p.state === "output-error";
     }

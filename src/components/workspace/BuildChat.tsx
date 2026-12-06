@@ -41,7 +41,7 @@ import type { OwnModelSelection } from "@/lib/own-model";
 import { useFableAccess } from "@/components/agent/FablePicker";
 import { FableModelBar, useFableSelection } from "@/components/agent/FableModelBar";
 import { CreditPill } from "@/components/agent/CreditPill";
-import { collectActivity, collectFiles, type Activity } from "@/components/agent/activity";
+import { collectActivity, collectFiles, latestTasksFromMessages, type Activity } from "@/components/agent/activity";
 import {
   CopyMessageButton,
   InlineDiffs,
@@ -555,28 +555,17 @@ export function BuildChat({
     return () => el.removeEventListener("paste", onPaste);
   }, [addAttachments, historyLoaded]);
 
-  // The agent's REAL task list: the latest data-tasks part across all
+  // The agent's REAL task list: the newest data-tasks part across ALL
   // assistant messages (live synthetic message during a background run,
   // persisted messages after it). Drives the floating card above the bar.
-  const latestTasks = useMemo<AgentTask[]>(() => {
-    if (!isGame && !isOs) {
-      const latest = messages[messages.length - 1];
-      if (latest?.role !== "assistant") return [];
-      const snapshot = [...(latest.parts ?? [])].reverse().find(
-        (p) => p.type === "data-tasks" && Array.isArray((p as AnyPart).data?.tasks),
-      ) as AnyPart | undefined;
-      return snapshot?.data.tasks ?? [];
-    }
-    for (let i = messages.length - 1; i >= 0; i--) {
-      const m = messages[i];
-      if (m.role !== "assistant") continue;
-      const part = (m.parts ?? []).find(
-        (p) => p?.type === "data-tasks" && Array.isArray((p as AnyPart).data?.tasks),
-      ) as AnyPart | undefined;
-      if (part?.data?.tasks?.length) return part.data.tasks as AgentTask[];
-    }
-    return [];
-  }, [messages, isGame, isOs]);
+  // The old normal branch read only the latest message — which after a
+  // failed run is a text-only summary or an error message with no
+  // data-tasks — so the card showed a stale or empty list (2026-12-06 Max
+  // live test: all 5 tasks done, counter read 0/5).
+  const latestTasks = useMemo<AgentTask[]>(
+    () => latestTasksFromMessages(messages) as AgentTask[],
+    [messages],
+  );
   const hasOpenTasks = latestTasks.some((t) => t.status === "pending" || t.status === "running");
   // Show while the run works, or while something is still open; hide once
   // everything is genuinely closed and the run has settled.

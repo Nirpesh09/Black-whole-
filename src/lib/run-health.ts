@@ -297,6 +297,31 @@ export function shouldRetryStreamFailure(input: {
 }
 
 /**
+ * A fatal stream error (auth / dead model / bad request — the provider
+ * cannot serve) that lands MID-REPAIR must not end a build the model was
+ * actively fixing: the failure is the provider's, not the build's. The
+ * drain converts it into a bounded retry — the retry re-selects providers,
+ * so a dead provider does not doom the repair turn, and the existing
+ * transient-retry budget still bounds it.
+ *
+ * The gate is deliberately narrow: files must be on disk AND the last
+ * check verdict must be a REAL failure (checksOk === false, not a stale
+ * null). A run that wrote nothing, never verified, or has no failed
+ * verdict still settles failed as before (Spider-Verse protection), and
+ * the finish rules still require a passing check to complete — this only
+ * gives the repair loop another turn after a provider failure, it never
+ * completes a broken build. (2026-12-06 Max live test: the final message
+ * died on a provider error while the model was mid-repair — 4 patches in
+ * — and the run settled failed instead of finishing the repair.)
+ */
+export function shouldRetryFatalMidRepair(input: {
+  hasFiles: boolean;
+  checksOk: boolean | null | undefined;
+}): boolean {
+  return input.hasFiles && input.checksOk === false;
+}
+
+/**
  * The continuation instruction for a round that ended with ZERO files
  * written. The old inline nudge assumed build_website had failed ("If
  * build_website failed, do not call it again... write the site yourself

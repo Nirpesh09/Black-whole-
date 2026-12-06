@@ -1691,7 +1691,35 @@ export const Route = createFileRoute("/api/build-chat")({
           setPhase(phase, `${opts.label}: ${command}`);
           emitStep({ id: stepId, label: opts.label, detail: command, status: "running", phase });
 
-          const { assertCommandAllowed } = await import("@/lib/terminal-policy");
+          // A server started here is killed after 120s (exit -1) by design —
+          // refuse it up front with a directed message instead of burning
+          // two minutes and a failed serve task (2026-12-06 Max live test:
+          // `python3 -m http.server 8073` via run_command). run_dev_server
+          // starts servers detached and proves they answer; it does not go
+          // through this funnel, so the guard can never block it.
+          const { assertCommandAllowed, isServerStartCommand, SERVER_START_REFUSAL } =
+            await import("@/lib/terminal-policy");
+          if (isServerStartCommand(command)) {
+            emitStep({
+              id: stepId,
+              label: "Command refused",
+              detail: command,
+              status: "error",
+              error: SERVER_START_REFUSAL,
+              phase,
+            });
+            return {
+              command,
+              cwd: opts.cwd ?? "/home/user/project",
+              stdout: "",
+              stderr: SERVER_START_REFUSAL,
+              exitCode: 126,
+              durationMs: 0,
+              reusedMachine: false,
+              truncated: false,
+              summary: SERVER_START_REFUSAL,
+            };
+          }
           try {
             assertCommandAllowed(command, "project");
           } catch (error) {

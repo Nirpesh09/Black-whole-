@@ -46,6 +46,7 @@ import {
   categorizeRunFailure,
   nextNoProgressRounds,
   shouldStopForNoProgress,
+  shouldRetryFatalMidRepair,
   sanitizeDetail,
   isWorkTool,
   emptyBuildContinueInstruction,
@@ -1295,6 +1296,35 @@ The previous attempt failed because every AI provider was temporarily out of cap
     }
     if (reasoningText) progress.reasoning = reasoningText;
 
+    // ---- A fatal error mid-repair is a retry, not a terminal failure ----
+    // A hard provider rejection (auth / dead model / bad request) that
+    // lands while the model is actively repairing a failed check must not
+    // end the build: the failure is the provider's, not the build's.
+    // Convert it into a bounded retry — the retry below re-selects
+    // providers, so a dead provider does not doom the repair turn, and
+    // the existing transient-retry budget still bounds it. The finish
+    // rules still require a passing check to complete; this only gives
+    // the repair loop another turn. A run that wrote nothing, never
+    // verified, or has no failed verdict keeps the old behaviour and
+    // settles failed (see shouldRetryFatalMidRepair).
+    if (
+      runError &&
+      !retrySignal &&
+      !streamDropped &&
+      runProjectId &&
+      runUserId &&
+      shouldRetryFatalMidRepair({
+        hasFiles: filesTouched.size > 0,
+        checksOk: lastSummary?.checksOk,
+      })
+    ) {
+      // The raw cause already rides inside runError (" — raw: …" when
+      // ?diag=1), so failDetail stays null — passing it again would print
+      // the raw text twice on the retry line.
+      retrySignal = { message: runError, failDetail: null };
+      runError = null;
+    }
+
     // ---- Temporary failures are retried, never fatal ----------------------
     // A busy provider, a timed-out model call or a dropped stream used to end
     // the user's build half-finished with an error on screen. The run now
@@ -1543,6 +1573,25 @@ The previous attempt failed for a temporary reason (the AI service was busy or t
           ...progress,
           failureCategory: categorizeRunFailure(runError).category,
           failureDetail: sanitizeDetail(runError),
+          // Why the finish rules did not save this run: the exact inputs
+          // they saw at settle time, so the next "why did it fail when
+          // the build looked done" needs the run record, not a guess
+          // (2026-12-06 Max live test: files + tasks + preview all good,
+          // yet the run settled failed — the false input was only
+          // knowable from the record).
+          settleEvidence: {
+            checksOk: lastSummary?.checksOk ?? null,
+            projectFiles: Array.isArray(lastSummary?.projectFiles)
+              ? lastSummary.projectFiles.length
+              : 0,
+            filesChanged: evidenceFilesChanged(lastSummary?.filesChanged, filesTouched)
+              .length,
+            filesTouched: filesTouched.size,
+            tasksDone: prevTasks.filter((t) => t.status === "done").length,
+            tasksFailed: prevTasks.filter((t) => t.status === "failed").length,
+            tasksTotal: prevTasks.length,
+            transientRetries,
+          },
         },
       }).catch(() => null);
     } else if (((progress.totalNudges as number | undefined) ?? 0) >= runCaps.maxTotalNudges) {

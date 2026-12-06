@@ -219,7 +219,7 @@ export async function classifyFailureViaSidecar(err: unknown): Promise<Classifie
     });
     return tsResult;
   }
-  console.error(
+  console.info(
     `[rust-harness] classification via sidecar: kind=${rustResult.failure.kind} failKind=${rustResult.failKind}`,
   );
   return rustResult;
@@ -333,6 +333,6 @@ export async function selectBestProviderViaSidecar(
     });
     return tsResult;
   }
-  console.error(`[rust-harness] selection via sidecar: ${rustResult.reason}`);
+  console.info(`[rust-harness] selection via sidecar: ${rustResult.reason}`);
   return rustResult;
 }

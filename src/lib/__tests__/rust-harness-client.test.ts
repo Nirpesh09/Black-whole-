@@ -72,6 +72,7 @@ function mockFetchReject(error: unknown): FetchMock {
 beforeEach(() => {
   vi.stubEnv("BH_RUST_HARNESS_URL", SIDECAR);
   vi.spyOn(console, "error").mockImplementation(() => undefined);
+  vi.spyOn(console, "info").mockImplementation(() => undefined);
 });
 
 afterEach(() => {
@@ -160,6 +161,14 @@ describe("selection: agreeing sidecar -> Rust answer used", () => {
     expect(sent.maxAttempts).toBe(3);
     expect(got).toEqual(ts);
     expect(got.best).toBe("groq");
+    // A successful sidecar decision is INFO, not an error: the 2026-12-06
+    // live test showed all 8 [rust-harness] lines at ERROR level in
+    // Lovable's log viewer even though the sidecar answered and agreed.
+    expect(console.info).toHaveBeenCalledWith(expect.stringContaining("via sidecar"));
+    expect(console.error).not.toHaveBeenCalledWith(
+      expect.stringContaining("via sidecar"),
+      expect.anything(),
+    );
   });
 });
 
@@ -204,6 +213,13 @@ describe("classification: sidecar paths", () => {
     expect(got.viaSidecar).toBe(true);
     expect(got.failKind).toBe("dead");
     expect(got.failure.kind).toBe("model");
+    // Success is INFO (see the selection test above); the ERROR level is
+    // reserved for a parity mismatch, which must never be silent.
+    expect(console.info).toHaveBeenCalledWith(expect.stringContaining("via sidecar"));
+    expect(console.error).not.toHaveBeenCalledWith(
+      expect.stringContaining("via sidecar"),
+      expect.anything(),
+    );
   });
 
   it("sidecar unreachable -> TS decision, viaSidecar false", async () => {
