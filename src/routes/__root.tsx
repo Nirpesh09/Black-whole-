@@ -38,6 +38,7 @@ import { LoadingScreen } from "@/components/brand/LoadingScreen";
 import { RouteLoadingOverlay } from "@/components/brand/RouteLoadingOverlay";
 import { supabase } from "@/integrations/supabase/client";
 import { clearCachedToken, rememberToken } from "@/lib/auth-session";
+import { rememberDiagFlag } from "@/lib/diag-flag";
 
 function NotFoundComponent() {
   return <NotFoundPage />;
@@ -279,6 +280,21 @@ function RootComponent() {
       else clearCachedToken();
     });
     return () => sub.subscription.unsubscribe();
+  }, []);
+
+  // ─── Remember ?diag=1 for this tab ───────────────────────────────────────
+  // The diagnostics flag used to live only in the URL query string, and the
+  // 2026-12-07 Max live test opened https://blackwhole.online/?diag=1 yet
+  // the workspace URL still came back `?fresh=true` with no diag param —
+  // even though every navigation in the chain carries it. Capture it in
+  // session storage the moment ANY page loads with it (this shell mounts
+  // on every route, before auth resolves and before any redirect runs),
+  // so the dashboard and workspace carries — and the run body — can read
+  // it back even when the query string itself is lost on the way in.
+  // sessionStorage only: the flag lives for this tab and never leaks into
+  // a later session.
+  useEffect(() => {
+    rememberDiagFlag(window.location.search);
   }, []);
 
   // ─── Black Whole theme (bw.theme) ─────────────────────────────────────────

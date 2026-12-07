@@ -5,7 +5,7 @@ import { LiveStudio } from "@/components/home/LiveStudio";
 import { WatchItBuild } from "@/components/home/WatchItBuild";
 import { useAuth } from "@/hooks/use-auth";
 import { isAppHost } from "@/lib/app-host";
-import { diagSearchValue } from "@/lib/diag-flag";
+import { diagCarryValue } from "@/lib/diag-flag";
 
 const SITE_URL = "https://blackwhole.online";
 
@@ -128,8 +128,11 @@ function HomePage() {
   // Signed-in visitors go straight to their dashboard. Carry the diag
   // flag with it — the dashboard's startBuild already forwards it to the
   // workspace, but there is nothing to forward once this navigate drops it.
+  // diagCarryValue reads the URL first and the session-remembered flag
+  // second, so the carry survives even when the query string itself was
+  // already lost before this effect ran.
   useEffect(() => {
-    if (user) navigate({ to: "/dashboard", search: { diag: diagSearchValue(window.location.search) } });
+    if (user) navigate({ to: "/dashboard", search: { diag: diagCarryValue(window.location.search) } });
   }, [user, navigate]);
 
   // Sections fade up as they scroll into view.

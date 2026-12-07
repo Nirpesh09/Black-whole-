@@ -28,7 +28,7 @@ import { IntentFrame } from "@/components/workspace/IntentFrame";
 import { ThinkingStream } from "@/components/workspace/ThinkingStream";
 import { ResearchBlock } from "@/components/workspace/ResearchBlock";
 import { latestWrittenFileKey } from "@/lib/agent-message-parts";
-import { hasDiagFlag } from "@/lib/diag-flag";
+import { readDiagFlag } from "@/lib/diag-flag";
 import { restorePreviewHtml } from "@/lib/agent-feedback.functions";
 import { trackBehavior } from "@/lib/checkpoints.functions";
 import { ClarificationCard, clarificationFromParts } from "@/components/agent/ClarificationCard";
@@ -473,14 +473,18 @@ export function BuildChat({
       // Diagnostics, opt-in only: opening the workspace with ?diag=1
       // sends diag with the run, so a failed run carries its raw failure
       // text (sanitized) in the run record and timeline. The drain passes
-      // the body straight through to build-chat. Use hasDiagFlag, not an
-      // exact "1" check: TanStack Router carries the flag as the boolean
-      // `true`, serialized as diag=true, and the old exact check silently
-      // sent diag: undefined for the whole run — which is why the
-      // 2026-12-05 Max live test showed no provider/status/raw error
-      // anywhere despite diag=true being in the URL the entire run.
+      // the body straight through to build-chat. Use readDiagFlag, not an
+      // exact "1" check and not the URL alone: TanStack Router carries the
+      // flag as the boolean `true`, serialized as diag=true, and the old
+      // exact check silently sent diag: undefined for the whole run — which
+      // is why the 2026-12-05 Max live test showed no provider/status/raw
+      // error anywhere despite diag=true being in the URL the entire run.
+      // readDiagFlag also falls back to the session-remembered flag, so a
+      // run still records raw failure detail when the workspace URL lost
+      // the query string on the way in (2026-12-07 Max live test: the
+      // workspace URL came back `?fresh=true` with no diag param at all).
       diag:
-        typeof window !== "undefined" && hasDiagFlag(window.location.search)
+        typeof window !== "undefined" && readDiagFlag(window.location.search)
           ? true
           : undefined,
     }),

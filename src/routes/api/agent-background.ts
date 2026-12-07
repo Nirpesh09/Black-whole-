@@ -577,6 +577,17 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
   let planPushed = (opts.resumeTimeline?.length ?? 0) > 0;
   /** Unique file paths the agent started writing/editing (for done/left summaries). */
   const filesTouched = new Set<string>();
+  /**
+   * Write counter: increments on EVERY file write the drain observes, not
+   * just on a new path. filesTouched is a set of paths, so a run that
+   * rewrites the SAME file in chunks (the Normal Agent building index.html
+   * piece by piece) never grows it after the first chunk — and the client's
+   * poll diffs paths only, so the mid-run preview refresh fired exactly
+   * once, for the first chunk (a bare shell, blank white), while the
+   * finished page sat in the database (2026-12-07 Max live test). The
+   * client diffs this counter too, so every chunk refreshes the preview.
+   */
+  let filesVersion = 0;
   /** Trimmed copy of the latest data-summary payload (for the final summary). */
   let lastSummary: Record<string, unknown> | null = null;
   /** Set when a status check finds the run no longer "running" (user stopped it). */
@@ -624,6 +635,12 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
   if (Array.isArray(progress.filesTouched)) {
     for (const f of progress.filesTouched) if (typeof f === "string") filesTouched.add(f);
   }
+  // Resume from the restored write counter so a keeper/guardian resume
+  // keeps counting forward instead of restarting at zero (which would
+  // make the client's version diff see no movement on the next write).
+  if (typeof progress.filesVersion === "number" && Number.isFinite(progress.filesVersion)) {
+    filesVersion = progress.filesVersion;
+  }
 
   const timeline: string[] = opts.resumeTimeline?.length
     ? [...opts.resumeTimeline.slice(-80), "▶ Resumed — continuing where it left off"]
@@ -664,6 +681,7 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
     // Persist the facts the done/left summaries read (tasks are set on
     // data-tasks events; files/summary facts are drain locals).
     progress.filesTouched = [...filesTouched].slice(0, 50);
+    progress.filesVersion = filesVersion;
     progress.summaryFiles = summaryFiles;
     progress.summaryCommands = summaryCommands;
     if (lastSummary) progress.lastSummary = lastSummary;
@@ -1120,6 +1138,11 @@ The previous attempt failed because every AI provider was temporarily out of cap
             // counts and the tasks-done finish all see them.
             for (const f of (lastSummary.projectFiles as Array<{ path?: unknown }>) ?? []) {
               if (typeof f?.path === "string" && f.path && filesTouched.size < 50) {
+                // New path only: the summary lists every file each round,
+                // so counting all of them would inflate the counter with
+                // no new write. Re-writes via write_file are caught by the
+                // tool-input handler below (it sees every call).
+                if (!filesTouched.has(f.path)) filesVersion += 1;
                 filesTouched.add(f.path);
               }
             }
@@ -1216,7 +1239,14 @@ The previous attempt failed because every AI provider was temporarily out of cap
             roundToolCalls += 1;
             if (evt.toolName === "write_file" || evt.toolName === "apply_patch") {
               const p = (evt.input as { path?: unknown } | undefined)?.path;
-              if (typeof p === "string" && p && filesTouched.size < 50) filesTouched.add(p);
+              if (typeof p === "string" && p) {
+                // Every write counts, not just a new path: a chunked
+                // index.html rewrite is a fresh write of an old path, and
+                // the preview must refresh for it (the counter is what
+                // the client diffs — the path set alone never grows).
+                filesVersion += 1;
+                if (filesTouched.size < 50) filesTouched.add(p);
+              }
             }
             const e = evt as { toolCallId?: string; toolName?: string };
             if (e.toolCallId && e.toolName) toolCallNames.set(e.toolCallId, e.toolName);
@@ -1466,6 +1496,7 @@ The previous attempt failed for a temporary reason (the AI service was busy or t
   clearInterval(hb);
   // Fresh facts for the terminal writes (the last flush may predate them).
   progress.filesTouched = [...filesTouched].slice(0, 50);
+  progress.filesVersion = filesVersion;
   progress.summaryFiles = summaryFiles;
   progress.summaryCommands = summaryCommands;
   if (lastSummary) progress.lastSummary = lastSummary;

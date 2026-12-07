@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { reportWatcherError } from "@/lib/watcher.functions";
 import { sanitizeUserText } from "@/lib/ai-errors";
 import { authFetch, rememberToken } from "@/lib/auth-fetch";
-import { newlyTouchedFiles } from "@/lib/agent-message-parts";
+import { filesVersionChanged, newlyTouchedFiles } from "@/lib/agent-message-parts";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type AnyPart = any;
@@ -252,6 +252,11 @@ export function useBackgroundChat(opts: {
   // Last filesTouched snapshot seen by pollOnce, so a file written mid-run
   // fires onFilesTouched exactly once per new path.
   const filesTouchedRef = useRef<string[]>([]);
+  // Last filesVersion seen by pollOnce. The drain bumps this counter on
+  // EVERY file write — including a rewrite of a path already in the set —
+  // so the preview refreshes for chunked rewrites of the same file, which
+  // the path diff above can never see.
+  const filesVersionRef = useRef<number>(0);
   const onFilesTouchedRef = useRef(onFilesTouched);
   onFilesTouchedRef.current = onFilesTouched;
 
@@ -436,12 +441,23 @@ export function useBackgroundChat(opts: {
     // it every 2s. A new path means preview_html was just saved — tell the
     // workspace to refetch the project row so the Preview tab renders the
     // file while the run is still live, instead of waiting for run end.
+    // A rewrite of the SAME file never adds a path, so the path diff alone
+    // leaves the preview stuck at the first chunk (a bare shell, blank
+    // white) for a run that builds index.html in pieces. The drain also
+    // bumps progress.filesVersion on every write; a forward move there
+    // refreshes too, so each chunk lands in the preview.
     const touched = newlyTouchedFiles(filesTouchedRef.current, progress.filesTouched);
+    const versionBumped = filesVersionChanged(filesVersionRef.current, progress.filesVersion);
     if (touched.length) {
       filesTouchedRef.current = [
         ...filesTouchedRef.current,
         ...touched,
       ];
+    }
+    if (typeof progress.filesVersion === "number" && Number.isFinite(progress.filesVersion)) {
+      filesVersionRef.current = progress.filesVersion;
+    }
+    if (touched.length || versionBumped) {
       onFilesTouchedRef.current?.();
     }
     setRun((prev) =>
@@ -470,7 +486,10 @@ export function useBackgroundChat(opts: {
       renderProgress(["▶ Agent started — working in background"]);
       // A new run starts with an empty file set: reset the touched
       // snapshot so files this run re-writes still fire onFilesTouched.
+      // Reset the write counter baseline too, so the first write of the
+      // new run (version 1 > 0) refreshes the preview.
       filesTouchedRef.current = [];
+      filesVersionRef.current = 0;
       stopPolling();
       pollTimer.current = window.setInterval(() => {
         void pollOnce();

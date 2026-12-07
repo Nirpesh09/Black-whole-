@@ -74,6 +74,28 @@ export function newlyTouchedFiles(
 }
 
 /**
+ * True when the drain's file-write counter moved forward since the previous
+ * poll. The counter (progress.filesVersion) increments on EVERY file write
+ * the drain observes — not just on a new path — so it catches the case
+ * newlyTouchedFiles cannot see: a run that rewrites the SAME file in
+ * chunks. The Normal Agent builds index.html that way (write_file chunks
+ * +58, +116, +82, then +1/−1 patches), so the path set never grows after
+ * the first chunk and the preview refresh fired exactly once — for the
+ * first chunk, a bare shell that renders blank white — while the finished
+ * page sat in the database (2026-12-07 Max live test: preview blank until
+ * the workspace was reloaded, which re-fetched the final preview_html).
+ * Only forward movement counts: a stale/older value (a poll that arrived
+ * out of order) never fires. A missing baseline fires when the counter is
+ * already past zero, so a resumed run refreshes the preview to its
+ * current content on the first poll.
+ */
+export function filesVersionChanged(prev: unknown, next: unknown): boolean {
+  if (typeof next !== "number" || !Number.isFinite(next)) return false;
+  if (typeof prev !== "number" || !Number.isFinite(prev)) return next > 0;
+  return next > prev;
+}
+
+/**
  * Parts of an ERRORED invocation's assistant message worth persisting to
  * history — the retry's evidence that work already happened.
  *
