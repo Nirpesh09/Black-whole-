@@ -104,3 +104,10 @@
 - [x] Exclude owner-only achievements at the server; signed-in non-owner shows 2/7 with no owner badge
 - [x] Read the saved active file set during publishing; persistent errors and explicit repair action verified without publishing
 - [ ] Verify live publish and read-back (blocked: no deployment or real project publishing performed)
+
+## Agent files, preview and domains (2026-12-07)
+- [ ] Let both agents write and manage coordinated batches of files in appropriate programming languages
+- [ ] Add refresh, restart and page navigation to the normal-agent website preview
+- [ ] Add an end-to-end custom-domain workflow for published user projects
+- [ ] Restore public creator profiles and SuperAgent page saving; resolve both Project Monitoring findings
+- [ ] Repair current preview checks and verify the main workflows

@@ -55,12 +55,17 @@ type ProfileQueryOutcome = {
  * view is tried first on every call, so once the migration runs this fallback is
  * never used again.
  */
-async function runPublicProfileQuery(
+export async function runPublicProfileQuery(
   client: ReturnType<typeof publicClient>,
   build: (rel: PublicProfilesBuilder) => unknown,
 ): Promise<PublicProfile[]> {
   const attempt = async (relation: "public_profiles" | "profiles") => {
-    const result = (await build(publicProfilesView(client, relation))) as ProfileQueryOutcome;
+    const built = build(publicProfilesView(client, relation)) as PublicProfilesBuilder;
+    // The public_profiles view already exposes only public rows and deliberately
+    // does not include is_public. Only the legacy base-table fallback needs (and
+    // is allowed) to apply that filter itself.
+    const query = relation === "profiles" ? built.eq("is_public", true) : built;
+    const result = (await query) as ProfileQueryOutcome;
     return result;
   };
 
@@ -126,8 +131,7 @@ export const searchProfiles = createServerFn({ method: "GET" })
     const profiles = await runPublicProfileQuery(supabase, (rel) => {
       let query = rel
         .select(PUBLIC_COLUMNS)
-        .eq("is_public", true)
-        .order("activity_streak", { ascending: false })
+                .order("activity_streak", { ascending: false })
         .limit(48);
       if (q)
         query = query.or(
@@ -170,8 +174,7 @@ export const getPublicProfile = createServerFn({ method: "GET" })
     const rows = await runPublicProfileQuery(supabase, (rel) =>
       rel
         .select(PUBLIC_COLUMNS)
-        .eq("is_public", true)
-        .ilike("username", data.username)
+                .ilike("username", data.username)
         .limit(1),
     );
 
