@@ -1,0 +1,223 @@
+// ---------------------------------------------------------------------------
+// Client-side navigation shim for published sites and the workspace preview.
+//
+// The complaint that started this: every click inside a generated site is a
+// full document reload, so the site feels like a set of disconnected pages
+// instead of one app. The serving layer injects this script into every
+// served page (see prepareHtml, and the preview route). It intercepts
+// same-site link clicks, fetches the target page, swaps the document in
+// place and moves the history — no reload, no re-download of the shared
+// CSS/JS (they come from the browser cache).
+//
+// Correctness rules (all of them are load-bearing):
+// - Scripts on the new page DO re-run: the swap re-creates every <script>
+//   in the new document (external ones with async=false, so data.js still
+//   runs before the page script that reads it). A naive innerHTML swap
+//   would leave the tutors page empty, because its cards are rendered by
+//   script on load.
+// - Pages that init on DOMContentLoaded get a synthetic DOMContentLoaded
+//   after the swap, so that pattern works too. Trade-off, stated plainly:
+//   listeners registered by the PREVIOUS page also fire again; a listener
+//   that only touches the DOM re-runs harmlessly on the new DOM, but a
+//   window-level listener (scroll, resize) added inside DOMContentLoaded
+//   is added a second time. Agent pages bind to the DOM, not the window,
+//   so this is the right trade.
+// - Back/forward work (popstate re-swaps from the cache, scroll restored;
+//   a fragment-only popstate never re-fetches the page).
+// - Any fetch/parse failure falls back to a normal full navigation — a
+//   failed swap never strands the visitor.
+// - Forms, external links, target=_blank, download links, fragment-only
+//   links and links marked data-bw-no-spa are NEVER intercepted.
+// - Hover prefetch (80ms, skipped on save-data) warms the cache, which is
+//   what makes the click feel instant.
+//
+// Browser-safe: no imports, no TypeScript syntax inside the script string
+// (it is injected verbatim into served HTML), no "</script" sequence.
+// ---------------------------------------------------------------------------
+
+/**
+ * The shim, as one plain-JS IIFE. Written as a template literal so the
+ * serving layer can inject it verbatim; it contains no backticks and no
+ * ${...} sequences, so nothing is interpolated.
+ */
+export const BW_NAV_SHIM_SCRIPT: string = `(function () {
+  if (window.__bwNav) return;
+  if (!window.fetch || !window.DOMParser || !window.history || !window.history.pushState) return;
+  window.__bwNav = 1;
+  var scriptEl = document.currentScript;
+  var baseEl = document.querySelector("base[data-bw-base]");
+  var SCOPE = (scriptEl && scriptEl.getAttribute("data-bw-nav-scope")) ||
+    (baseEl && baseEl.getAttribute("data-bw-base")) || "/";
+  var cache = new Map();
+  var inflight = new Map();
+  var MAX_CACHE = 12;
+  // Path+search of the document currently shown (no hash). The popstate
+  // handler compares against this so a fragment-only move never re-fetches.
+  var currentPath = location.pathname + location.search;
+  var NON_HTML_EXT = /\\.(css|js|mjs|json|svg|png|jpe?g|gif|webp|avif|ico|woff2?|ttf|otf|mp4|webm|pdf|zip|txt|xml|map)$/i;
+
+  function inScope(url) {
+    return url.origin === location.origin && url.pathname.indexOf(SCOPE) === 0;
+  }
+
+  function shouldIntercept(a, ev) {
+    if (ev.defaultPrevented) return null;
+    if (typeof ev.button === "number" && ev.button !== 0) return null;
+    if (ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return null;
+    var href = a.getAttribute("href");
+    if (!href || href.charAt(0) === "#") return null;
+    if (a.hasAttribute("download")) return null;
+    var target = a.getAttribute("target");
+    if (target && target !== "_self") return null;
+    if (a.hasAttribute("data-bw-no-spa")) return null;
+    var url;
+    try { url = new URL(href, location.href); } catch (e) { return null; }
+    if (url.protocol !== "http:" && url.protocol !== "https:") return null;
+    if (url.origin !== location.origin) return null;
+    if (!inScope(url)) return null;
+    if (NON_HTML_EXT.test(url.pathname)) return null;
+    if (url.pathname === location.pathname && url.search === location.search) return null;
+    return url;
+  }
+
+  function parse(text) {
+    var doc = new DOMParser().parseFromString(text, "text/html");
+    if (!doc || !doc.body) throw new Error("no body");
+    return doc;
+  }
+
+  function load(url) {
+    var key = url.href;
+    var hit = cache.get(key);
+    if (hit) return Promise.resolve({ url: hit.url, text: hit.text, doc: parse(hit.text) });
+    var p = inflight.get(key);
+    if (p) return p;
+    p = fetch(url.href, { credentials: "same-origin", headers: { accept: "text/html" } })
+      .then(function (res) {
+        if (!res.ok) throw new Error("http " + res.status);
+        var type = res.headers.get("content-type") || "";
+        if (type && type.indexOf("text/html") === -1) throw new Error("not html");
+        return res.text().then(function (text) { return { url: res.url || url.href, text: text }; });
+      })
+      .then(function (r) {
+        if (cache.size >= MAX_CACHE) { var first = cache.keys().next().value; cache.delete(first); }
+        cache.set(key, { url: r.url, text: r.text });
+        return { url: r.url, text: r.text, doc: parse(r.text) };
+      });
+    inflight.set(key, p);
+    p.then(function () { inflight.delete(key); }, function () { inflight.delete(key); });
+    return p;
+  }
+
+  function runScripts(root) {
+    var scripts = root.querySelectorAll("script");
+    for (var i = 0; i < scripts.length; i++) {
+      var old = scripts[i];
+      if (old.hasAttribute("data-bw-nav")) continue;
+      var fresh = document.createElement("script");
+      for (var j = 0; j < old.attributes.length; j++) {
+        var at = old.attributes[j];
+        fresh.setAttribute(at.name, at.value);
+      }
+      if (old.src) { fresh.async = false; }
+      else { fresh.textContent = old.textContent; }
+      if (old.parentNode) old.parentNode.replaceChild(fresh, old);
+    }
+  }
+
+  function swap(entry) {
+    var doc = entry.doc;
+    document.title = doc.title || document.title;
+    document.head.innerHTML = doc.head.innerHTML;
+    runScripts(document.head);
+    document.body.innerHTML = doc.body.innerHTML;
+    runScripts(document.body);
+    try { document.dispatchEvent(new Event("DOMContentLoaded")); } catch (e) {}
+    try { document.dispatchEvent(new CustomEvent("bw:navigated", { detail: { url: entry.url } })); } catch (e) {}
+  }
+
+  function afterSwap(url) {
+    if (url.hash) {
+      var id = url.hash.slice(1);
+      var el = null;
+      try { el = id && document.getElementById(decodeURIComponent(id)); } catch (e) {}
+      if (el) { el.scrollIntoView(); return; }
+    }
+    window.scrollTo(0, 0);
+  }
+
+  function navigate(url, push) {
+    return load(url).then(function (entry) {
+      if (push) {
+        try { history.replaceState({ y: window.scrollY || 0 }, ""); } catch (e) {}
+      }
+      swap(entry);
+      currentPath = url.pathname + url.search;
+      if (push) {
+        // Keep the requested fragment in the address bar: fetch strips it
+        // from the response URL, but the visitor asked for #list.
+        var pushUrl = entry.url;
+        if (url.hash && pushUrl.indexOf("#") === -1) pushUrl += url.hash;
+        try { history.pushState({ y: 0 }, "", pushUrl); } catch (e) {}
+      }
+      afterSwap(url);
+    });
+  }
+
+  document.addEventListener("click", function (ev) {
+    var a = ev.target && ev.target.closest ? ev.target.closest("a[href]") : null;
+    if (!a) return;
+    var url = shouldIntercept(a, ev);
+    if (!url) return;
+    ev.preventDefault();
+    var href = url.href;
+    navigate(url, true).catch(function () { window.location.href = href; });
+  });
+
+  window.addEventListener("popstate", function (ev) {
+    var url;
+    try { url = new URL(location.href); } catch (e) { return; }
+    if (!inScope(url) || NON_HTML_EXT.test(url.pathname)) return;
+    // A popstate whose path+search did not change is a fragment-only move
+    // (hash change, e.g. a #top click the browser handled itself): there is
+    // nothing to swap, and fetching the same page again would needlessly
+    // re-run its scripts. The browser already scrolled to the fragment.
+    if (url.pathname + url.search === currentPath) return;
+    navigate(url, false).then(function () {
+      var y = ev.state && typeof ev.state.y === "number" ? ev.state.y : 0;
+      window.scrollTo(0, y);
+    }).catch(function () { window.location.reload(); });
+  });
+
+  document.addEventListener("mouseover", function (ev) {
+    var a = ev.target && ev.target.closest ? ev.target.closest("a[href]") : null;
+    if (!a) return;
+    var url = shouldIntercept(a, { button: 0, metaKey: false, ctrlKey: false, shiftKey: false, altKey: false, defaultPrevented: false });
+    if (!url) return;
+    if (cache.has(url.href) || inflight.has(url.href)) return;
+    if (navigator.connection && navigator.connection.saveData) return;
+    setTimeout(function () {
+      if (cache.has(url.href) || inflight.has(url.href)) return;
+      load(url).catch(function () {});
+    }, 80);
+  });
+
+  try { history.replaceState({ y: window.scrollY || 0 }, ""); } catch (e) {}
+})();`;
+
+/**
+ * Inject the nav shim into a served HTML document, just before </body>
+ * (appended at the end when the document has no body close tag).
+ * Idempotent: a document that already carries the shim is returned
+ * unchanged. `scope` is the URL prefix navigation stays inside
+ * ("/p/<slug>/" for a published site, "/api/preview/<id>" for the
+ * workspace preview).
+ */
+export function injectNavShim(html: string, scope: string): string {
+  if (html.includes("data-bw-nav")) return html;
+  const safeScope = scope.replace(/"/g, "&quot;");
+  const tag = `<script data-bw-nav data-bw-nav-scope="${safeScope}">\n${BW_NAV_SHIM_SCRIPT}\n</script>`;
+  const close = html.search(/<\/body\s*>/i);
+  if (close >= 0) return html.slice(0, close) + tag + html.slice(close);
+  return html + tag;
+}

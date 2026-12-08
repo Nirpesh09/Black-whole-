@@ -82,12 +82,29 @@ export type PreviewPageUrlOpts = {
 
 /** Absolute preview URL for one page of the draft site. */
 export function buildPreviewPageUrl(opts: PreviewPageUrlOpts): string {
-  const page = opts.page.replace(/^\//, "");
+  const page = cleanPreviewPage(opts.page);
   const params =
     `u=${encodeURIComponent(opts.userId)}` +
     `&t=${encodeURIComponent(opts.token)}` +
-    `&page=${encodeURIComponent(page)}`;
+    (page ? `&page=${encodeURIComponent(page)}` : "");
   return `/api/preview/${opts.projectId}?${params}${opts.xray ? "&xray=1" : ""}`;
+}
+
+/**
+ * The ?page= value for a site path, in its clean form: a page is named by
+ * its route, never its file name — "/tutors.html" and "/pages/tutors.html"
+ * both become "tutors", "/guide/intro.html" becomes "guide/intro", and
+ * the home page becomes "" (no page param at all — the route serves the
+ * home page when ?page= is absent). Assets keep their file paths
+ * ("css/styles.css"). The 404 page is not a route and keeps its name.
+ */
+export function cleanPreviewPage(path: string): string {
+  const p = normalizePreviewPath(path);
+  if (/^\/404\.html?$/i.test(p)) return "404.html";
+  if (!/\.html?$/i.test(p)) return p.replace(/^\//, "");
+  const route = p.replace(/^\/pages\//, "/").replace(/\.html?$/i, "");
+  if (route === "/index" || route === "") return "";
+  return route.replace(/^\//, "");
 }
 
 export type RewritePreviewLinksOpts = Omit<PreviewPageUrlOpts, "page"> & {

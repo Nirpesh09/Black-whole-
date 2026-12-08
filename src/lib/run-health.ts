@@ -382,5 +382,5 @@ export function shouldApplyPendingStreamError(input: {
  * again.
  */
 export function emptyBuildContinueInstruction(): string {
-  return `IMPORTANT: the last round ended with ZERO files written — the project is still empty. Build the site NOW with build_website: it writes every file and saves each one to the project the moment it is generated, so a cut mid-build keeps the finished files instead of losing everything. Only if build_website already failed in this run (you saw its error telling you not to call it again), write the site yourself with write_file, one file per call (index.html first, then styles.css, then script.js). Do not mark your tasks done until the files exist.`;
+  return `IMPORTANT: the last round ended with ZERO files written — the project is still empty. Build the site NOW with build_website: it writes every file and saves each one to the project the moment it is generated, so a cut mid-build keeps the finished files instead of losing everything. Only if build_website already failed in this run (you saw its error telling you not to call it again), write the site yourself with write_file, one file per call (site.json first, then index.html, then css/styles.css, js/data.js and js/app.js, then the pages under pages/). Do not mark your tasks done until the files exist.`;
 }

@@ -25,7 +25,8 @@ import { injectPreviewErrorBridge } from "@/lib/preview-error-bridge";
 import { assembleHtml, type GeneratedFile } from "@/lib/cosmic-agent.server";
 import { savedSiteFiles } from "@/lib/saved-site-files";
 import { contentTypeFor, normalizeSitePath, pickFile } from "@/lib/site-platform.server";
-import { rewriteCssUrls, rewritePreviewLinks } from "@/lib/preview-links";
+import { cleanPreviewPage, rewriteCssUrls, rewritePreviewLinks } from "@/lib/preview-links";
+import { injectNavShim } from "@/lib/site-nav-shim";
 
 export const Route = createFileRoute("/api/preview/$projectId")({
   server: {
@@ -97,13 +98,31 @@ export const Route = createFileRoute("/api/preview/$projectId")({
 
         if (pageParam) {
           const files = await loadDraftFiles();
+          // Canonical clean ?page=: ?page=tutors.html (or pages/tutors.html)
+          // redirects to ?page=tutors, so a pasted or bookmarked .html
+          // address lands on the clean name. Only when the clean target
+          // resolves to a real file — otherwise the 404 below applies.
+          const cleanPage = cleanPreviewPage(`/${pageParam}`);
+          const pageKey = pageParam.replace(/^\//, "");
+          if (cleanPage !== pageKey && pickFile(files, `/${cleanPage || "index.html"}`) !== null) {
+            const redirect = new URL(url);
+            if (cleanPage) redirect.searchParams.set("page", cleanPage);
+            else redirect.searchParams.delete("page");
+            return new Response(null, {
+              status: 302,
+              headers: { location: redirect.toString(), "cache-control": "no-store" },
+            });
+          }
           const content = pickFile(files, `/${pageParam}`);
           if (content === null) {
             const notFound = pickFile(files, "/404.html");
             if (notFound) {
               return new Response(
                 withPreviewChrome(
-                  rewritePreviewLinks(notFound, { ...linkOpts, currentPage: "/404.html" }),
+                  injectNavShim(
+                    rewritePreviewLinks(notFound, { ...linkOpts, currentPage: "/404.html" }),
+                    `/api/preview/${projectId}`,
+                  ),
                 ),
                 { status: 404, headers: previewHeaders("text/html; charset=utf-8") },
               );
@@ -126,7 +145,10 @@ export const Route = createFileRoute("/api/preview/$projectId")({
           }
           return new Response(
             withPreviewChrome(
-              rewritePreviewLinks(content, { ...linkOpts, currentPage: resolvedPath }),
+              injectNavShim(
+                rewritePreviewLinks(content, { ...linkOpts, currentPage: resolvedPath }),
+                `/api/preview/${projectId}`,
+              ),
             ),
             { status: 200, headers: previewHeaders("text/html; charset=utf-8") },
           );
@@ -168,9 +190,11 @@ export const Route = createFileRoute("/api/preview/$projectId")({
         // the workspace so the agent can fix them. Published sites never get it.
         // Links are rewritten first so inner navigation keeps the token and
         // names the target page (?page=...) instead of dropping both and
-        // landing the iframe on a bare "Bad request".
+        // landing the iframe on a bare "Bad request". The nav shim is
+        // injected after the rewrite, so preview clicks swap pages without
+        // a full reload exactly like published sites.
         const rewritten = rewritePreviewLinks(rawHtml, { ...linkOpts, currentPage: "/index.html" });
-        const html = withPreviewChrome(rewritten);
+        const html = withPreviewChrome(injectNavShim(rewritten, `/api/preview/${projectId}`));
 
         return new Response(html, {
           status: 200,

@@ -3,6 +3,7 @@
 // unlock) without touching the React app.
 
 import {
+  canonicalRouteFor,
   contentTypeFor,
   escapeHtml,
   extOf,
@@ -14,6 +15,7 @@ import {
   prepareHtml,
   recordSubmission,
   resolveSite,
+  resolveSiteFile,
   siteCookieValue,
 } from "./site-platform.server";
 
@@ -57,6 +59,33 @@ export function slashRedirectFor(route: Route, url: URL): string | null {
   if (route.path !== "/") return null;
   if (url.pathname.endsWith("/")) return null;
   return `${route.base}${url.search}`;
+}
+
+/**
+ * Canonical clean URL for a .html address.
+ *
+ * A visitor (or a bookmark, or an old link) can still land on
+ * /p/<slug>/tutors.html — or on the file's own path, /p/<slug>/pages/tutors.html.
+ * The address bar must show the route name instead, so the .html form
+ * redirects to the clean route: /p/<slug>/tutors, /p/<slug>/ for
+ * index.html. The query string is preserved. Only when the clean route
+ * resolves to a real file — a .html URL with nothing behind it falls
+ * through to the SPA fallback / 404 below instead of redirecting to a
+ * dead clean address. The 404 page itself has no route and never redirects.
+ */
+export function htmlRedirectFor(
+  route: Route,
+  url: URL,
+  files: Record<string, string>,
+): string | null {
+  const inner = route.path;
+  if (!/\.html?$/i.test(inner)) return null;
+  const resolved = resolveSiteFile(files, "/index.html", inner);
+  if (!resolved) return null;
+  const clean = canonicalRouteFor(resolved.file);
+  if (!clean) return null;
+  const target = clean === "/" ? route.base : `${route.base.replace(/\/$/, "")}${clean}`;
+  return `${target}${url.search}`;
 }
 
 export function routeFor(url: URL, host: string): Route | null {
@@ -225,6 +254,19 @@ export async function handleSiteRequest(request: Request): Promise<Response | nu
       });
     }
 
+    // Canonical clean URL for a .html address: /p/<slug>/tutors.html (or a
+    // pasted /pages/tutors.html) redirects to /p/<slug>/tutors, so the
+    // address bar shows the route name, never a file name. Only when the
+    // clean route resolves to a real file — a .html URL with no file
+    // behind it falls through to the SPA fallback / 404 below.
+    const htmlTarget = htmlRedirectFor(route, url, site.files);
+    if (htmlTarget) {
+      return new Response(null, {
+        status: 301,
+        headers: { location: htmlTarget },
+      });
+    }
+
     const filePath = route.path;
     const content = pickFile(site.files, filePath === "/__bw/submit" ? "/" : filePath);
 
@@ -233,12 +275,12 @@ export async function handleSiteRequest(request: Request): Promise<Response | nu
       const index = pickFile(site.files, "/");
       if (index !== null && /\.html?$/i.test(Object.keys(site.files).find((p) => site.files[p] === index) ?? "")) {
         const indexPath = Object.keys(site.files).find((p) => site.files[p] === index) ?? "/index.html";
-        const body = prepareHtml(index, { base, slug: site.slug, filePath: indexPath });
+        const body = prepareHtml(index, { base, slug: site.slug, filePath: indexPath, files: site.files });
         return html(body, 200, { "cache-control": "no-store" });
       }
       const notFound = pickFile(site.files, "/404.html");
       if (notFound) {
-        return html(prepareHtml(notFound, { base, slug: site.slug, filePath: "/404.html" }), 404);
+        return html(prepareHtml(notFound, { base, slug: site.slug, filePath: "/404.html", files: site.files }), 404);
       }
       return html(notFoundHtml(site.name, base), 404, { "cache-control": "no-store" });
     }
@@ -263,6 +305,7 @@ export async function handleSiteRequest(request: Request): Promise<Response | nu
       base,
       slug: site.slug,
       filePath: resolvedPath,
+      files: site.files,
     });
 
     const seoHeaders: Record<string, string> = {

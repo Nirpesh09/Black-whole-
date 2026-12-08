@@ -17,6 +17,7 @@
 import { createHmac } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/integrations/supabase/types";
+import { injectNavShim } from "./site-nav-shim";
 
 // Typed against the generated schema so every query is checked.
 type Admin = SupabaseClient<Database>;
@@ -227,22 +228,113 @@ export async function loadSite(projectId: string): Promise<SiteRecord | null> {
   };
 }
 
-/** Directory-ish resolution: /about → about.html, about/index.html, /about/. */
-export function pickFile(files: Record<string, string>, rawPath: string): string | null {
+/**
+ * Candidate file paths for a URL path, in resolution order. Flat files win
+ * (an existing /tutors.html beats /pages/tutors.html), then directory
+ * indexes, then the organised layout: pages live under pages/ (see
+ * PREMIUM_BUILD_RULES in agent-brain.server.ts), so /tutors also resolves
+ * to /pages/tutors.html and /guide/intro to /pages/guide/intro.html.
+ * Shared by pickFile (serving) and resolveSiteFile (link checking and
+ * rewriting) so both agree on what a URL means.
+ */
+export function fileCandidates(rawPath: string): string[] {
   const path = normalizeSitePath(rawPath);
-  const candidates: string[] = [];
   const clean = path === "/" ? "" : path;
   const noSlash = clean.replace(/\/$/, "");
-  if (clean === "") candidates.push("/index.html");
-  else {
-    if (extOf(clean)) candidates.push(clean);
-    candidates.push(`${noSlash}.html`, `${noSlash}/index.html`, `${clean}index.html`, clean);
-  }
-  for (const c of candidates) {
+  if (clean === "") return ["/index.html"];
+  // The extensionless stem, so a ".html" lookup also finds the file under
+  // pages/ (e.g. /tutors.html -> /pages/tutors.html, not
+  // /pages/tutors.html.html).
+  const stem = clean.replace(/\.(html?|htm)$/i, "");
+  const candidates: string[] = [];
+  if (extOf(clean)) candidates.push(clean);
+  candidates.push(
+    `${noSlash}.html`,
+    `${noSlash}/index.html`,
+    `${clean}index.html`,
+    clean,
+    `/pages${stem}.html`,
+    `/pages${stem}/index.html`,
+  );
+  return candidates;
+}
+
+/** Directory-ish resolution: /about → about.html, about/index.html, /about/, pages/about.html. */
+export function pickFile(files: Record<string, string>, rawPath: string): string | null {
+  for (const c of fileCandidates(rawPath)) {
     const hit = files[c] ?? files[c.toLowerCase()];
     if (typeof hit === "string") return hit;
   }
   return null;
+}
+
+export type ResolvedSiteLink = { file: string; query: string; hash: string };
+
+function isExternalOrSpecialLink(raw: string): boolean {
+  if (!raw) return true;
+  // Absolute URL with a scheme (http:, https:, data:, mailto:, tel:,
+  // javascript:), protocol-relative (//host/...) or fragment-only.
+  if (/^[a-z][a-z0-9+.-]*:/i.test(raw)) return true;
+  if (raw.startsWith("//") || raw.startsWith("#")) return true;
+  return false;
+}
+
+/**
+ * Resolve a link found in a site page to the file it points at.
+ * currentFile is the page the link lives on ("/index.html",
+ * "/pages/tutors.html"). Returns null for links that must not be
+ * rewritten (external URLs, fragments, data:/mailto:/javascript:, empty)
+ * and for links with no file in the set. The query string and fragment
+ * are preserved — a subject filter (tutors.html?subject=Mathematics)
+ * keeps working on the clean URL.
+ */
+export function resolveSiteFile(
+  files: Record<string, string>,
+  currentFile: string,
+  href: string,
+): ResolvedSiteLink | null {
+  const raw = (href ?? "").trim();
+  if (isExternalOrSpecialLink(raw)) return null;
+  let rest = raw;
+  let hash = "";
+  const hashIndex = rest.indexOf("#");
+  if (hashIndex >= 0) {
+    hash = rest.slice(hashIndex);
+    rest = rest.slice(0, hashIndex);
+  }
+  let query = "";
+  const queryIndex = rest.indexOf("?");
+  if (queryIndex >= 0) {
+    query = rest.slice(queryIndex);
+    rest = rest.slice(0, queryIndex);
+  }
+  if (!rest) return null;
+  const dir = currentFile.slice(0, currentFile.lastIndexOf("/") + 1);
+  const target = rest.startsWith("/") ? rest : normalizeSitePath(`${dir}${rest}`);
+  for (const c of fileCandidates(target)) {
+    const hit = files[c] ?? files[c.toLowerCase()];
+    if (typeof hit === "string") {
+      const file =
+        Object.keys(files).find((p) => p === c || p.toLowerCase() === c.toLowerCase()) ?? c;
+      return { file, query, hash };
+    }
+  }
+  return null;
+}
+
+/**
+ * The clean route a file is served at: /index.html → "/", /tutors.html →
+ * "/tutors", /pages/tutors.html → "/tutors", /pages/guide/intro.html →
+ * "/guide/intro". Non-HTML files and the 404 page have no route (null).
+ * This is what the address bar shows — a route name, never a file name.
+ */
+export function canonicalRouteFor(filePath: string): string | null {
+  const path = normalizeSitePath(filePath);
+  if (!/\.html?$/i.test(path)) return null;
+  const route = path.replace(/^\/pages\//, "/").replace(/\.html?$/i, "");
+  if (route === "/index" || route === "") return "/";
+  if (route === "/404") return null;
+  return route;
 }
 
 /**
@@ -253,7 +345,21 @@ export function pickFile(files: Record<string, string>, rawPath: string): string
  */
 export function prepareHtml(
   html: string,
-  opts: { base: string; slug: string; filePath: string; isPasswordGate?: boolean; siteName?: string },
+  opts: {
+    base: string;
+    slug: string;
+    filePath: string;
+    isPasswordGate?: boolean;
+    siteName?: string;
+    /**
+     * The site's file set (paths → content, or just paths). When given,
+     * page links are rewritten to clean routes and relative asset URLs
+     * are resolved against the page's file directory — see below. The
+     * request handler always passes it; without it the old behaviour
+     * (root-relative prefixing only) applies.
+     */
+    files?: Record<string, string> | string[];
+  },
 ): string {
   let out = html;
   if (!opts.isPasswordGate) {
@@ -272,6 +378,63 @@ export function prepareHtml(
     );
   }
 
+  if (opts.files && !opts.isPasswordGate) {
+    const fileMap: Record<string, string> = Array.isArray(opts.files)
+      ? Object.fromEntries(opts.files.map((p) => [p, ""]))
+      : opts.files;
+    const baseNoSlash = opts.base.replace(/\/$/, "");
+    // 1. Page links become clean routes: href="tutors.html" (or
+    // "pages/tutors.html", "/tutors.html") in any page → href="<base>tutors",
+    // so the address bar shows the route name, never a file name. Query
+    // strings and fragments survive (tutors.html?subject=Mathematics →
+    // /tutors?subject=Mathematics). Links to files outside the set, and
+    // links to assets, are left for the passes below.
+    out = out.replace(/<a\b([^>]*)>/gi, (match, attrs: string) => {
+      const hrefMatch = /(\shref\s*=\s*)(["'])([^"']*)\2/i.exec(attrs);
+      if (!hrefMatch) return match;
+      const resolved = resolveSiteFile(fileMap, opts.filePath, hrefMatch[3] ?? "");
+      if (!resolved) return match;
+      const route = canonicalRouteFor(resolved.file);
+      if (!route) return match;
+      const clean = route === "/" ? opts.base : `${baseNoSlash}${route}`;
+      const next = `${clean}${resolved.query}${resolved.hash}`;
+      return match.replace(
+        hrefMatch[0],
+        `${hrefMatch[1]}${hrefMatch[2]}${next}${hrefMatch[2]}`,
+      );
+    });
+    // 2. Relative asset URLs resolve against the PAGE's file directory, not
+    // the clean URL the page is served at: a page at /guide/intro has its
+    // files under pages/guide/, so a relative "css/styles.css" would
+    // otherwise resolve to /guide/css/styles.css and 404. Rewrite them to
+    // base-absolute file paths. <a> links are excluded — they were cleaned
+    // above, and a relative <a> pointing at no file is a broken link the
+    // publish check refuses to ship.
+    const ASSET_TAGS = "(?:link|img|script|source|video|audio|iframe|embed|track|input)";
+    out = out.replace(
+      new RegExp(`<(${ASSET_TAGS})\\b([^>]*)>`, "gi"),
+      (tagMatch, tagName: string, attrs: string) => {
+        const rewritten = attrs.replace(
+          /(\s(?:href|src|poster|data-src)=)(["'])([^"']*)\2/gi,
+          (m, prefix: string, quote: string, value: string) => {
+            if (
+              !value ||
+              value.startsWith("/") ||
+              value.startsWith("#") ||
+              value.startsWith("//") ||
+              /^[a-z][a-z0-9+.-]*:/i.test(value)
+            )
+              return m;
+            const resolved = resolveSiteFile(fileMap, opts.filePath, value);
+            if (!resolved) return m;
+            return `${prefix}${quote}${baseNoSlash}${resolved.file}${resolved.query}${resolved.hash}${quote}`;
+          },
+        );
+        return `<${tagName}${rewritten}>`;
+      },
+    );
+  }
+
   // Prefix root-relative URLs. Skip protocol-relative, hashes, data:, and the
   // platform handler we just wrote (it already carries the base).
   const isInternal = (url: string) =>
@@ -281,14 +444,33 @@ export function prepareHtml(
     (m, attr: string, quote: string, url: string) =>
       isInternal(url) ? `${attr}${quote}${opts.base.replace(/\/$/, "")}${url}${quote}` : m,
   );
-  // srcset needs each candidate rewritten.
+  // srcset needs each candidate rewritten: root-relative as before, plus
+  // relative ones resolved against the page's file directory (same reason
+  // as the asset pass above) when the file set is known.
   out = out.replace(/(\ssrcset=)(["'])([^"']+)\2/gi, (m, attr: string, quote: string, list: string) => {
     const rewritten = list
       .split(",")
       .map((part) => {
         const [url, ...rest] = part.trim().split(/\s+/);
         if (!url) return part;
-        const next = isInternal(url) ? `${opts.base.replace(/\/$/, "")}${url}` : url;
+        let next = url;
+        if (isInternal(url)) {
+          next = `${opts.base.replace(/\/$/, "")}${url}`;
+        } else if (
+          opts.files &&
+          !opts.isPasswordGate &&
+          !url.startsWith("#") &&
+          !url.startsWith("//") &&
+          !/^[a-z][a-z0-9+.-]*:/i.test(url)
+        ) {
+          const fileMap: Record<string, string> = Array.isArray(opts.files)
+            ? Object.fromEntries(opts.files.map((p) => [p, ""]))
+            : opts.files;
+          const resolved = resolveSiteFile(fileMap, opts.filePath, url);
+          if (resolved) {
+            next = `${opts.base.replace(/\/$/, "")}${resolved.file}${resolved.query}${resolved.hash}`;
+          }
+        }
         return [next, ...rest].join(" ");
       })
       .join(", ");
@@ -336,6 +518,13 @@ export function prepareHtml(
 })();
 </script></body>`,
     );
+  }
+
+  // Client-side navigation: clicking a link inside the site swaps the page
+  // without a full reload (see site-nav-shim.ts). Every served page except
+  // the password gate gets it — the gate has no navigation of its own.
+  if (!opts.isPasswordGate) {
+    out = injectNavShim(out, opts.base);
   }
   return out;
 }
@@ -527,16 +716,21 @@ export function verifySiteLinks(files: Record<string, string>): LinkIssue[] {
         }
         continue;
       }
-      if (/^(https?:)?\/\//i.test(target) || target.startsWith("/")) continue;
-      // Relative link: resolve against the file's directory.
-      const dir = file.replace(/\/[^/]*$/, "/");
-      const resolved = normalizeSitePath(dir + target.split("?")[0].split("#")[0]);
-      if (!(resolved in files)) {
-        const alt = `${resolved.replace(/\/$/, "")}.html`;
-        const dirIndex = `${resolved.replace(/\/$/, "")}/index.html`;
-        if (!(alt in files) && !(dirIndex in files)) {
-          issues.push({ file, target, reason: "link points at a page that does not exist" });
-        }
+      if (/^(https?:)?\/\//i.test(target)) continue;
+      const attr = (m[1] ?? "href").toLowerCase();
+      // Root-relative page links are verified against the site root (a clean
+      // "/tutors" must resolve to a file, exactly like "tutors.html"). Form
+      // actions are exempt: data-bw-form actions are rewritten to the
+      // platform submit handler at serve time, so their written value
+      // ("/thanks") is never a real address.
+      if (target.startsWith("/")) {
+        if (attr === "action") continue;
+      }
+      // Resolve against the file's directory: "tutors", "tutors.html" and
+      // "pages/tutors.html" all count when the file exists, flat or under
+      // pages/ (see resolveSiteFile).
+      if (!resolveSiteFile(files, file, target)) {
+        issues.push({ file, target, reason: "link points at a page that does not exist" });
       }
     }
 

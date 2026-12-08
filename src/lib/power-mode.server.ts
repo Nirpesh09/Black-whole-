@@ -14,7 +14,7 @@ const REFINE_SYSTEM = `You are Codestral, a senior front-end engineer doing a fi
 Rules:
 - Fix real defects only: broken or missing relative links between files, invalid HTML/CSS/JS, unclosed tags, duplicated IDs, dead buttons, unused or undefined CSS variables, JS that references elements that do not exist, missing alt text, missing meta/OG tags, mobile overflow, and low-contrast text.
 - Keep the existing design direction, palette, copy and structure. Do not redesign.
-- Keep the same file set and file names. All CSS stays in styles.css, all JS in script.js.
+- Keep the same file set and file names. Do not move a file to a different folder: all CSS stays in css/styles.css, all JS in js/app.js, and shared data stays in js/data.js.
 - Return STRICT JSON only, no markdown fences, in this exact shape:
   {"notes":["short note", ...],"files":[{"path":"index.html","content":"..."}]}
 - Include in "files" ONLY the files you actually changed. Return an empty files array when the draft is already correct.`;

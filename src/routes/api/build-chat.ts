@@ -36,6 +36,7 @@ import {
   type IntentClass,
 } from "@/lib/agent-ai.server";
 import { browsePage, safeWebsiteUrl } from "@/lib/web-browse.server";
+import { verifyAssetsAndLinks } from "@/lib/verify-assets-links.server";
 import { validateImageBytes } from "@/lib/upload-validation.server";
 import { checkRateLimit, rateLimited, sweepRateLimitBuckets } from "@/lib/rate-limit";
 import { checkRateLimitShared } from "@/lib/rate-limit-shared.server";
@@ -180,62 +181,6 @@ function normaliseProjectPath(input: string): string {
     throw new Error(`Invalid project file path: ${input}`);
   }
   return path;
-}
-
-/**
- * Real verification pass: every external asset URL referenced by the generated
- * files is actually fetched, and every relative link is checked against the real
- * file set. Nothing here is simulated — a row only appears for a request we made.
- */
-async function verifyAssetsAndLinks(files: CodeFile[]): Promise<{
-  checked: number;
-  broken: { url: string; reason: string }[];
-}> {
-  const externals = new Set<string>();
-  const internals = new Set<string>();
-  const paths = new Set(files.map((f) => f.path));
-
-  for (const file of files) {
-    if (!/\.(html|css|js)$/i.test(file.path)) continue;
-    for (const m of file.content.matchAll(/(?:href|src)=["']([^"']+)["']/g)) {
-      const raw = m[1];
-      if (!raw || raw.startsWith("#") || raw.startsWith("data:") || raw.startsWith("mailto:"))
-        continue;
-      if (/^https?:\/\//i.test(raw)) externals.add(raw);
-      else internals.add(raw.split(/[?#]/)[0]!);
-    }
-  }
-
-  const broken: { url: string; reason: string }[] = [];
-  for (const rel of internals) {
-    const clean = rel.replace(/^\.\//, "");
-    if (!paths.has(clean)) broken.push({ url: rel, reason: "missing local file" });
-  }
-
-  const list = [...externals].slice(0, 12);
-  await Promise.all(
-    list.map(async (url) => {
-      try {
-        // SSRF guard: validate external asset URLs before fetching.
-        let safeUrl: string;
-        try {
-          safeUrl = (await safeWebsiteUrl(url)).toString();
-        } catch {
-          broken.push({ url, reason: "blocked URL" });
-          return;
-        }
-        const ctrl = new AbortController();
-        const t = setTimeout(() => ctrl.abort(), 6000);
-        const res = await fetch(safeUrl, { method: "GET", signal: ctrl.signal });
-        clearTimeout(t);
-        if (!res.ok) broken.push({ url, reason: `HTTP ${res.status}` });
-      } catch (e) {
-        broken.push({ url, reason: e instanceof Error ? e.message : "unreachable" });
-      }
-    }),
-  );
-
-  return { checked: list.length + internals.size, broken };
 }
 
 function textOf(m: UIMessage): string {
@@ -4012,7 +3957,7 @@ export const Route = createFileRoute("/api/build-chat")({
                   const projectFiles = await loadFiles();
                   if (open.length === 0 && projectFiles.length === 0) {
                     warnings.push(
-                      "The project still has NO files, so the build is not done. If build_website failed, do not end the run and do not mark tasks done: write the site yourself right now with write_file, one file per call (index.html, then styles.css, then script.js), then verify it.",
+                      "The project still has NO files, so the build is not done. If build_website failed, do not end the run and do not mark tasks done: write the site yourself right now with write_file, one file per call (site.json first, then index.html, then css/styles.css, js/data.js and js/app.js, then the pages under pages/), then verify it.",
                     );
                   }
                   if (projectFiles.length > 0) {
@@ -4440,7 +4385,7 @@ export const Route = createFileRoute("/api/build-chat")({
                   error: message,
                   phase: "build",
                 });
-                throw new Error(`Build failed — no files were written. ${message} Do not call build_website again in this run — write the site yourself with write_file, one file per call, starting with index.html, then styles.css, then script.js.`);
+                throw new Error(`Build failed — no files were written. ${message} Do not call build_website again in this run — write the site yourself with write_file, one file per call, starting with site.json, then index.html, then css/styles.css, js/data.js and js/app.js, then the pages under pages/.`);
               }
 
               emitStep({

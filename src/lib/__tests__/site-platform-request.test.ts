@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { routeFor, slashRedirectFor } from "../site-platform.request.server";
-import { contentTypeFor, pickFile, prepareHtml } from "../site-platform.server";
+import { htmlRedirectFor, routeFor, slashRedirectFor } from "../site-platform.request.server";
+import {
+  canonicalRouteFor,
+  contentTypeFor,
+  pickFile,
+  prepareHtml,
+  resolveSiteFile,
+} from "../site-platform.server";
 
 // Regression tests for the published multi-page bug (2026-12-07): published
 // sites served under /p/<slug> rendered as a single srcDoc iframe, so their
@@ -240,5 +246,222 @@ describe("prepareHtml — /p/ base rewriting", () => {
       filePath: "/index.html",
     });
     expect(formOut).toContain('action="/p/tutorsphere/__bw/submit?form=contact"');
+  });
+});
+
+describe("pickFile — pages/ layout", () => {
+  // Regression (2026-12-08): the agent wrote every page flat at the root
+  // with no folders and no shared context. New builds organise pages
+  // under pages/ — the server must resolve clean routes to those files.
+  const PAGES_FILES: Record<string, string> = {
+    "/index.html": "home",
+    "/pages/tutors.html": "tutors",
+    "/pages/guide/intro.html": "intro",
+    "/css/styles.css": "css",
+  };
+
+  it("resolves /tutors to /pages/tutors.html", () => {
+    expect(pickFile(PAGES_FILES, "/tutors")).toBe("tutors");
+    expect(pickFile(PAGES_FILES, "/guide/intro")).toBe("intro");
+  });
+
+  it("still prefers a flat file when both exist", () => {
+    const both = { ...PAGES_FILES, "/tutors.html": "flat tutors" };
+    expect(pickFile(both, "/tutors")).toBe("flat tutors");
+  });
+
+  it("resolves the file's own /pages/ path directly", () => {
+    expect(pickFile(PAGES_FILES, "/pages/tutors.html")).toBe("tutors");
+    expect(pickFile(PAGES_FILES, "/pages/guide/intro.html")).toBe("intro");
+  });
+});
+
+describe("canonicalRouteFor + resolveSiteFile", () => {
+  const FILES: Record<string, string> = {
+    "/index.html": "home",
+    "/tutors.html": "flat tutors",
+    "/pages/pricing.html": "pricing",
+    "/pages/guide/intro.html": "intro",
+    "/404.html": "nf",
+    "/css/styles.css": "css",
+    "/js/data.js": "data",
+  };
+
+  it("maps files to clean routes", () => {
+    expect(canonicalRouteFor("/index.html")).toBe("/");
+    expect(canonicalRouteFor("/tutors.html")).toBe("/tutors");
+    expect(canonicalRouteFor("/pages/pricing.html")).toBe("/pricing");
+    expect(canonicalRouteFor("/pages/guide/intro.html")).toBe("/guide/intro");
+    expect(canonicalRouteFor("/404.html")).toBeNull();
+    expect(canonicalRouteFor("/css/styles.css")).toBeNull();
+    expect(canonicalRouteFor("/js/data.js")).toBeNull();
+  });
+
+  it("resolves clean, .html and pages/ links to the same file", () => {
+    expect(resolveSiteFile(FILES, "/index.html", "tutors")).toEqual({
+      file: "/tutors.html",
+      query: "",
+      hash: "",
+    });
+    expect(resolveSiteFile(FILES, "/index.html", "tutors.html")).toEqual({
+      file: "/tutors.html",
+      query: "",
+      hash: "",
+    });
+    expect(resolveSiteFile(FILES, "/index.html", "/pricing")).toEqual({
+      file: "/pages/pricing.html",
+      query: "",
+      hash: "",
+    });
+    expect(resolveSiteFile(FILES, "/pages/guide/intro.html", "../pricing.html")).toEqual({
+      file: "/pages/pricing.html",
+      query: "",
+      hash: "",
+    });
+    expect(resolveSiteFile(FILES, "/index.html", "/")).toEqual({
+      file: "/index.html",
+      query: "",
+      hash: "",
+    });
+  });
+
+  it("preserves query and hash", () => {
+    expect(resolveSiteFile(FILES, "/index.html", "tutors?subject=Mathematics#list")).toEqual({
+      file: "/tutors.html",
+      query: "?subject=Mathematics",
+      hash: "#list",
+    });
+  });
+
+  it("returns null for external, fragment-only and missing links", () => {
+    expect(resolveSiteFile(FILES, "/index.html", "https://example.com/x")).toBeNull();
+    expect(resolveSiteFile(FILES, "/index.html", "#top")).toBeNull();
+    expect(resolveSiteFile(FILES, "/index.html", "mailto:a@b.com")).toBeNull();
+    expect(resolveSiteFile(FILES, "/index.html", "nope")).toBeNull();
+    expect(resolveSiteFile(FILES, "/index.html", "")).toBeNull();
+  });
+});
+
+describe("htmlRedirectFor — .html addresses redirect to clean routes", () => {
+  // Regression (2026-12-08): clicking "Find tutors" landed the address bar
+  // on /p/tutorsphere/tutors.html. A pasted or bookmarked .html address
+  // must land on the clean route instead.
+  const FILES: Record<string, string> = {
+    "/index.html": "home",
+    "/pages/tutors.html": "tutors",
+    "/pages/pricing.html": "pricing",
+    "/pages/guide/intro.html": "intro",
+    "/404.html": "nf",
+    "/css/styles.css": "css",
+  };
+
+  function redirect(pathname: string, host = APP_HOST) {
+    const r = route(pathname, host);
+    if (!r) return null;
+    return htmlRedirectFor(r, new URL(`https://${host}${pathname}`), FILES);
+  }
+
+  it("redirects /tutors.html to /tutors", () => {
+    expect(redirect("/p/tutorsphere/tutors.html")).toBe("/p/tutorsphere/tutors");
+    expect(redirect("/p/tutorsphere/pricing.html")).toBe("/p/tutorsphere/pricing");
+    expect(redirect("/p/tutorsphere/guide/intro.html")).toBe("/p/tutorsphere/guide/intro");
+  });
+
+  it("redirects the file's own /pages/ path to the clean route", () => {
+    expect(redirect("/p/tutorsphere/pages/tutors.html")).toBe("/p/tutorsphere/tutors");
+  });
+
+  it("redirects /index.html to the slashed root", () => {
+    expect(redirect("/p/tutorsphere/index.html")).toBe("/p/tutorsphere/");
+  });
+
+  it("preserves the query string", () => {
+    expect(redirect("/p/tutorsphere/tutors.html?subject=Mathematics")).toBe(
+      "/p/tutorsphere/tutors?subject=Mathematics",
+    );
+  });
+
+  it("does not redirect clean routes, assets or the 404 page", () => {
+    expect(redirect("/p/tutorsphere/tutors")).toBeNull();
+    expect(redirect("/p/tutorsphere/css/styles.css")).toBeNull();
+    expect(redirect("/p/tutorsphere/404.html")).toBeNull();
+  });
+
+  it("does not redirect a .html URL with no file behind it", () => {
+    expect(redirect("/p/tutorsphere/nope.html")).toBeNull();
+  });
+
+  it("redirects on tenant hosts too", () => {
+    expect(redirect("/tutors.html", "tutorsphere.blackwhole.online")).toBe("/tutors");
+    expect(redirect("/index.html", "tutorsphere.blackwhole.online")).toBe("/");
+  });
+});
+
+describe("prepareHtml — clean routes and nav shim (files known)", () => {
+  const FILES: Record<string, string> = {
+    "/index.html": "",
+    "/pages/tutors.html": "",
+    "/pages/pricing.html": "",
+    "/pages/guide/intro.html": "",
+    "/css/styles.css": "",
+    "/js/data.js": "",
+    "/js/app.js": "",
+    "/assets/og-card.svg": "",
+  };
+  const base = "/p/tutorsphere/";
+  const opts = { base, slug: "tutorsphere", filePath: "/index.html", files: FILES };
+
+  it("rewrites page links to clean routes", () => {
+    const html = `<html><head></head><body><a href="tutors.html">T</a><a href="/pricing.html">P</a><a href="pages/guide/intro.html">G</a><a href="index.html">H</a></body></html>`;
+    const out = prepareHtml(html, opts);
+    expect(out).toContain('href="/p/tutorsphere/tutors"');
+    expect(out).toContain('href="/p/tutorsphere/pricing"');
+    expect(out).toContain('href="/p/tutorsphere/guide/intro"');
+    expect(out).toContain('href="/p/tutorsphere/"');
+    expect(out).not.toContain('href="tutors.html"');
+    expect(out).not.toContain('href="/pricing.html"');
+    expect(out).not.toContain('href="pages/guide/intro.html"');
+  });
+
+  it("preserves query strings and fragments on clean links", () => {
+    const html = `<html><head></head><body><a href="tutors.html?subject=Mathematics#list">M</a></body></html>`;
+    const out = prepareHtml(html, opts);
+    expect(out).toContain('href="/p/tutorsphere/tutors?subject=Mathematics#list"');
+  });
+
+  it("leaves external, fragment-only and unresolvable links alone", () => {
+    const html = `<html><head></head><body><a href="https://example.com/x">E</a><a href="#top">T</a><a href="nope.html">N</a></body></html>`;
+    const out = prepareHtml(html, opts);
+    expect(out).toContain('href="https://example.com/x"');
+    expect(out).toContain('href="#top"');
+    expect(out).toContain('href="nope.html"');
+  });
+
+  it("rewrites relative asset URLs against the page's file directory", () => {
+    const page = `<html><head><link rel="stylesheet" href="../css/styles.css"></head><body><img src="../assets/og-card.svg"><script src="../js/app.js"></script></body></html>`;
+    const out = prepareHtml(page, { ...opts, filePath: "/pages/tutors.html" });
+    expect(out).toContain('href="/p/tutorsphere/css/styles.css"');
+    expect(out).toContain('src="/p/tutorsphere/assets/og-card.svg"');
+    expect(out).toContain('src="/p/tutorsphere/js/app.js"');
+  });
+
+  it("rewrites relative asset URLs from a nested page", () => {
+    const page = `<html><head><link rel="stylesheet" href="../../css/styles.css"></head><body></body></html>`;
+    const out = prepareHtml(page, { ...opts, filePath: "/pages/guide/intro.html" });
+    expect(out).toContain('href="/p/tutorsphere/css/styles.css"');
+  });
+
+  it("injects the nav shim with the site base as its scope", () => {
+    const out = prepareHtml(`<html><head></head><body>hi</body></html>`, opts);
+    expect(out).toContain("data-bw-nav");
+    expect(out).toContain('data-bw-nav-scope="/p/tutorsphere/"');
+  });
+
+  it("does not inject the shim into the password gate", () => {
+    const out = prepareHtml(`<html><head></head><body>gate</body></html>`, {
+      ...opts,
+      isPasswordGate: true,
+    });
+    expect(out).not.toContain("data-bw-nav");
   });
 });

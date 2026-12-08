@@ -294,7 +294,9 @@ describe("emptyBuildContinueInstruction (Fix 5: build_website first)", () => {
   it("keeps write_file as the fallback, in file order, with the task guard", () => {
     const text = emptyBuildContinueInstruction();
     expect(text).toContain("Only if build_website already failed in this run");
-    expect(text).toContain("index.html first, then styles.css, then script.js");
+    expect(text).toContain(
+      "site.json first, then index.html, then css/styles.css, js/data.js and js/app.js, then the pages under pages/",
+    );
     expect(text).toContain("Do not mark your tasks done until the files exist");
   });
 });

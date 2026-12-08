@@ -28,20 +28,24 @@ export const PREMIUM_BUILD_RULES = `
 QUALITY CONTRACT — the output must look like a designer built it, not a template:
 
 DESIGN SYSTEM FIRST
-- styles.css must open with a :root block of design tokens: colour palette (background, surface, foreground, muted, primary, primary-foreground, accent, border), a type scale, spacing scale, radii, shadows and motion timings. Every rule below uses those tokens — no ad-hoc hex values scattered through the file.
+- css/styles.css must open with a :root block of design tokens: colour palette (background, surface, foreground, muted, primary, primary-foreground, accent, border), a type scale, spacing scale, radii, shadows and motion timings. Every rule below uses those tokens — no ad-hoc hex values scattered through the file.
 - Choose a palette that fits THIS business. Never default to purple/indigo on white, and never reuse the same palette for a different brief.
 - Pair two real Google Fonts (a display face and a text face) loaded with a <link> tag.
 
-STRUCTURE
-- Multi-page when the brief implies it: index.html plus the other pages, sharing an identical header and footer with working relative links between them.
-- Each page has a distinctive hero (not a centered headline on a gradient), then real, varied sections — alternating layouts, a feature grid, proof/testimonial, FAQ or pricing where relevant, and a strong closing CTA.
+STRUCTURE — folders, one shared manifest, one shared data file (never flat files at the root):
+- LAYOUT (every multi-page site): index.html (home) at the root; pages/<route>.html — one file per route (pages/tutors.html, pages/pricing.html, pages/dashboard.html, pages/booking.html); css/styles.css — the ONE shared stylesheet; js/data.js — the ONE shared data file; js/app.js — shared behaviour (navigation, filters, forms); assets/ — images; site.json — the manifest (see below).
+- MANIFEST FIRST: write site.json BEFORE any page. It lists every route and the shared data file, e.g. {"routes":[{"path":"/","file":"index.html","title":"Home"},{"path":"/tutors","file":"pages/tutors.html","title":"Find tutors"}],"data":"js/data.js"}. Every later file is written against this manifest: its routes, page titles and file paths are the ONLY truth — never invent a second list of pages or a second copy of the data.
+- SHARED DATA, NEVER COPIES: all names, prices, rates, lists and content data live ONLY in js/data.js, exposed as one global (e.g. window.SITE_DATA). Every page and every script reads from it. NEVER hardcode a tutor, product, price or list item inside a page file or a page script — a name that exists in one file and not in js/data.js is a bug. If two pages show the same tutor, they read the same object from js/data.js.
+- SHARED CHROME: every page has the identical header and footer (same nav, same links, same classes). Copy the header/footer markup exactly from index.html into each page, so every page looks like part of one site.
+- CLEAN LINKS ONLY: link between pages with clean route paths — href="/tutors", href="/pricing", href="/dashboard" — NEVER href="tutors.html" or href="pages/tutors.html". The address bar shows the route name, never a file name. Asset links are relative to the file that uses them (from pages/, use ../css/styles.css and ../js/data.js; from the root, css/styles.css and js/data.js).
+- SINGLE-PAGE SITES: a landing page is still one index.html at the root with css/styles.css, js/data.js and js/app.js beside it — the same folders, the same manifest (one route: "/").
 
 CONTENT
 - Write real copy for this specific business: names, offers, prices, hours, locations, testimonials with names. Never lorem ipsum, never "Your text here", never TODO.
 
 CRAFT
 - Fully responsive (mobile-first, no horizontal overflow), keyboard accessible, WCAG-AA contrast, semantic landmarks, alt text on every image.
-- Tasteful motion: hover transitions and scroll reveals via IntersectionObserver in script.js. Nothing that jitters or blocks reading.
+- Tasteful motion: hover transitions and scroll reveals via IntersectionObserver in js/app.js. Nothing that jitters or blocks reading.
 - Complete <head>: title, meta description, OG + Twitter tags, viewport, an inline SVG favicon as a data URI.
 - SEO & METADATA (every page, every edit — not only when the user says "seo"): every page gets a unique, honest title and description; one H1 per page with a heading order that describes the structure; Open Graph and Twitter card tags with a REAL image (never a placeholder) so links preview correctly; the content itself lives in the served HTML, not only injected by script.
 - PROTECTED ASSETS (slice 3): the site's title, meta description, og:image, banner/hero <img> and any user-uploaded image URL are carried over VERBATIM on every edit unless the user explicitly asked to change them. Never regenerate a banner, swap a user photo for a stock photo, or drop the head to "clean it up". If a previous file set exists, its head and hero image are the source of truth.
@@ -131,7 +135,7 @@ const FALLBACK: BriefAnalysis = {
   palette: ["#0F172A", "#F8FAFC", "#C2410C"],
   pages: ["index.html"],
   sections: ["Hero", "Features", "Proof", "Call to action"],
-  files: ["index.html", "styles.css", "script.js"],
+  files: ["site.json", "index.html", "css/styles.css", "js/data.js", "js/app.js"],
   steps: [
     "Define the design system and palette",
     "Build the hero and navigation",
@@ -333,7 +337,7 @@ function stripWrappingCodeFence(text: string): string {
 /**
  * Guarantees a real multi-file project. When the model returns a single HTML
  * document, its inline <style> and <script> blocks are extracted into real
- * styles.css / script.js files and linked from the HTML.
+ * css/styles.css / js/app.js files and linked from the HTML.
  */
 function splitSingleFile(files: GeneratedFile[]): GeneratedFile[] {
   const htmlFiles = files.filter((f) => /\.html?$/i.test(f.path));
@@ -359,20 +363,25 @@ function splitSingleFile(files: GeneratedFile[]): GeneratedFile[] {
     },
   );
 
+  // A single-file draft may already link the flat names; point those links
+  // at the organised files the extraction below writes.
+  content = content.replace(/href=(["'])styles\.css\1/gi, 'href=$1css/styles.css$1');
+  content = content.replace(/src=(["'])script\.js\1/gi, 'src=$1js/app.js$1');
+
   const out: GeneratedFile[] = [];
   if (css.length) {
-    out.push({ path: "styles.css", content: css.join("\n\n") });
-    if (!/href=["']styles\.css["']/.test(content)) {
+    out.push({ path: "css/styles.css", content: css.join("\n\n") });
+    if (!/href=["'](?:css\/)?styles\.css["']/.test(content)) {
       content = content.replace(
         /<\/head>/i,
-        '  <link rel="stylesheet" href="styles.css" />\n</head>',
+        '  <link rel="stylesheet" href="css/styles.css" />\n</head>',
       );
     }
   }
   if (js.length) {
-    out.push({ path: "script.js", content: js.join("\n\n") });
-    if (!/src=["']script\.js["']/.test(content)) {
-      content = content.replace(/<\/body>/i, '  <script src="script.js"></script>\n</body>');
+    out.push({ path: "js/app.js", content: js.join("\n\n") });
+    if (!/src=["'](?:js\/)?(?:app|script)\.js["']/.test(content)) {
+      content = content.replace(/<\/body>/i, '  <script src="js/app.js"></script>\n</body>');
     }
   }
   if (!out.length) return files;
@@ -413,9 +422,42 @@ export function previousFileExcerpt(content: string): string {
 }
 
 /**
- * Stage 3 + 4 — generate the real multi-file site against the approved plan, then
- * run a self-review pass that rewrites any file that failed the quality contract.
+ * Order the files a build writes, with the manifest and shared data first.
+ * Older analyses (and the model's flat habits) name the shared assets
+ * "styles.css" / "script.js"; the organised layout lives at
+ * css/styles.css / js/app.js — normalise so one file is never written
+ * twice under two names. Exported for tests: the order is the contract
+ * (a page is never written before the manifest and data it must agree
+ * with), and the entry is the index, not whatever is first.
  */
+export function orderBuildPaths(rawList: string[]): {
+  orderedPaths: string[];
+  indexPath: string;
+  entryPath: string;
+} {
+  const LEGACY_PATH_ALIASES: Record<string, string> = {
+    "styles.css": "css/styles.css",
+    "script.js": "js/app.js",
+  };
+  const seenPaths = new Set<string>();
+  const orderedPaths: string[] = [];
+  for (const p of [
+    "site.json",
+    "index.html",
+    "css/styles.css",
+    "js/data.js",
+    "js/app.js",
+    ...rawList,
+  ]) {
+    const path = LEGACY_PATH_ALIASES[(p ?? "").trim()] ?? (p ?? "").trim();
+    if (!path || seenPaths.has(path)) continue;
+    seenPaths.add(path);
+    orderedPaths.push(path);
+  }
+  const indexPath =
+    orderedPaths.find((p) => /(^|\/)index\.html?$/i.test(p)) ?? orderedPaths[0];
+  return { orderedPaths, indexPath, entryPath: indexPath };
+}
 export async function buildPremiumSite(opts: {
   prompt: string;
   analysis?: BriefAnalysis | null;
@@ -626,20 +668,13 @@ ${GAME_BUILD_RULES}` + FILE_FORMAT_INSTRUCTIONS;
     // follow-ups instead of burning the rest of the stream in here.
     const rawList = a?.files?.length
       ? a.files
-      : ["index.html", "styles.css", "script.js"];
-    const seenPaths = new Set<string>();
-    const orderedPaths: string[] = [];
-    // Entry + shared assets first (index.html, styles.css, script.js),
-    // then the remaining analysis files in their own order, deduped.
-    for (const p of ["index.html", "styles.css", "script.js", ...rawList]) {
-      const path = (p ?? "").trim();
-      if (!path || seenPaths.has(path)) continue;
-      seenPaths.add(path);
-      orderedPaths.push(path);
-    }
-    const entryPath = orderedPaths[0];
-    const indexPath =
-      orderedPaths.find((p) => /(^|\/)index\.html?$/i.test(p)) ?? entryPath;
+      : ["site.json", "index.html", "css/styles.css", "js/data.js", "js/app.js"];
+    // Manifest + shared data first (site.json, then the data every page
+    // reads), then the entry and shared assets, then the pages in the
+    // analysis order, deduped. A page is never written before the manifest
+    // and data it must agree with. The entry is the index, not whatever
+    // happens to be first in the order (site.json).
+    const { orderedPaths, indexPath, entryPath } = orderBuildPaths(rawList);
     const generated = new Map<string, string>();
     // Sticky provider cursor: each file starts on the provider that
     // delivered the previous file (a backend that just worked is the most
@@ -661,7 +696,7 @@ ${GAME_BUILD_RULES}` + FILE_FORMAT_INSTRUCTIONS;
     const fileSystem = (path: string) =>
       `You are Black Whole, a senior product engineer who ships premium marketing sites.
 You are writing ONE file of a multi-file project: ${path}. Every other file is written in its own separate step — reply with ONLY the complete raw content of ${path}: no file-block delimiters, no JSON, no code fences, no commentary before or after.
-The project is multi-file: index.html is the entry point and links siblings with relative paths (<link rel="stylesheet" href="styles.css">, <script src="script.js"></script>); all CSS lives in styles.css and all JS lives in script.js — no inline <style> or inline <script> blocks in HTML files.
+The project is organised, not flat: index.html is the entry point at the root; pages live in pages/ (pages/tutors.html); the one shared stylesheet is css/styles.css; the one shared data file is js/data.js; shared behaviour is js/app.js; the manifest is site.json. Link between pages with clean route paths (href="/tutors"), never with file names; link assets relative to the file you are writing (from pages/, ../css/styles.css and ../js/data.js). All CSS lives in css/styles.css and all shared JS lives in js/app.js — no inline <style> or inline <script> blocks in HTML files.
 ${PREMIUM_BUILD_RULES}`;
 
     for (const path of orderedPaths) {
@@ -674,8 +709,22 @@ ${PREMIUM_BUILD_RULES}`;
       }
       // Sibling context: every later file is written against the finished
       // index.html so nav, design tokens and class names line up across
-      // the whole set (styles.css and script.js included).
+      // the whole set (css/styles.css and js/app.js included).
       const sibling = path !== indexPath ? generated.get(indexPath) : undefined;
+      // Shared context: every page is written against the finished
+      // manifest and shared data file as well as index.html, so routes,
+      // nav, class names and — above all — names, prices and lists agree
+      // across the whole set instead of each file inventing its own.
+      // (Before this, a page only ever saw the index excerpt: that is how
+      // one file's seed data ended up naming a tutor no other file knew.)
+      const sharedParts: string[] = [];
+      const manifest = generated.get("site.json");
+      if (manifest) sharedParts.push(`--- site.json ---\n${previousFileExcerpt(manifest)}`);
+      const sharedData = generated.get("js/data.js");
+      if (sharedData && path !== "js/data.js") {
+        sharedParts.push(`--- js/data.js ---\n${previousFileExcerpt(sharedData)}`);
+      }
+      const sharedContext = sharedParts.join("\n\n");
       const filePrompt = `Build "${opts.name}".
 
 Request: """${opts.prompt}"""
@@ -687,7 +736,7 @@ Design brief:
 ${brief}${previous}
 
 Project files (the complete set — you are writing ONLY ${path} now): ${orderedPaths.join(", ")}
-${sibling ? `\n${indexPath} has already been written — match its structure, navigation and class names exactly:\n--- ${indexPath} ---\n${previousFileExcerpt(sibling)}\n` : ""}
+${sibling ? `\n${indexPath} has already been written — match its structure, navigation and class names exactly:\n--- ${indexPath} ---\n${previousFileExcerpt(sibling)}\n` : ""}${sharedContext ? `\nShared context — the manifest and the shared data file already written for this project. Your file MUST agree with them: use exactly the routes in site.json, and take every name, price and list item from js/data.js — never invent data of your own:\n${sharedContext}\n` : ""}
 Write the complete raw content of ${path} now — nothing else.`;
       let content: string | null = null;
       // The entry file is existential (no entry, no site), so it gets a

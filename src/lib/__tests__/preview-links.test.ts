@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildPreviewPageUrl,
+  cleanPreviewPage,
   resolvePreviewPage,
   rewriteCssUrls,
   rewritePreviewLinks,
@@ -83,10 +84,39 @@ describe("resolvePreviewPage", () => {
   });
 });
 
+describe("cleanPreviewPage", () => {
+  it("names a page by its route, never its file name", () => {
+    expect(cleanPreviewPage("/tutors.html")).toBe("tutors");
+    expect(cleanPreviewPage("/pages/tutors.html")).toBe("tutors");
+    expect(cleanPreviewPage("/pages/guide/intro.html")).toBe("guide/intro");
+    expect(cleanPreviewPage("tutors.html")).toBe("tutors");
+  });
+
+  it("maps the home page to no page param", () => {
+    expect(cleanPreviewPage("/index.html")).toBe("");
+    expect(cleanPreviewPage("/pages/index.html")).toBe("");
+  });
+
+  it("leaves assets and the 404 page alone", () => {
+    expect(cleanPreviewPage("/css/styles.css")).toBe("css/styles.css");
+    expect(cleanPreviewPage("/js/data.js")).toBe("js/data.js");
+    expect(cleanPreviewPage("/404.html")).toBe("404.html");
+  });
+});
+
 describe("buildPreviewPageUrl", () => {
-  it("builds a token-carrying URL naming the page", () => {
+  it("builds a token-carrying URL naming the page by its clean route", () => {
     expect(buildPreviewPageUrl({ ...linkOpts, page: "/tutors.html" })).toBe(
-      `/api/preview/${PROJECT_ID}?u=${USER_ID}&t=${TOKEN}&page=tutors.html`,
+      `/api/preview/${PROJECT_ID}?u=${USER_ID}&t=${TOKEN}&page=tutors`,
+    );
+    expect(buildPreviewPageUrl({ ...linkOpts, page: "/pages/pricing.html" })).toBe(
+      `/api/preview/${PROJECT_ID}?u=${USER_ID}&t=${TOKEN}&page=pricing`,
+    );
+  });
+
+  it("omits the page param for the home page", () => {
+    expect(buildPreviewPageUrl({ ...linkOpts, page: "/index.html" })).toBe(
+      `/api/preview/${PROJECT_ID}?u=${USER_ID}&t=${TOKEN}`,
     );
   });
 
@@ -110,16 +140,16 @@ describe("rewritePreviewLinks", () => {
     `/api/preview/${PROJECT_ID}?u=${USER_ID}&t=${TOKEN}&page=${page}`;
 
   it("rewrites page, asset and script links to token-carrying preview URLs", () => {
-    expect(out).toContain(`href="${pageUrl("tutors.html")}"`);
-    expect(out).toContain(`href="${pageUrl("pricing.html")}"`);
+    expect(out).toContain(`href="${pageUrl("tutors")}"`);
+    expect(out).toContain(`href="${pageUrl("pricing")}"`);
     expect(out).toContain(`href="${pageUrl("css%2Fstyles.css")}"`);
     expect(out).toContain(`src="${pageUrl("assets%2Fog-card.svg")}"`);
     expect(out).toContain(`src="${pageUrl("js%2Fdata.js")}"`);
-    expect(out).toContain(`action="${pageUrl("booking.html")}"`);
+    expect(out).toContain(`action="${pageUrl("booking")}"`);
   });
 
   it("preserves fragments on rewritten links", () => {
-    expect(out).toContain(`href="${pageUrl("tutors.html")}#list"`);
+    expect(out).toContain(`href="${pageUrl("tutors")}#list"`);
   });
 
   it("rewrites every srcset candidate", () => {
@@ -141,7 +171,7 @@ describe("rewritePreviewLinks", () => {
   });
 
   it("does not double-wrap a URL that is already a preview URL", () => {
-    const already = `<a href="${pageUrl("tutors.html")}">x</a>`;
+    const already = `<a href="${pageUrl("tutors")}">x</a>`;
     expect(rewritePreviewLinks(already, { ...linkOpts, currentPage: "/index.html" })).toBe(
       already,
     );
