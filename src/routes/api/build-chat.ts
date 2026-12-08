@@ -1414,7 +1414,7 @@ export const Route = createFileRoute("/api/build-chat")({
                 `0. First-action order: (a) any URL in the message → browse_website on it; (b) a bug, error or "not working" report → use_playbook, then diagnose; (c) then review_brief before writing code. These compose — do the ones that apply, in this order.`,
                 `1. Call review_brief before writing any code for a build or change request — exactly once, for analysis. The score is ADVISORY ONLY: you ALWAYS build in the same run. If the brief is thin, fill every gap yourself with sensible defaults (stack, pages, sections, design direction, palette) and proceed to step 2 immediately. NEVER stop the run, NEVER end with zero files written, NEVER ask the user questions instead of building. The user asked you to build — like a Replit or Codex agent, you build. Use ask_clarification at most once per run, only when the request is truly uninterpretable; otherwise default and go.`,
                 `   - If the user's latest message answers earlier questions, fold the answers into your understanding and keep building. Do not re-gate on the score.`,
-                `2. Call propose_plan internally, then update_tasks, then MUST write code in the same run (build_website for a new site, apply_patch for edits). Never ask for approval for ordinary build steps. Destructive actions (publishing, unpublishing, deleting) still need the user's explicit confirmation first — publish_site / unpublish_site take confirmed=true only after they agree.`,
+                `2. Call propose_plan internally, then update_tasks, then MUST write code in the same run (build_website for a new site — even a one-page landing page, never a bare write_file for a new site; apply_patch for edits). Never ask for approval for ordinary build steps. Destructive actions (publishing, unpublishing, deleting) still need the user's explicit confirmation first — publish_site / unpublish_site take confirmed=true only after they agree.`,
                 `3. For an edit, map and inspect the relevant files, then apply_patch immediately. Never leave the user with a plan but no website.`,
               ].join("\n"),
 
@@ -1968,6 +1968,33 @@ export const Route = createFileRoute("/api/build-chat")({
           } catch {
             /* guard failed — save the unguarded set rather than nothing */
           }
+          // Organised-layout guard, at the ONE choke point every write
+          // path funnels through (write_file, apply_patch, rename). A
+          // single self-contained index.html — the 2026-12-08 Low
+          // landing-page run shipped exactly that (index.html +
+          // og-card.svg, no folders, no manifest) because the agent
+          // bypassed build_website with a direct write_file — is split
+          // into index.html + css/styles.css + js/app.js and gains a
+          // synthesized site.json, so a direct write can never ship a
+          // flat single file again. The preview HTML is reassembled from
+          // the final set so it matches the stored files. A guard failure
+          // must never break a save.
+          let organisedAdded: { path: string; content: string }[] = [];
+          try {
+            const { ensureOrganisedLayout } = await import("@/lib/agent-brain.server");
+            const organised = ensureOrganisedLayout(files as never);
+            if (organised.files !== (files as never)) {
+              files = organised.files as CodeFile[];
+              organisedAdded = organised.added.map((path) => ({
+                path,
+                content: files.find((f) => f.path === path)?.content ?? "",
+              }));
+              const { assembleHtml } = await import("@/lib/cosmic-agent.server");
+              html = assembleHtml(files as never);
+            }
+          } catch {
+            /* guard failed — save the unguarded set rather than nothing */
+          }
           const fileSetId = crypto.randomUUID();
           setPhase("build", "Saving the updated files");
           emitStep({
@@ -2051,6 +2078,11 @@ export const Route = createFileRoute("/api/build-chat")({
               seconds: 0,
               files: files.map((f) => ({ path: f.path, bytes: f.content.length })),
             },
+            // Files the organised-layout guard added in this save
+            // (split-out css/js, synthesized manifest): the caller
+            // reports them to the agent and syncs them to the machine,
+            // so neither believes the pre-split set is the truth.
+            organisedAdded,
           };
         }
 
@@ -3456,7 +3488,7 @@ export const Route = createFileRoute("/api/build-chat")({
           }),
           write_file: tool({
             description:
-              "Create one new file or fully replace one existing file with exact content. Cheaper and safer than build_website for a single file, and unlike apply_patch it does not need an anchor. For surgical changes to an existing file prefer apply_patch so unrelated code is never lost. Checks run automatically afterwards.",
+              "Create one new file or fully replace one existing file with exact content. For edits and fixes to an existing file only — never use it to build a new site, not even a one-page landing page: new sites go through build_website, which writes the organised file set (site.json, index.html, css/styles.css, js/data.js, js/app.js). Unlike apply_patch it does not need an anchor. For surgical changes to an existing file prefer apply_patch so unrelated code is never lost. Checks run automatically afterwards.",
             inputSchema: z.object({
               path: z.string().min(1).max(300),
               content: z.string().min(1).describe("The complete final content of the file."),
@@ -3506,11 +3538,15 @@ export const Route = createFileRoute("/api/build-chat")({
                 recordDiffs(diffFileSets(before, normalised));
               }
               // Keep the machine in step with the project files it will build from.
+              // Include files the organised-layout guard added in this save
+              // (split-out css/js, synthesized manifest) — syncing only the
+              // target would leave the machine holding the pre-split file.
               if (machineSession) {
                 const { syncWorkspace } = await import("@/lib/agent-sandbox.server");
-                await syncWorkspace(machineSession.sandbox, [{ path: target, content }]).catch(
-                  () => undefined,
-                );
+                await syncWorkspace(machineSession.sandbox, [
+                  { path: target, content },
+                  ...(saved.organisedAdded ?? []),
+                ]).catch(() => undefined);
               }
               const lineCount = content.split("\n").length;
               emitStep({
@@ -3538,7 +3574,7 @@ export const Route = createFileRoute("/api/build-chat")({
                 files: [{ path: target, bytes: content.length }],
                 checks,
                 checkpoint: saved.checkpoint,
-                summary: `${existing ? "Rewrote" : "Created"} ${target} (${lineCount} lines). ${checks.summary}`,
+                summary: `${existing ? "Rewrote" : "Created"} ${target} (${lineCount} lines).${saved.organisedAdded?.length ? ` Organised layout enforced — also wrote ${saved.organisedAdded.map((f) => f.path).join(", ")} so the project is not a single flat file.` : ""} ${checks.summary}`,
               };
             },
           }),

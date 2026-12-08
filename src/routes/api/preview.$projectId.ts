@@ -25,7 +25,7 @@ import { injectPreviewErrorBridge } from "@/lib/preview-error-bridge";
 import { assembleHtml, type GeneratedFile } from "@/lib/cosmic-agent.server";
 import { savedSiteFiles } from "@/lib/saved-site-files";
 import { contentTypeFor, normalizeSitePath, pickFile } from "@/lib/site-platform.server";
-import { cleanPreviewPage, rewriteCssUrls, rewritePreviewLinks } from "@/lib/preview-links";
+import { cleanPreviewPage, previewResponseHeaders, rewriteCssUrls, rewritePreviewLinks } from "@/lib/preview-links";
 import { injectNavShim } from "@/lib/site-nav-shim";
 
 export const Route = createFileRoute("/api/preview/$projectId")({
@@ -67,14 +67,11 @@ export const Route = createFileRoute("/api/preview/$projectId")({
         }
 
         // Every preview response is framed only by the workspace and is
-        // never cached: the draft changes on every edit.
-        const previewHeaders = (contentType: string): Record<string, string> => ({
-          "content-type": contentType,
-          "cache-control": "no-store",
-          // Only the workspace may frame this preview.
-          "content-security-policy": "frame-ancestors 'self'",
-          "referrer-policy": "no-referrer",
-        });
+        // never cached: the draft changes on every edit. The headers live
+        // in preview-links.ts so they are unit-tested; the
+        // Access-Control-Allow-Origin there is what lets the nav shim's
+        // fetch read the next page from the opaque-origin preview iframe.
+        const previewHeaders = previewResponseHeaders;
         const withPreviewChrome = (body: string) =>
           xray ? injectXray(injectPreviewErrorBridge(body)) : injectPreviewErrorBridge(body);
         const linkOpts = { projectId, userId, token: token ?? "", xray };

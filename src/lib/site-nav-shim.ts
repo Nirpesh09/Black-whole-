@@ -24,6 +24,16 @@
 //   so this is the right trade.
 // - Back/forward work (popstate re-swaps from the cache, scroll restored;
 //   a fragment-only popstate never re-fetches the page).
+// - Opaque origins: the workspace preview iframe is sandboxed without
+//   allow-same-origin, so location.origin is the string "null" while
+//   location.host is still the real host. Same-site is therefore decided
+//   by host under an opaque origin (see sameSite), and the preview route
+//   answers the shim's fetch with Access-Control-Allow-Origin: null —
+//   without that header the fetch is a cross-origin read and the browser
+//   rejects it, so every preview click falls back to a full load. In an
+//   opaque frame history.pushState throws (a SecurityError), which the
+//   existing try/catch already swallows: the page still swaps in place,
+//   only the address bar keeps the previous ?page= URL.
 // - Any fetch/parse failure falls back to a normal full navigation — a
 //   failed swap never strands the visitor.
 // - Forms, external links, target=_blank, download links, fragment-only
@@ -56,8 +66,20 @@ export const BW_NAV_SHIM_SCRIPT: string = `(function () {
   var currentPath = location.pathname + location.search;
   var NON_HTML_EXT = /\\.(css|js|mjs|json|svg|png|jpe?g|gif|webp|avif|ico|woff2?|ttf|otf|mp4|webm|pdf|zip|txt|xml|map)$/i;
 
+  function sameSite(url) {
+    // A sandboxed preview iframe (no allow-same-origin) has an opaque
+    // origin: location.origin is the string "null". Comparing origins
+    // would reject every same-site link, so under an opaque origin
+    // same-site means same host (and protocol). On a published site the
+    // origin is real and the strict comparison applies.
+    if (!location.origin || location.origin === "null") {
+      return url.protocol === location.protocol && url.host === location.host;
+    }
+    return url.origin === location.origin;
+  }
+
   function inScope(url) {
-    return url.origin === location.origin && url.pathname.indexOf(SCOPE) === 0;
+    return sameSite(url) && url.pathname.indexOf(SCOPE) === 0;
   }
 
   function shouldIntercept(a, ev) {
@@ -73,7 +95,6 @@ export const BW_NAV_SHIM_SCRIPT: string = `(function () {
     var url;
     try { url = new URL(href, location.href); } catch (e) { return null; }
     if (url.protocol !== "http:" && url.protocol !== "https:") return null;
-    if (url.origin !== location.origin) return null;
     if (!inScope(url)) return null;
     if (NON_HTML_EXT.test(url.pathname)) return null;
     if (url.pathname === location.pathname && url.search === location.search) return null;
@@ -152,7 +173,15 @@ export const BW_NAV_SHIM_SCRIPT: string = `(function () {
         try { history.replaceState({ y: window.scrollY || 0 }, ""); } catch (e) {}
       }
       swap(entry);
-      currentPath = url.pathname + url.search;
+      // The address the browser actually shows, not the one that was
+      // requested: a link the page wrote as "tutors.html" redirects to
+      // the clean "/tutors", and the fragment-only popstate guard below
+      // compares against the shown address. Using the requested URL here
+      // left the two disagreeing, so a back/forward after such a link
+      // re-fetched the page instead of recognising it as fragment-only.
+      var finalUrl = url;
+      try { finalUrl = new URL(entry.url); } catch (e) {}
+      currentPath = finalUrl.pathname + finalUrl.search;
       if (push) {
         // Keep the requested fragment in the address bar: fetch strips it
         // from the response URL, but the visitor asked for #list.

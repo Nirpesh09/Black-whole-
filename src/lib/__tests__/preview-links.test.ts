@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildPreviewPageUrl,
   cleanPreviewPage,
+  previewResponseHeaders,
   resolvePreviewPage,
   rewriteCssUrls,
   rewritePreviewLinks,
@@ -193,5 +194,32 @@ describe("rewriteCssUrls", () => {
   it("leaves absolute and data URLs alone", () => {
     const css = `.a { background: url(https://cdn.example.com/bg.png); } .b { background: url(data:image/png;base64,AAA); }`;
     expect(rewriteCssUrls(css, { ...linkOpts, currentPage: "/css/styles.css" })).toBe(css);
+  });
+});
+
+// Regression tests for the 2026-12-08 round-2 finding: the workspace
+// preview iframe is sandboxed without allow-same-origin, so it runs in an
+// opaque origin — the nav shim's fetches from that origin are cross-origin
+// and are only readable when the response allows origin "null". The
+// preview URL is still gated by its signed token.
+describe("previewResponseHeaders", () => {
+  it("allows the opaque preview origin to read the response", () => {
+    const headers = previewResponseHeaders("text/html");
+    expect(headers["content-type"]).toBe("text/html");
+    expect(headers["access-control-allow-origin"]).toBe("null");
+  });
+
+  it("does not cache the preview and keeps it framed only by the app", () => {
+    const headers = previewResponseHeaders("text/css");
+    expect(headers["cache-control"]).toBe("no-store");
+    expect(headers["content-security-policy"]).toBe("frame-ancestors 'self'");
+    expect(headers["referrer-policy"]).toBe("no-referrer");
+  });
+
+  it("carries the content type through for every asset kind", () => {
+    expect(previewResponseHeaders("application/javascript")["content-type"]).toBe(
+      "application/javascript",
+    );
+    expect(previewResponseHeaders("image/svg+xml")["content-type"]).toBe("image/svg+xml");
   });
 });

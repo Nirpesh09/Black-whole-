@@ -64,8 +64,28 @@ function makeWindow(url: string, bodyHtml: string) {
   return { dom, window };
 }
 
-function install(window: TestWindow) {
-  (window as unknown as { eval: (s: string) => void }).eval(BW_NAV_SHIM_SCRIPT);
+function install(window: TestWindow, locationOverride?: Location) {
+  // Evaluate the shim with `location` as a parameter so a test can hand
+  // it a location whose origin reads "null" (a sandboxed preview iframe)
+  // — jsdom's Location.origin is non-configurable, so it cannot be
+  // shadowed on the real object. The shim only reads location
+  // properties (pathname/search/href/protocol/host/origin), so a Proxy
+  // delegating everything except origin is a faithful stand-in.
+  const fn = new window.Function(
+    "window",
+    "document",
+    "history",
+    "location",
+    "fetch",
+    BW_NAV_SHIM_SCRIPT,
+  ) as (
+    window: TestWindow,
+    document: Document,
+    history: History,
+    location: Location,
+    fetch: typeof window.fetch,
+  ) => void;
+  fn(window, window.document, window.history, locationOverride ?? window.location, window.fetch);
 }
 
 function clickLink(window: TestWindow, selector: string, init: MouseEventInit = {}) {
@@ -214,5 +234,211 @@ describe("nav shim — same-site clicks swap without a reload", () => {
     await flush(50);
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(window.history.length).toBe(before + 1);
+  });
+});
+
+// Regression tests for the 2026-12-08 round-2 verification: clean URLs
+// worked, but several links still did full document loads —
+// TutorSphere "Book a tutor" / "Browse all tutors", Tutor Market
+// "Pricing" / "My Lessons" / footer "Mathematics" / "Browse all tutors".
+// The published path is exercised here with the real served pages; the
+// preview path (opaque origin) is exercised in the block after it.
+describe("nav shim — round-2: every link swaps, including the second hop", () => {
+  const HOME2 = `<!DOCTYPE html><html><head><base data-bw-base="/p/tutorsphere/" data-bw-slug="tutorsphere" data-bw-file="/index.html"><title>Home</title></head><body><h1>Home</h1><a href="/p/tutorsphere/tutors" class="btn btn-primary">Book a tutor</a><a href="/p/tutorsphere/tutors" class="btn btn-outline">Browse all tutors</a><a href="/p/tutorsphere/pricing">Pricing</a></body></html>`;
+  const TUTORS2 = `<!DOCTYPE html><html><head><base data-bw-base="/p/tutorsphere/" data-bw-slug="tutorsphere" data-bw-file="/tutors.html"><title>Tutors</title></head><body><h1>Find your tutor</h1><a href="/p/tutorsphere/pricing">Pricing</a><a href="/p/tutorsphere/dashboard">My lessons</a><a href="/p/tutorsphere/tutors?subject=Mathematics">Mathematics</a></body></html>`;
+  const PRICING2 = `<!DOCTYPE html><html><head><title>Pricing</title></head><body><h1>Pricing page</h1><a href="/p/tutorsphere/dashboard">My lessons</a></body></html>`;
+  const DASHBOARD2 = `<!DOCTYPE html><html><head><title>Dashboard</title></head><body><h1>Dashboard page</h1></body></html>`;
+  const PAGES2: Record<string, string> = {
+    "https://blackwhole.online/p/tutorsphere/": HOME2,
+    "https://blackwhole.online/p/tutorsphere/tutors": TUTORS2,
+    "https://blackwhole.online/p/tutorsphere/tutors?subject=Mathematics": TUTORS2,
+    "https://blackwhole.online/p/tutorsphere/pricing": PRICING2,
+    "https://blackwhole.online/p/tutorsphere/dashboard": DASHBOARD2,
+  };
+
+  function makeWindow2() {
+    const dom = new JSDOM(HOME2, {
+      url: HOME_URL,
+      runScripts: "dangerously",
+      pretendToBeVisual: true,
+    });
+    const { window } = dom;
+    window.scrollTo = vi.fn() as never;
+    window.HTMLElement.prototype.scrollIntoView = vi.fn() as never;
+    // A real server 301-redirects a ".html" address to the clean route
+    // and fetch follows it: the mock reports the clean URL, as a real
+    // fetch does after following the redirect.
+    const fetchMock = vi.fn(async (input: unknown) => {
+      const raw =
+        typeof input === "string" ? input : String((input as { href?: string }).href ?? input);
+      const href = raw.split("#")[0];
+      const clean = href.replace(/\.html(?=[?#]|$)/, "");
+      const text = PAGES2[clean] ?? PAGES2[href];
+      if (!text) {
+        return {
+          ok: false,
+          status: 404,
+          url: clean,
+          headers: { get: () => "text/html" },
+          text: async () => "not found",
+        };
+      }
+      return {
+        ok: true,
+        status: 200,
+        url: clean,
+        headers: { get: () => "text/html; charset=utf-8" },
+        text: async () => text,
+      };
+    });
+    window.fetch = fetchMock as never;
+    install(window);
+    return { window, fetchMock };
+  }
+
+  it("a CTA button on the home page swaps in place (Book a tutor / Browse all tutors)", async () => {
+    const { window, fetchMock } = makeWindow2();
+    clickLink(window, 'a.btn-primary[href="/p/tutorsphere/tutors"]');
+    await flush(50);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(window.document.querySelector("h1")?.textContent).toBe("Find your tutor");
+    expect(window.location.href).toBe(TUTORS_URL);
+    clickLink(window, 'a[href="/p/tutorsphere/tutors?subject=Mathematics"]');
+    await flush(50);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(window.location.href).toBe("https://blackwhole.online/p/tutorsphere/tutors?subject=Mathematics");
+  });
+
+  it("a link clicked on the swapped page is still intercepted (second navigation)", async () => {
+    const { window, fetchMock } = makeWindow2();
+    clickLink(window, 'a.btn-outline[href="/p/tutorsphere/tutors"]');
+    await flush(50);
+    expect(window.document.querySelector("h1")?.textContent).toBe("Find your tutor");
+    // Now on the tutors page: Pricing, then My lessons on the pricing page.
+    clickLink(window, 'a[href="/p/tutorsphere/pricing"]');
+    await flush(50);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(window.document.querySelector("h1")?.textContent).toBe("Pricing page");
+    expect(window.location.href).toBe(PRICING_URL);
+    clickLink(window, 'a[href="/p/tutorsphere/dashboard"]');
+    await flush(50);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(window.document.querySelector("h1")?.textContent).toBe("Dashboard page");
+  });
+
+  it("a raw .html link written by page JS swaps via the redirect to the clean URL", async () => {
+    const { window, fetchMock } = makeWindow2();
+    // A link the page's own script built with a file name, as
+    // TutorMarket's header/footer builders do (href="pricing.html").
+    const a = window.document.createElement("a");
+    a.setAttribute("href", "pricing.html");
+    a.textContent = "Pricing";
+    window.document.body.appendChild(a);
+    a.dispatchEvent(new window.MouseEvent("click", { bubbles: true, cancelable: true, button: 0 }));
+    await flush(50);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0]?.[0]).toBe("https://blackwhole.online/p/tutorsphere/pricing.html");
+    expect(window.document.querySelector("h1")?.textContent).toBe("Pricing page");
+    expect(window.location.href).toBe(PRICING_URL);
+  });
+
+  it("after a .html redirect the fragment-only popstate does not re-fetch", async () => {
+    const { window, fetchMock } = makeWindow2();
+    const a = window.document.createElement("a");
+    a.setAttribute("href", "pricing.html");
+    a.textContent = "Pricing";
+    window.document.body.appendChild(a);
+    a.dispatchEvent(new window.MouseEvent("click", { bubbles: true, cancelable: true, button: 0 }));
+    await flush(50);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(window.location.href).toBe(PRICING_URL);
+    // A fragment move on the shown page: the popstate guard must compare
+    // against the final (clean) address, not the requested .html one.
+    window.history.pushState({}, "", "/p/tutorsphere/pricing#top");
+    window.dispatchEvent(new window.PopStateEvent("popstate", { state: {} }));
+    await flush(50);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("a throwing pushState (opaque iframe) still swaps the page", async () => {
+    const { window, fetchMock } = makeWindow2();
+    window.history.pushState = (() => {
+      throw new Error("SecurityError: pushState in an opaque origin");
+    }) as never;
+    clickLink(window, 'a.btn-primary[href="/p/tutorsphere/tutors"]');
+    await flush(50);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(window.document.querySelector("h1")?.textContent).toBe("Find your tutor");
+  });
+});
+
+describe("nav shim — opaque origin (sandboxed preview iframe)", () => {
+  const PREVIEW_HOME = "https://blackwhole.online/api/preview/11111111-2222-3333-4444-555555555555?u=user-1&t=tok&page=";
+  const PREVIEW_TUTORS = "https://blackwhole.online/api/preview/11111111-2222-3333-4444-555555555555?u=user-1&t=tok&page=tutors";
+
+  function makeOpaqueWindow() {
+    const body = `<h1>Home</h1><a href="${PREVIEW_TUTORS}">Find tutors</a><a href="https://example.com/out">Out</a>`;
+    const dom = new JSDOM(
+      `<!DOCTYPE html><html><head><title>Home</title></head><body>${body}</body></html>`,
+      { url: PREVIEW_HOME, runScripts: "dangerously", pretendToBeVisual: true },
+    );
+    const { window } = dom;
+    // The preview iframe is sandboxed without allow-same-origin: the
+    // origin reads back as the string "null" while host stays real.
+    // jsdom's Location.origin is non-configurable, so the shim is
+    // installed with a Proxy location that reports origin "null" and
+    // delegates every other property to the real location (so pushState
+    // still updates what the shim reads back).
+    const opaqueLocation = new Proxy(window.location, {
+      get(target, prop) {
+        if (prop === "origin") return "null";
+        const value = Reflect.get(target, prop) as unknown;
+        return typeof value === "function"
+          ? (value as (...args: unknown[]) => unknown).bind(target)
+          : value;
+      },
+    }) as Location;
+    window.scrollTo = vi.fn() as never;
+    window.HTMLElement.prototype.scrollIntoView = vi.fn() as never;
+    const tutorsHtml = `<!DOCTYPE html><html><head><title>Tutors</title></head><body><h1>Tutors page</h1></body></html>`;
+    const fetchMock = vi.fn(async (input: unknown) => {
+      const raw = typeof input === "string" ? input : String((input as { href?: string }).href ?? input);
+      const href = raw.split("#")[0];
+      if (href === PREVIEW_TUTORS) {
+        return {
+          ok: true,
+          status: 200,
+          url: href,
+          headers: { get: () => "text/html; charset=utf-8" },
+          text: async () => tutorsHtml,
+        };
+      }
+      return {
+        ok: false,
+        status: 404,
+        url: href,
+        headers: { get: () => "text/html" },
+        text: async () => "not found",
+      };
+    });
+    window.fetch = fetchMock as never;
+    install(window, opaqueLocation);
+    return { window, fetchMock, opaqueLocation };
+  }
+
+  it("same-host preview links still swap in place under an opaque origin", async () => {
+    const { window, fetchMock, opaqueLocation } = makeOpaqueWindow();
+    expect(opaqueLocation.origin).toBe("null");
+    clickLink(window, `a[href="${PREVIEW_TUTORS}"]`);
+    await flush(50);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(window.document.querySelector("h1")?.textContent).toBe("Tutors page");
+  });
+
+  it("a cross-host link is still not intercepted under an opaque origin", async () => {
+    const { window, fetchMock } = makeOpaqueWindow();
+    clickLink(window, 'a[href="https://example.com/out"]');
+    await flush(50);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });

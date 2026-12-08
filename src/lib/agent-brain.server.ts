@@ -21,6 +21,7 @@ import { isFableModelId } from "./fable-models";
 import { isOmniRouteModel } from "./omniroute-config.server";
 import { geminiModel } from "./agent-ai.server";
 import { assembleHtml, type GeneratedFile } from "./cosmic-agent.server";
+import { canonicalRouteFor } from "./site-platform.server";
 import { throwDescribedAiError } from "./ai-errors";
 
 /** Design + quality contract every generated site must satisfy. */
@@ -338,10 +339,15 @@ function stripWrappingCodeFence(text: string): string {
  * Guarantees a real multi-file project. When the model returns a single HTML
  * document, its inline <style> and <script> blocks are extracted into real
  * css/styles.css / js/app.js files and linked from the HTML.
+ *
+ * The guard counts HTML files only: a single-page site also ships a
+ * generated asset (og-card.svg), and the old `files.length > 1` guard
+ * refused to split exactly that case — the 2026-12-08 Low landing-page
+ * run shipped index.html + og-card.svg and nothing else because of it.
  */
-function splitSingleFile(files: GeneratedFile[]): GeneratedFile[] {
+export function splitSingleFile(files: GeneratedFile[]): GeneratedFile[] {
   const htmlFiles = files.filter((f) => /\.html?$/i.test(f.path));
-  if (files.length > 1 || htmlFiles.length !== 1) return files;
+  if (htmlFiles.length !== 1) return files;
 
   const html = htmlFiles[0];
   let content = html.content;
@@ -385,7 +391,64 @@ function splitSingleFile(files: GeneratedFile[]): GeneratedFile[] {
     }
   }
   if (!out.length) return files;
-  return [{ path: html.path, content }, ...out];
+  const others = files.filter((f) => f !== html);
+  return [{ path: html.path, content }, ...out, ...others];
+}
+
+/**
+ * Enforces the organised layout on a finished file set, wherever it came
+ * from — the build_website draft, or a direct write_file that bypassed
+ * the builder entirely (the 2026-12-08 Low landing-page run wrote a
+ * single self-contained index.html + og-card.svg and nothing else).
+ *
+ * - A single HTML file is split into index.html + css/styles.css +
+ *   js/app.js (splitSingleFile).
+ * - A missing site.json is synthesized from the HTML files: one route
+ *   per page, with the data pointer only when js/data.js exists (an
+ *   empty data file would be noise).
+ * - A set that already satisfies the layout is returned unchanged (the
+ *   same array reference), so callers can detect a no-op.
+ * Pure and total: it never throws and never drops a file.
+ */
+export function ensureOrganisedLayout(files: GeneratedFile[]): {
+  files: GeneratedFile[];
+  added: string[];
+  split: boolean;
+} {
+  const split = splitSingleFile(files);
+  const didSplit = split !== files;
+  let out = split;
+  const added: string[] = [];
+  for (const f of out) {
+    if (!files.some((x) => x.path === f.path)) added.push(f.path);
+  }
+  const hasManifest = out.some((f) => f.path.replace(/^\.?\//, "") === "site.json");
+  if (!hasManifest) {
+    const routes = out
+      .filter((f) => /\.html?$/i.test(f.path))
+      .map((f) => {
+        const route = canonicalRouteFor(f.path);
+        if (!route) return null;
+        const titleMatch = /<title[^>]*>([^<]*)<\/title>/i.exec(f.content);
+        const title =
+          titleMatch?.[1]?.trim() || (route === "/" ? "Home" : route.slice(1));
+        return { path: route, file: f.path.replace(/^\.?\//, ""), title };
+      })
+      .filter((r): r is { path: string; file: string; title: string } => r !== null);
+    if (routes.length > 0) {
+      const manifest: Record<string, unknown> = { routes };
+      if (out.some((f) => f.path.replace(/^\.?\//, "") === "js/data.js")) {
+        manifest.data = "js/data.js";
+      }
+      out = [
+        ...out,
+        { path: "site.json", content: JSON.stringify(manifest, null, 2) + "\n" },
+      ];
+      added.push("site.json");
+    }
+  }
+  if (!didSplit && added.length === 0) return { files, added, split: false };
+  return { files: out, added, split: didSplit };
 }
 
 export type PremiumBuild = {
@@ -838,6 +901,25 @@ Write the complete raw content of ${path} now — nothing else.`;
     }
   }
   opts.onStage?.("draft", "done", `${files.length} file(s) drafted`);
+
+  // Organised layout, enforced on the draft itself — not just promised
+  // by the rules. A draft that came back as one self-contained file (or
+  // without a manifest, e.g. every non-entry file deferred) is split
+  // into index.html + css/styles.css + js/app.js and gains a synthesized
+  // site.json, so build_website can never return a flat single file.
+  // The review pass below audits the organised set, and the caller
+  // persists exactly these files.
+  {
+    const organised = ensureOrganisedLayout(files);
+    if (organised.files !== files) {
+      files = organised.files;
+      if (organised.split) {
+        console.error(
+          `[buildPremiumSite] draft was a single self-contained file — split into the organised layout (+${organised.added.join(", ")})`,
+        );
+      }
+    }
+  }
 
   // ---- Self-review — Power Mode only.
   // The audit resends every file and often rewrites the whole project: a full

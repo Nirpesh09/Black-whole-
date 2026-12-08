@@ -12,6 +12,28 @@
 // No imports: this module is unit-tested directly and used by the preview
 // route only.
 
+/**
+ * Headers for every preview response. The Access-Control-Allow-Origin is
+ * load-bearing for the nav shim: the preview iframe is sandboxed without
+ * allow-same-origin, so its origin is opaque ("null") and its fetch of
+ * the next page is a cross-origin read. Without this header the browser
+ * rejects the fetch and every preview click falls back to a full load.
+ * The value is "null" (not "*") so only opaque origins may read the
+ * response, and the preview URL itself is still gated by its signed
+ * token — this header grants no access to anyone who does not already
+ * hold the token.
+ */
+export function previewResponseHeaders(contentType: string): Record<string, string> {
+  return {
+    "content-type": contentType,
+    "cache-control": "no-store",
+    // Only the workspace may frame this preview.
+    "content-security-policy": "frame-ancestors 'self'",
+    "referrer-policy": "no-referrer",
+    "access-control-allow-origin": "null",
+  };
+}
+
 export type PreviewLinkTarget = { path: string; hash: string };
 
 /** Collapse ".", ".." and duplicate slashes; always returns a "/..." path. */
