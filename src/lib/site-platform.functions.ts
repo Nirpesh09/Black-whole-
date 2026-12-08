@@ -245,7 +245,6 @@ export const publishSiteFiles = createServerFn({ method: "POST" })
       })
       .eq("id", project.id);
 
-    const cfg = await readConfigs(project.id);
     const subdomain = cfg.SUBDOMAIN ?? slug;
     // Edge-cache invalidation: the publish replaces the whole file tree,
     // so drop every cached URL for the old and the new slug. Best-effort
