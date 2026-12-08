@@ -18,6 +18,11 @@ import {
   resolveSiteFile,
   siteCookieValue,
 } from "./site-platform.server";
+import {
+  edgeCacheMatch,
+  edgeCachePut,
+  withEdgeCacheHeader,
+} from "./site-edge-cache.server";
 
 const APP_HOST = "blackwhole.online";
 const SITE_PATH_PREFIX = "/s/";
@@ -152,6 +157,35 @@ export async function handleSiteRequest(request: Request): Promise<Response | nu
   const route = routeFor(url, host);
   if (!route) return null;
 
+  // Bare slug root without a trailing slash — no site data is needed to
+  // answer this, so redirect BEFORE the database lookup. The old code did
+  // the full resolveSite first, so even the redirect paid the whole lookup
+  // (live curl 2026-12-08: 3.98 s TTFB on a 301). GET/HEAD only: a POST to
+  // the bare root keeps the old path below so its body is not lost. An
+  // unknown slug still ends at the app's SiteNotFound and an unpublished
+  // site still ends at its 404 — both after one extra hop.
+  if (request.method === "GET" || request.method === "HEAD") {
+    const earlySlash = slashRedirectFor(route, url);
+    if (earlySlash) {
+      return new Response(null, {
+        status: 301,
+        headers: { location: earlySlash },
+      });
+    }
+  }
+
+  // Edge cache: a warm entry answers without touching the database at
+  // all. This is the layer that survives across Worker isolates — the
+  // in-memory site cache could not (see site-edge-cache.server.ts).
+  // Password-gated sites are never stored (the put below is gated), so an
+  // entry can only exist for a URL that was public when it was stored;
+  // every mutation that can change what a URL serves purges the site's
+  // entries, and the 60 s TTL is the backstop.
+  if (request.method === "GET") {
+    const cached = await edgeCacheMatch(request);
+    if (cached) return cached;
+  }
+
   try {
     const site = await resolveSite({
       host: route.kind === "tenant" ? host : null,
@@ -243,9 +277,11 @@ export async function handleSiteRequest(request: Request): Promise<Response | nu
     // ---- Files ----
     // Bare slug root without a trailing slash: relative links and assets
     // would resolve against /p/ (or /s/) instead of /p/<slug>/, so redirect
-    // to the canonical slashed root. Only for a real, published site —
-    // unknown slugs already fell through to the app's SiteNotFound above,
-    // and unpublished sites keep their 404.
+    // to the canonical slashed root. GET/HEAD already returned from the
+    // early redirect above (before the database lookup); this block only
+    // ever fires for other methods, preserving their old behaviour.
+    // Only for a real, published site — unknown slugs already fell through
+    // to the app's SiteNotFound above, and unpublished sites keep their 404.
     const slashTarget = slashRedirectFor(route, url);
     if (slashTarget) {
       return new Response(null, {
@@ -291,7 +327,11 @@ export async function handleSiteRequest(request: Request): Promise<Response | nu
 
     if (!isHtml) {
       // Assets: cache hard, they are versioned by the publish that shipped them.
-      return new Response(content, {
+      // Stored in the edge cache too — an asset fetch otherwise pays the
+      // same resolveSite lookup as a page. Never for password-gated sites:
+      // the content is the same bytes, but a cached copy must not be
+      // servable to a visitor without the gate cookie.
+      const response = new Response(content, {
         status: 200,
         headers: {
           "content-type": type,
@@ -299,6 +339,10 @@ export async function handleSiteRequest(request: Request): Promise<Response | nu
           "x-content-type-options": "nosniff",
         },
       });
+      if (site.access !== "password" && (await edgeCachePut(request, response))) {
+        return withEdgeCacheHeader(response, false);
+      }
+      return response;
     }
 
     const prepared = prepareHtml(content, {
@@ -326,7 +370,17 @@ export async function handleSiteRequest(request: Request): Promise<Response | nu
       return html(notFoundHtml(site.name, base), 404);
     }
 
-    return html(prepared, 200, seoHeaders);
+    // Pages are edge-cached like assets (see the asset branch above):
+    // the stored copy carries `public, max-age=60`, and a republish
+    // purges the site's URLs. Password-gated sites are never stored.
+    // The MISS header is only added when the response was actually
+    // stored — a POST, or a runtime without the Cache API, gets no
+    // header at all rather than a misleading MISS.
+    const response = html(prepared, 200, seoHeaders);
+    if (site.access !== "password" && (await edgeCachePut(request, response))) {
+      return withEdgeCacheHeader(response, false);
+    }
+    return response;
   } catch (error) {
     console.error("[site-platform] request failed", error);
     return null;

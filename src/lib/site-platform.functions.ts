@@ -11,7 +11,8 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { savedSiteFiles } from "./saved-site-files";
-import { hashSitePassword, normalizeSitePath, verifySiteLinks } from "./site-platform.server";
+import { hashSitePassword, loadSite, normalizeSitePath, verifySiteLinks } from "./site-platform.server";
+import { purgeSiteEdgeCache } from "./site-edge-cache.server";
 
 const RESERVED = new Set([
   "www", "app", "api", "admin", "auth", "docs", "blog", "help", "status",
@@ -244,7 +245,22 @@ export const publishSiteFiles = createServerFn({ method: "POST" })
       })
       .eq("id", project.id);
 
-    const subdomain = (await readConfigs(project.id)).SUBDOMAIN ?? slug;
+    const cfg = await readConfigs(project.id);
+    const subdomain = cfg.SUBDOMAIN ?? slug;
+    // Edge-cache invalidation: the publish replaces the whole file tree,
+    // so drop every cached URL for the old and the new slug. Best-effort
+    // — the 60 s TTL is the backstop if the purge misses.
+    try {
+      await purgeSiteEdgeCache({
+        slug,
+        oldSlug: project.slug && project.slug !== slug ? project.slug : null,
+        subdomains: [subdomain],
+        customDomains: [cfg.CUSTOM_DOMAIN ?? null],
+        filePaths: Object.keys(files),
+      });
+    } catch {
+      // Purge must never fail a publish.
+    }
     return {
       ok: true as const,
       version,
@@ -261,12 +277,26 @@ export const unpublishSite = createServerFn({ method: "POST" })
   .inputValidator((d: { projectId: string }) => z.object({ projectId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     await ownedProject(data.projectId, context.userId);
+    const site = await loadSite(data.projectId).catch(() => null);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     await supabaseAdmin
       .from("projects")
       .update({ published: false, status: "built" })
       .eq("id", data.projectId)
       .eq("user_id", context.userId);
+    // Unpublishing must stop serving the cached copies too.
+    if (site) {
+      try {
+        await purgeSiteEdgeCache({
+          slug: site.slug,
+          subdomains: [site.subdomain],
+          customDomains: [site.customDomain],
+          filePaths: Object.keys(site.files),
+        });
+      } catch {
+        // Purge must never fail an unpublish.
+      }
+    }
     return { ok: true };
   });
 
@@ -349,6 +379,19 @@ export const saveSiteFile = createServerFn({ method: "POST" })
         .update({ published_html: data.content })
         .eq("id", project.id);
     }
+    // The console edits the live file tree directly, so drop the cached
+    // copy of just this file (best-effort; the 60 s TTL is the backstop).
+    try {
+      const cfg = await readConfigs(project.id);
+      await purgeSiteEdgeCache({
+        slug: project.slug,
+        subdomains: [cfg.SUBDOMAIN ?? null],
+        customDomains: [cfg.CUSTOM_DOMAIN ?? null],
+        filePaths: [path],
+      });
+    } catch {
+      // Purge must never fail a save.
+    }
     return { ok: true };
   });
 
@@ -368,6 +411,19 @@ export const deleteSiteFile = createServerFn({ method: "POST" })
       .delete()
       .eq("project_id", project.id)
       .eq("path", normalizeSitePath(data.path));
+    // The file is gone from the live tree — drop its cached copies so
+    // the next request serves the 404 / fallback instead of the old page.
+    try {
+      const cfg = await readConfigs(project.id);
+      await purgeSiteEdgeCache({
+        slug: project.slug,
+        subdomains: [cfg.SUBDOMAIN ?? null],
+        customDomains: [cfg.CUSTOM_DOMAIN ?? null],
+        filePaths: [normalizeSitePath(data.path)],
+      });
+    } catch {
+      // Purge must never fail a delete.
+    }
     return { ok: true };
   });
 
@@ -393,6 +449,9 @@ export const updateSiteSettings = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const project = await ownedProject(data.projectId, context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    // Capture the old addresses before any of them change, so the purge
+    // below can drop the cached copies under both the old and the new one.
+    const oldCfg = await readConfigs(project.id);
 
     if (data.subdomain) {
       const wanted = slugify(data.subdomain);
@@ -425,6 +484,24 @@ export const updateSiteSettings = createServerFn({ method: "POST" })
       const clean = (data.customDomain ?? "").trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/$/, "");
       await setConfig(project.id, context.userId, "CUSTOM_DOMAIN", clean || null);
     }
+    // Access / password / subdomain / custom-domain changes can all change
+    // what a URL serves — including gating a previously public site — so
+    // drop the cached copies under the old and the new addresses.
+    // Best-effort: the 60 s TTL is the backstop.
+    try {
+      const site = await loadSite(project.id).catch(() => null);
+      const newCfg = await readConfigs(project.id);
+      const newSlug = data.subdomain ? slugify(data.subdomain) : project.slug;
+      await purgeSiteEdgeCache({
+        slug: newSlug,
+        oldSlug: project.slug && project.slug !== newSlug ? project.slug : null,
+        subdomains: [oldCfg.SUBDOMAIN ?? null, newCfg.SUBDOMAIN ?? null],
+        customDomains: [oldCfg.CUSTOM_DOMAIN ?? null, newCfg.CUSTOM_DOMAIN ?? null],
+        filePaths: site ? Object.keys(site.files) : ["/index.html"],
+      });
+    } catch {
+      // Purge must never fail a settings save.
+    }
     return { ok: true };
   });
 
@@ -456,6 +533,19 @@ export const rollbackSite = createServerFn({ method: "POST" })
       .from("projects")
       .update({ published_html: files["/index.html"] ?? null })
       .eq("id", project.id);
+    // The rollback replaces the live file tree — drop the cached copies
+    // so the old version is served, not the version it replaces.
+    try {
+      const cfg = await readConfigs(project.id);
+      await purgeSiteEdgeCache({
+        slug: project.slug,
+        subdomains: [cfg.SUBDOMAIN ?? null],
+        customDomains: [cfg.CUSTOM_DOMAIN ?? null],
+        filePaths: Object.keys(files),
+      });
+    } catch {
+      // Purge must never fail a rollback.
+    }
     return { ok: true, version: data.version };
   });
 

@@ -1,35 +1,51 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-// Regression tests for the 2026-12-08 round-4 live measurement: every
-// request for a published site — every page AND every asset — took
-// 1.5–5.7 s TTFB, with repeat requests to the same URL no faster. The
-// cause was in site-platform.server.ts: resolveSite + loadSite ran 4
-// sequential Supabase round-trips per request (slug lookup, the same
-// project row again, project_configs, the full site_files tree) and
-// nothing was cached anywhere — while the browser cannot cache the HTML
-// either (the edge answers Cache-Control: no-cache). The nav shim's fetch
-// therefore paid the full round-trip on every first click, and on a slow
-// origin a share of those fetches die and fall back to a full page load.
-// These tests pin the fix: the site record is cached in memory (60 s
-// TTL), the slug → id mapping is cached, and the cold path no longer
-// selects the same project row twice.
+// Regression tests for the 2026-12-08 round-5 live measurement: TTFB on
+// published sites was still 3–4.5 s on EVERY request even after round 4
+// added an in-memory site cache — because Worker isolates are not reused
+// across requests in this deployment (the `x-deployment-id` header
+// changes on every request), so the in-memory cache was always cold. The
+// browser cannot help either: published HTML arrives with
+// `Cache-Control: no-cache` even though the handler sets `public,
+// max-age=60` (the override is downstream of our code — the app shell
+// `/` returns the same no-cache header, and our Nitro routeRules set no
+// cache-control on /p/**). So the caching layer is the Cloudflare Cache
+// API (`caches.default`), used explicitly inside the Worker: a hit
+// answers with zero database queries, before the response reaches
+// whatever rewrites the header.
+//
+// These tests pin the fix: edge-cache HIT/MISS behaviour, the bare-root
+// redirect skipping the database entirely, password-gated sites never
+// being cached, non-GET / /__bw/* / fallback / unknown-slug requests
+// never touching the cache, TTL expiry, purge-on-republish visibility,
+// and graceful degradation when `caches` is unavailable. The round-4
+// in-memory site cache is gone — loadSite re-queries on every call by
+// design; the edge cache is the caching layer now.
 
 type Row = Record<string, unknown>;
 
-const PROJECT_ROW: Row = {
-  id: "proj-1",
-  name: "TutorSphere",
-  slug: "tutorsphere",
-  user_id: "u1",
-  published: true,
-};
+const PROJECT_ROWS: Row[] = [
+  { id: "proj-1", name: "TutorSphere", slug: "tutorsphere", user_id: "u1", published: true },
+  { id: "proj-2", name: "Secret Site", slug: "secret-site", user_id: "u1", published: true },
+];
 
-const CONFIG_ROWS: Row[] = [{ key: "ACCESS", value: "public", project_id: "proj-1" }];
+const CONFIG_ROWS: Row[] = [
+  { key: "ACCESS", value: "public", project_id: "proj-1" },
+  { key: "ACCESS", value: "password", project_id: "proj-2" },
+  { key: "PASSWORD_HASH", value: "v1:testsalt:testhash", project_id: "proj-2" },
+];
 
 const FILE_ROWS: Row[] = [
-  { path: "/index.html", content: "<html>home</html>", project_id: "proj-1" },
-  { path: "/tutors.html", content: "<html>tutors</html>", project_id: "proj-1" },
+  { path: "/index.html", content: "<html><head></head><body>home</body></html>", project_id: "proj-1" },
+  { path: "/tutors.html", content: "<html><head></head><body>tutors</body></html>", project_id: "proj-1" },
+  { path: "/css/styles.css", content: "body { color: red; }", project_id: "proj-1" },
+  { path: "/js/data.js", content: "window.TUTORS = [];", project_id: "proj-1" },
+  { path: "/js/app.js", content: "console.log('app');", project_id: "proj-1" },
+  { path: "/index.html", content: "<html><head></head><body>secret home</body></html>", project_id: "proj-2" },
+  { path: "/tutors.html", content: "<html><head></head><body>secret tutors</body></html>", project_id: "proj-2" },
 ];
+
+const ALL_FILES = ["/index.html", "/tutors.html", "/css/styles.css", "/js/data.js", "/js/app.js"];
 
 let queryCount = 0;
 
@@ -59,7 +75,7 @@ class FakeQuery {
   private rows(): Row[] {
     const all =
       this.table === "projects"
-        ? [PROJECT_ROW]
+        ? PROJECT_ROWS
         : this.table === "project_configs"
           ? CONFIG_ROWS
           : this.table === "site_files"
@@ -90,67 +106,288 @@ vi.mock("@/integrations/supabase/client.server", () => ({
   supabaseAdmin: fakeDb,
 }));
 
-import { clearSiteCache, loadSite, resolveSite } from "../site-platform.server";
+// In-memory stand-in for the Cloudflare Cache API: honours the stored
+// response's max-age, keys on the full request URL (query included).
+class FakeCache {
+  store = new Map<string, { res: Response; expiresAt: number }>();
 
-describe("site record cache (round-4: 5 s TTFB on every request)", () => {
+  async match(req: Request | string): Promise<Response | undefined> {
+    const url = typeof req === "string" ? req : req.url;
+    const hit = this.store.get(url);
+    if (!hit) return undefined;
+    if (Date.now() > hit.expiresAt) {
+      this.store.delete(url);
+      return undefined;
+    }
+    return hit.res.clone();
+  }
+
+  async put(req: Request | string, res: Response): Promise<void> {
+    const url = typeof req === "string" ? req : req.url;
+    const cc = res.headers.get("cache-control") ?? "";
+    const m = /max-age=(\d+)/.exec(cc);
+    const ttl = m ? Number(m[1]) * 1000 : 0;
+    this.store.set(url, { res: res.clone(), expiresAt: Date.now() + ttl });
+  }
+
+  async delete(req: Request | string): Promise<boolean> {
+    const url = typeof req === "string" ? req : req.url;
+    return this.store.delete(url);
+  }
+}
+
+const fakeCache = new FakeCache();
+const fakeCaches = { default: fakeCache };
+
+// The password gate needs a server secret; the test sets one.
+process.env.SITE_GATE_SECRET = "test-gate-secret";
+
+import { handleSiteRequest } from "../site-platform.request.server";
+import {
+  purgeSiteEdgeCache,
+  siteEdgeCacheUrls,
+} from "../site-edge-cache.server";
+import { loadSite, siteCookieValue } from "../site-platform.server";
+
+const APP = "https://blackwhole.online";
+
+async function get(path: string, init?: RequestInit): Promise<Response | null> {
+  return handleSiteRequest(new Request(`${APP}${path}`, init));
+}
+
+describe("edge cache for published sites (round-5: 3–4.5 s TTFB on every request)", () => {
   beforeEach(() => {
     queryCount = 0;
-    clearSiteCache();
+    fakeCache.store.clear();
+    vi.stubGlobal("caches", fakeCaches);
   });
 
-  it("loadSite answers the second call from the cache with zero new queries", async () => {
-    const first = await loadSite("proj-1");
-    expect(first?.slug).toBe("tutorsphere");
-    expect(first?.files["/tutors.html"]).toBe("<html>tutors</html>");
-    const afterFirst = queryCount;
-    // Cold path: project row + configs + site_files = 3 queries.
-    expect(afterFirst).toBe(3);
-
-    const second = await loadSite("proj-1");
-    expect(second).toBe(first);
-    expect(queryCount).toBe(afterFirst);
+  afterEach(() => {
+    vi.unstubAllGlobals();
   });
 
-  it("resolveSite by slug answers the second call with zero new queries", async () => {
-    const first = await resolveSite({ slug: "tutorsphere" });
-    expect(first?.id).toBe("proj-1");
-    const afterFirst = queryCount;
-    // Cold path: slug ilike + configs + site_files = 3 queries — the
-    // project row is NOT selected twice any more.
-    expect(afterFirst).toBe(3);
+  it("first GET misses and runs the DB queries; second GET hits with zero new queries", async () => {
+    const first = await get("/p/tutorsphere/tutors");
+    expect(first?.status).toBe(200);
+    expect(first?.headers.get("x-bw-cache")).toBe("MISS");
+    const firstText = await first?.text();
+    expect(firstText).toContain("tutors");
+    // Cold path: slug ilike + configs + site_files = 3 queries.
+    expect(queryCount).toBe(3);
 
-    const second = await resolveSite({ slug: "tutorsphere" });
-    expect(second).toBe(first);
-    expect(queryCount).toBe(afterFirst);
+    const second = await get("/p/tutorsphere/tutors");
+    expect(second?.status).toBe(200);
+    expect(second?.headers.get("x-bw-cache")).toBe("HIT");
+    expect(await second?.text()).toBe(firstText);
+    expect(queryCount).toBe(3);
   });
 
-  it("the cache expires after the TTL and the next call re-queries", async () => {
+  it("assets are edge-cached the same way", async () => {
+    const first = await get("/p/tutorsphere/css/styles.css");
+    expect(first?.status).toBe(200);
+    expect(first?.headers.get("content-type")).toContain("text/css");
+    expect(first?.headers.get("x-bw-cache")).toBe("MISS");
+    expect(queryCount).toBe(3);
+
+    const second = await get("/p/tutorsphere/css/styles.css");
+    expect(second?.headers.get("x-bw-cache")).toBe("HIT");
+    expect(queryCount).toBe(3);
+  });
+
+  it("a different query string is a different cache entry", async () => {
+    const plain = await get("/p/tutorsphere/tutors");
+    expect(plain?.headers.get("x-bw-cache")).toBe("MISS");
+    expect(queryCount).toBe(3);
+
+    const filtered = await get("/p/tutorsphere/tutors?subject=Mathematics");
+    expect(filtered?.headers.get("x-bw-cache")).toBe("MISS");
+    expect(queryCount).toBe(6);
+
+    const filteredAgain = await get("/p/tutorsphere/tutors?subject=Mathematics");
+    expect(filteredAgain?.headers.get("x-bw-cache")).toBe("HIT");
+    expect(queryCount).toBe(6);
+
+    const plainAgain = await get("/p/tutorsphere/tutors");
+    expect(plainAgain?.headers.get("x-bw-cache")).toBe("HIT");
+    expect(queryCount).toBe(6);
+  });
+
+  it("bare /p/<slug> redirects without any DB query", async () => {
+    const res = await get("/p/tutorsphere");
+    expect(res?.status).toBe(301);
+    expect(res?.headers.get("location")).toBe("/p/tutorsphere/");
+    expect(queryCount).toBe(0);
+  });
+
+  it("the entry expires after the TTL and the next GET re-queries", async () => {
     vi.useFakeTimers();
     try {
-      const first = await loadSite("proj-1");
+      const first = await get("/p/tutorsphere/tutors");
+      expect(first?.headers.get("x-bw-cache")).toBe("MISS");
       expect(queryCount).toBe(3);
       vi.advanceTimersByTime(61_000);
-      const second = await loadSite("proj-1");
-      expect(second).not.toBe(first);
-      expect(second?.slug).toBe("tutorsphere");
+      const second = await get("/p/tutorsphere/tutors");
+      expect(second?.headers.get("x-bw-cache")).toBe("MISS");
       expect(queryCount).toBe(6);
     } finally {
       vi.useRealTimers();
     }
   });
 
-  it("clearSiteCache forces a fresh load", async () => {
-    await loadSite("proj-1");
+  it("password-gated sites are never served from the edge cache", async () => {
+    // No cookie: the gate answers 401 and stores nothing.
+    const gated = await get("/p/secret-site/tutors");
+    expect(gated?.status).toBe(401);
+    expect(gated?.headers.get("x-bw-cache")).toBeNull();
     expect(queryCount).toBe(3);
-    clearSiteCache();
-    await loadSite("proj-1");
+    expect(fakeCache.store.size).toBe(0);
+
+    // With the gate cookie: the page serves, but is still not stored.
+    const cookie = siteCookieValue("secret-site", "v1:testsalt:testhash");
+    const authed = await get("/p/secret-site/tutors", {
+      headers: { cookie: `bw_site_secret-site=${cookie}` },
+    });
+    expect(authed?.status).toBe(200);
+    expect(authed?.headers.get("x-bw-cache")).toBeNull();
+    expect(fakeCache.store.size).toBe(0);
+
+    // Without the cookie again: still 401 — no cached 200 leaks through.
+    const gatedAgain = await get("/p/secret-site/tutors");
+    expect(gatedAgain?.status).toBe(401);
+    expect(queryCount).toBe(9);
+  });
+
+  it("POST never touches the edge cache", async () => {
+    const first = await get("/p/tutorsphere/tutors", { method: "POST" });
+    expect(first?.status).toBe(200);
+    expect(first?.headers.get("x-bw-cache")).toBeNull();
+    expect(queryCount).toBe(3);
+    expect(fakeCache.store.size).toBe(0);
+
+    const second = await get("/p/tutorsphere/tutors", { method: "POST" });
+    expect(second?.status).toBe(200);
     expect(queryCount).toBe(6);
   });
 
-  it("an unknown slug resolves to null and is not cached as a hit", async () => {
-    expect(await resolveSite({ slug: "no-such-site" })).toBeNull();
+  it("GET /__bw/unlock is never cached", async () => {
+    const first = await get("/p/tutorsphere/__bw/unlock");
+    expect(first?.status).toBe(405);
+    expect(first?.headers.get("x-bw-cache")).toBeNull();
+    expect(queryCount).toBe(3);
+
+    const second = await get("/p/tutorsphere/__bw/unlock");
+    expect(second?.status).toBe(405);
+    expect(queryCount).toBe(6);
+    expect(fakeCache.store.size).toBe(0);
+  });
+
+  it("unknown slugs fall through to the app and are not cached", async () => {
+    expect(await get("/p/no-such-site/tutors")).toBeNull();
     const afterFirst = queryCount;
-    expect(await resolveSite({ slug: "no-such-site" })).toBeNull();
+    expect(afterFirst).toBeGreaterThan(0);
+    expect(await get("/p/no-such-site/tutors")).toBeNull();
     expect(queryCount).toBeGreaterThan(afterFirst);
+    expect(fakeCache.store.size).toBe(0);
+  });
+
+  it("the SPA fallback for an unknown route is not edge-cached", async () => {
+    const first = await get("/p/tutorsphere/does-not-exist");
+    expect(first?.status).toBe(200);
+    expect(first?.headers.get("cache-control")).toContain("no-store");
+    expect(first?.headers.get("x-bw-cache")).toBeNull();
+    expect(queryCount).toBe(3);
+
+    const second = await get("/p/tutorsphere/does-not-exist");
+    expect(second?.status).toBe(200);
+    expect(queryCount).toBe(6);
+    expect(fakeCache.store.size).toBe(0);
+  });
+
+  it("the preview route never goes through the site handler", async () => {
+    const res = await get("/api/preview/123e4567-e89b-12d3-a456-426614174000?u=u1&t=x");
+    expect(res).toBeNull();
+    expect(queryCount).toBe(0);
+  });
+
+  it("purge drops the entries; the next GET misses and serves fresh content", async () => {
+    const first = await get("/p/tutorsphere/tutors");
+    expect(first?.headers.get("x-bw-cache")).toBe("MISS");
+    expect(await first?.text()).toContain("tutors");
+    await get("/p/tutorsphere/css/styles.css");
+    expect(queryCount).toBe(6);
+
+    // Simulate a republish changing the tutors page.
+    const row = FILE_ROWS.find(
+      (r) => r.project_id === "proj-1" && r.path === "/tutors.html",
+    );
+    if (row) row.content = "<html><head></head><body>tutors v2</body></html>";
+    try {
+      // Before the purge the stale copy is still served (TTL window).
+      const stale = await get("/p/tutorsphere/tutors");
+      expect(stale?.headers.get("x-bw-cache")).toBe("HIT");
+      const staleText = await stale?.text();
+      expect(staleText).toContain("tutors");
+      expect(staleText).not.toContain("v2");
+
+      const deleted = await purgeSiteEdgeCache({
+        slug: "tutorsphere",
+        filePaths: ALL_FILES,
+      });
+      expect(deleted).toBeGreaterThanOrEqual(2);
+
+      const fresh = await get("/p/tutorsphere/tutors");
+      expect(fresh?.headers.get("x-bw-cache")).toBe("MISS");
+      expect(await fresh?.text()).toContain("tutors v2");
+      expect(queryCount).toBe(9);
+    } finally {
+      if (row) row.content = "<html><head></head><body>tutors</body></html>";
+    }
+  });
+
+  it("siteEdgeCacheUrls enumerates every address form, with no duplicates", async () => {
+    const urls = siteEdgeCacheUrls({
+      slug: "tutorsphere",
+      subdomains: ["tutorsphere"],
+      customDomains: ["tutors.example.com"],
+      filePaths: ALL_FILES,
+    });
+    expect(new Set(urls).size).toBe(urls.length);
+    expect(urls).toContain("https://blackwhole.online/p/tutorsphere/tutors");
+    expect(urls).toContain("https://blackwhole.online/p/tutorsphere/tutors.html");
+    expect(urls).toContain("https://blackwhole.online/s/tutorsphere/tutors");
+    expect(urls).toContain("https://blackwhole.online/p/tutorsphere/css/styles.css");
+    expect(urls).toContain("https://blackwhole.online/p/tutorsphere/");
+    expect(urls).toContain("https://tutorsphere.blackwhole.online/tutors");
+    expect(urls).toContain("https://tutorsphere.blackwhole.online/");
+    expect(urls).toContain("https://tutors.example.com/tutors");
+    expect(urls.some((u) => u.includes("__bw"))).toBe(false);
+  });
+
+  it("without a caches global the handler still works (graceful degradation)", async () => {
+    vi.unstubAllGlobals();
+    try {
+      const first = await get("/p/tutorsphere/tutors");
+      expect(first?.status).toBe(200);
+      expect(first?.headers.get("x-bw-cache")).toBeNull();
+      expect(queryCount).toBe(3);
+
+      const second = await get("/p/tutorsphere/tutors");
+      expect(second?.status).toBe(200);
+      expect(queryCount).toBe(6);
+    } finally {
+      vi.stubGlobal("caches", fakeCaches);
+    }
+  });
+
+  it("loadSite no longer memoizes: the second call re-queries (the edge cache is the caching layer now)", async () => {
+    const first = await loadSite("proj-1");
+    expect(first?.slug).toBe("tutorsphere");
+    // Cold path: project row + configs + site_files = 3 queries.
+    expect(queryCount).toBe(3);
+
+    const second = await loadSite("proj-1");
+    expect(second?.slug).toBe("tutorsphere");
+    expect(second).not.toBe(first);
+    expect(queryCount).toBe(6);
   });
 });
