@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { routeFor } from "../site-platform.request.server";
+import { routeFor, slashRedirectFor } from "../site-platform.request.server";
 import { contentTypeFor, pickFile, prepareHtml } from "../site-platform.server";
 
 // Regression tests for the published multi-page bug (2026-12-07): published
@@ -125,6 +125,59 @@ describe("routeFor — /p/ published sites", () => {
     expect(route("/")).toBeNull();
     expect(route("/dashboard")).toBeNull();
     expect(route("/api/preview/abc")).toBeNull();
+  });
+});
+
+describe("slashRedirectFor — bare slug roots redirect to the slashed form", () => {
+  // Regression (2026-12-08 live check): /p/tutorsphere and /p/tutor-market
+  // without a trailing slash rendered unstyled with no featured tutor cards,
+  // and every nav link escaped the slug (/p/tutors.html, /p/pricing.html …),
+  // because relative links/assets resolve against /p/ instead of
+  // /p/<slug>/. The same URLs with a trailing slash rendered fully styled.
+  function redirect(pathname: string, host = APP_HOST) {
+    const r = route(pathname, host);
+    if (!r) return null;
+    return slashRedirectFor(r, new URL(`https://${host}${pathname}`));
+  }
+
+  it("redirects a bare /p/ slug root to the slashed root", () => {
+    expect(redirect("/p/tutorsphere")).toBe("/p/tutorsphere/");
+    expect(redirect("/p/tutor-market")).toBe("/p/tutor-market/");
+  });
+
+  it("preserves the query string on the redirect", () => {
+    expect(redirect("/p/tutorsphere?fresh=true&diag=true")).toBe(
+      "/p/tutorsphere/?fresh=true&diag=true",
+    );
+  });
+
+  it("does not redirect the slashed root", () => {
+    expect(redirect("/p/tutorsphere/")).toBeNull();
+    expect(redirect("/p/tutorsphere/?fresh=true")).toBeNull();
+  });
+
+  it("does not redirect inner pages or assets", () => {
+    expect(redirect("/p/tutorsphere/tutors")).toBeNull();
+    expect(redirect("/p/tutorsphere/tutors.html")).toBeNull();
+    expect(redirect("/p/tutorsphere/pricing")).toBeNull();
+    expect(redirect("/p/tutorsphere/css/styles.css")).toBeNull();
+    expect(redirect("/p/tutorsphere/js/data.js")).toBeNull();
+  });
+
+  it("redirects a bare /s/ slug root the same way", () => {
+    expect(redirect("/s/tutorsphere")).toBe("/s/tutorsphere/");
+    expect(redirect("/s/tutorsphere/")).toBeNull();
+    expect(redirect("/s/tutorsphere/tutors")).toBeNull();
+  });
+
+  it("does not redirect tenant roots", () => {
+    expect(redirect("/tutors", "tutorsphere.blackwhole.online")).toBeNull();
+    expect(redirect("/", "tutorsphere.blackwhole.online")).toBeNull();
+  });
+
+  it("returns null when there is no site route at all", () => {
+    expect(redirect("/p")).toBeNull();
+    expect(redirect("/dashboard")).toBeNull();
   });
 });
 

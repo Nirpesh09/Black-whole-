@@ -34,9 +34,30 @@ function isReservedHost(host: string): boolean {
   );
 }
 
-type Route =
+export type Route =
   | { kind: "tenant"; slugHint: string | null; path: string; base: string }
   | { kind: "path"; slug: string; path: string; base: string };
+
+/**
+ * Canonical trailing slash for a published site's root.
+ *
+ * A site root is a directory, and the pages use relative links and assets
+ * (href="tutors.html", css/styles.css, js/app.js). At /p/<slug> with no
+ * trailing slash the browser resolves those against /p/ instead of
+ * /p/<slug>/, so the stylesheet and JS 404 and every link escapes the slug
+ * (live check 2026-12-08: the bare /p/<slug> URLs rendered unstyled with no
+ * tutor cards, while the same URLs with a trailing slash rendered fully
+ * styled). The bare slug root must therefore redirect to its slashed form.
+ * Inner pages, assets and tenant roots are untouched, and the query string
+ * is preserved so tracking/app params survive the hop. Returns the redirect
+ * target, or null when no redirect applies.
+ */
+export function slashRedirectFor(route: Route, url: URL): string | null {
+  if (route.kind !== "path") return null;
+  if (route.path !== "/") return null;
+  if (url.pathname.endsWith("/")) return null;
+  return `${route.base}${url.search}`;
+}
 
 export function routeFor(url: URL, host: string): Route | null {
   const safeHost = host.split(":")[0].toLowerCase();
@@ -191,6 +212,19 @@ export async function handleSiteRequest(request: Request): Promise<Response | nu
     }
 
     // ---- Files ----
+    // Bare slug root without a trailing slash: relative links and assets
+    // would resolve against /p/ (or /s/) instead of /p/<slug>/, so redirect
+    // to the canonical slashed root. Only for a real, published site —
+    // unknown slugs already fell through to the app's SiteNotFound above,
+    // and unpublished sites keep their 404.
+    const slashTarget = slashRedirectFor(route, url);
+    if (slashTarget) {
+      return new Response(null, {
+        status: 301,
+        headers: { location: slashTarget },
+      });
+    }
+
     const filePath = route.path;
     const content = pickFile(site.files, filePath === "/__bw/submit" ? "/" : filePath);
 
