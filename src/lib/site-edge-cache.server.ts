@@ -23,6 +23,31 @@
 //     response reaches whatever rewrites the header, and a hit answers
 //     with zero database queries.
 //
+// ROUND-6 CORRECTION (2026-12-08): the first version used
+// `caches.default` — and it never worked in production (no `x-bw-cache`
+// header on any response, TTFB still 3–4 s). The reason is the deployment
+// model: Lovable serves this Worker through a dynamic worker loader
+// (`fetchFromDynamicWorkerLoader`, per-project `_worker_bundle.json` —
+// i.e. Cloudflare Workers for Platforms dispatch). In a dispatch
+// namespace's default "untrusted" mode, Cloudflare DISABLES
+// `caches.default` for every Worker in the namespace (Workers for
+// Platforms docs, "Worker Isolation", 2026-12-08) — so `edgeCache()`
+// returned null and every helper silently degraded to no caching. The
+// code path itself was proven live (the bare-root 301 dropped to ~0.9 s
+// after round 5 moved it before the DB lookup, and the handler's
+// canonical `Link` header reaches the client), so the missing header
+// could only mean the put never stored. The fix is a NAMED cache via
+// `caches.open(...)`: in untrusted mode each Worker still gets its own
+// isolated cache through the Cache API — per-worker isolation is exactly
+// what we want (one project's Worker caches only its own sites; keys
+// are full URLs including host, so slugs cannot leak across sites
+// either). The named cache is still per-colo (Cache API contents do not
+// replicate across data centers), so a first request from a new colo
+// MISSES; repeats from the same colo HIT. When `caches.open` is
+// unavailable (local dev, tests, a runtime without the Cache API) every
+// helper still degrades to a no-op and the handler behaves exactly as
+// before — slower, but correct.
+//
 // How it works:
 //   * GET requests for real files of a public, published site are stored
 //     under their full URL (query string included — `?subject=` and `?q=`
@@ -58,11 +83,28 @@ export const EDGE_CACHE_HEADER = "x-bw-cache";
 
 const APP_HOST = "blackwhole.online";
 
-/** The Worker edge cache, or null where the Cache API is unavailable. */
-export function edgeCache(): Cache | null {
+/**
+ * Name of the per-Worker cache. `caches.default` is DISABLED in this
+ * deployment (Workers for Platforms dispatch namespace, untrusted mode —
+ * see the header comment), so the edge cache lives in a named cache
+ * instead. The name is fixed: the cache is already isolated per Worker
+ * by the platform, and all of a site's URLs are keyed by full URL
+ * including host.
+ */
+export const EDGE_CACHE_NAME = "bw-site-cache";
+
+/**
+ * The Worker edge cache, or null where the Cache API is unavailable.
+ * Opens the named cache on every call (cheap — the runtime returns the
+ * same cache object) so tests can swap the `caches` global between
+ * calls; never memoizes a null, so a transient failure does not poison
+ * later requests.
+ */
+export async function edgeCache(): Promise<Cache | null> {
   try {
     const cachesGlobal = (globalThis as { caches?: CacheStorage }).caches;
-    return cachesGlobal?.default ?? null;
+    if (!cachesGlobal || typeof cachesGlobal.open !== "function") return null;
+    return await cachesGlobal.open(EDGE_CACHE_NAME);
   } catch {
     return null;
   }
@@ -104,7 +146,7 @@ function stripUncacheableHeaders(headers: Headers): Headers {
  */
 export async function edgeCacheMatch(request: Request): Promise<Response | null> {
   if (!isEdgeCacheableRequest(request)) return null;
-  const cache = edgeCache();
+  const cache = await edgeCache();
   if (!cache) return null;
   try {
     const hit = await cache.match(request);
@@ -124,7 +166,7 @@ export async function edgeCacheMatch(request: Request): Promise<Response | null>
 export async function edgeCachePut(request: Request, response: Response): Promise<boolean> {
   if (!isEdgeCacheableRequest(request)) return false;
   if (response.status !== 200) return false;
-  const cache = edgeCache();
+  const cache = await edgeCache();
   if (!cache) return false;
   try {
     const stored = new Response(response.clone().body, {
@@ -196,7 +238,7 @@ export async function purgeSiteEdgeCache(opts: {
   customDomains?: Array<string | null | undefined>;
   filePaths: string[];
 }): Promise<number> {
-  const cache = edgeCache();
+  const cache = await edgeCache();
   if (!cache) return 0;
   const slugs = new Set([opts.slug, opts.oldSlug].filter((s): s is string => Boolean(s)));
   let deleted = 0;

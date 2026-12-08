@@ -10,9 +10,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // max-age=60` (the override is downstream of our code — the app shell
 // `/` returns the same no-cache header, and our Nitro routeRules set no
 // cache-control on /p/**). So the caching layer is the Cloudflare Cache
-// API (`caches.default`), used explicitly inside the Worker: a hit
-// answers with zero database queries, before the response reaches
-// whatever rewrites the header.
+// API, used explicitly inside the Worker: a hit answers with zero
+// database queries, before the response reaches whatever rewrites the
+// header. ROUND-6 CORRECTION: the first version used `caches.default`,
+// which is DISABLED in this deployment — Lovable serves the Worker
+// through a dynamic worker loader, i.e. a Workers for Platforms
+// dispatch namespace in default "untrusted" mode, where Cloudflare
+// disables `caches.default` for every Worker. The cache therefore lives
+// in a NAMED cache via `caches.open("bw-site-cache")`, which untrusted
+// mode still gives each Worker in isolation. The fake below models
+// exactly that: it has NO `default` key, only `open` — so every test
+// here proves the code works without `caches.default`.
 //
 // These tests pin the fix: edge-cache HIT/MISS behaviour, the bare-root
 // redirect skipping the database entirely, password-gated sites never
@@ -137,13 +145,17 @@ class FakeCache {
 }
 
 const fakeCache = new FakeCache();
-const fakeCaches = { default: fakeCache };
+// Deliberately NO `default` key: in production `caches.default` is
+// disabled (dispatch namespace, untrusted mode) and the code must work
+// through `caches.open` alone.
+const fakeCaches = { open: async () => fakeCache };
 
 // The password gate needs a server secret; the test sets one.
 process.env.SITE_GATE_SECRET = "test-gate-secret";
 
 import { handleSiteRequest } from "../site-platform.request.server";
 import {
+  EDGE_CACHE_NAME,
   purgeSiteEdgeCache,
   siteEdgeCacheUrls,
 } from "../site-edge-cache.server";
@@ -365,6 +377,49 @@ describe("edge cache for published sites (round-5: 3–4.5 s TTFB on every reque
 
   it("without a caches global the handler still works (graceful degradation)", async () => {
     vi.unstubAllGlobals();
+    try {
+      const first = await get("/p/tutorsphere/tutors");
+      expect(first?.status).toBe(200);
+      expect(first?.headers.get("x-bw-cache")).toBeNull();
+      expect(queryCount).toBe(3);
+
+      const second = await get("/p/tutorsphere/tutors");
+      expect(second?.status).toBe(200);
+      expect(queryCount).toBe(6);
+    } finally {
+      vi.stubGlobal("caches", fakeCaches);
+    }
+  });
+
+  it("round-6: caches.default disabled (dispatch untrusted mode) — open() is what the code uses", async () => {
+    // The production runtime disables `caches.default` but still gives
+    // each Worker its own isolated cache via `caches.open`. The stub
+    // below models that exactly: `default` is explicitly undefined.
+    const openSpy = vi.fn(async (name: string) => {
+      expect(name).toBe(EDGE_CACHE_NAME);
+      return fakeCache;
+    });
+    vi.stubGlobal("caches", { default: undefined, open: openSpy });
+    try {
+      const first = await get("/p/tutorsphere/tutors");
+      expect(first?.status).toBe(200);
+      expect(first?.headers.get("x-bw-cache")).toBe("MISS");
+      expect(openSpy).toHaveBeenCalled();
+
+      const second = await get("/p/tutorsphere/tutors");
+      expect(second?.headers.get("x-bw-cache")).toBe("HIT");
+      expect(queryCount).toBe(3);
+    } finally {
+      vi.stubGlobal("caches", fakeCaches);
+    }
+  });
+
+  it("round-6: caches.open throwing degrades gracefully (no header, still correct)", async () => {
+    vi.stubGlobal("caches", {
+      open: async () => {
+        throw new Error("Cache API unavailable");
+      },
+    });
     try {
       const first = await get("/p/tutorsphere/tutors");
       expect(first?.status).toBe(200);
