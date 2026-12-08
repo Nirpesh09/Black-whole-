@@ -201,3 +201,51 @@ export function rewriteCssUrls(css: string, opts: RewritePreviewLinksOpts): stri
     },
   );
 }
+
+/**
+ * Inline a preview page's local stylesheet and script files (assembleHtml
+ * style), so the page carries its styling and behaviour with it.
+ *
+ * The preview HOME page is served from project.preview_html — the merged
+ * document assembleHtml already inlined — so it never fetches a
+ * stylesheet. Inner pages (?page=...) are served from raw draft files and
+ * relied on a <link> fetch to /api/preview/<id>?page=css/styles.css; when
+ * the nav shim swapped such a page in place, the swapped document
+ * rendered unstyled in the live workspace even though the <link> href was
+ * correct. Inlining makes every preview page behave like the home page:
+ * a swapped-in page keeps its styling with no asset fetch at all.
+ * Unresolvable or external references are left untouched, so the link
+ * rewrite below can still point them at the preview route as a fallback.
+ * `files` maps site paths ("/css/styles.css" or "css/styles.css") to
+ * content; `currentPage` is the page the HTML belongs to.
+ */
+export function inlinePreviewAssets(
+  html: string,
+  files: Record<string, string>,
+  currentPage: string,
+): string {
+  const byPath = new Map<string, string>();
+  for (const [rawPath, content] of Object.entries(files)) {
+    byPath.set(normalizePreviewPath(rawPath), content);
+  }
+  const resolve = (href: string): string | null => {
+    const target = resolvePreviewPage(currentPage, href);
+    if (!target) return null;
+    return byPath.get(target.path) ?? null;
+  };
+  let out = html.replace(
+    /<link[^>]*rel=["']stylesheet["'][^>]*href=["']([^"']+)["'][^>]*>/gi,
+    (match, href: string) => {
+      const css = resolve(href);
+      return css !== null ? `<style>\n${css}\n</style>` : match;
+    },
+  );
+  out = out.replace(
+    /<script[^>]*src=["']([^"']+)["'][^>]*>\s*<\/script>/gi,
+    (match, src: string) => {
+      const js = resolve(src);
+      return js !== null ? `<script>\n${js}\n</script>` : match;
+    },
+  );
+  return out;
+}

@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Book a Lesson | TutorSphere</title>
+  <meta name="description" content="Pick a date and time slot with your chosen tutor and confirm your booking online.">
+  <meta property="og:image" content="assets/og-card.svg">
+  <meta property="og:title" content="Book a Lesson — TutorSphere">
+  <meta property="og:description" content="Pick a day and time and confirm your tutor lesson in seconds.">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="assets/og-card.svg">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body data-page="tutors">
+
+  <header class="site-header">
+    <div class="container nav-wrap">
+      <a href="index.html" class="brand"><span class="brand-mark">T</span> TutorSphere</a>
+      <nav class="nav-links" aria-label="Primary">
+        <a href="index.html">Home</a>
+        <a href="tutors.html">Find tutors</a>
+        <a href="pricing.html">Pricing</a>
+        <a href="dashboard.html">My lessons</a>
+      </nav>
+      <a href="dashboard.html" class="btn btn-outline">My lessons</a>
+    </div>
+  </header>
+
+  <main>
+    <section class="section">
+      <div class="container" id="booking-root">
+        <div style="text-align:center;padding:60px 0">Loading booking…</div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>
+        <h4>TutorSphere</h4>
+        <p class="small">India's friendly marketplace for school tutoring.</p>
+      </div>
+      <div>
+        <h4>Explore</h4>
+        <p class="small"><a href="index.html">Home</a><br><a href="tutors.html">Find tutors</a><br><a href="pricing.html">Pricing</a><br><a href="dashboard.html">My lessons</a></p>
+      </div>
+      <div>
+        <h4>Support</h4>
+        <p class="small"><a href="#">Help centre</a><br><a href="#">Contact us</a></p>
+      </div>
+    </div>
+    <div class="footer-bottom">© <span id="year"></span> TutorSphere.</div>
+  </footer>
+
+  <script src="js/data.js"></script>
+  <script src="js/app.js"></script>
+  <script src="js/booking.js"></script>
+</body>
+</html>

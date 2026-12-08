@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My Lessons — Dashboard | TutorSphere</title>
+  <meta name="description" content="See your upcoming and past tutoring lessons, manage bookings and track your learning.">
+  <meta property="og:image" content="assets/og-card.svg">
+  <meta property="og:title" content="My Lessons — TutorSphere">
+  <meta property="og:description" content="See your upcoming and past lessons in one place.">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="assets/og-card.svg">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body data-page="dashboard">
+
+  <header class="site-header">
+    <div class="container nav-wrap">
+      <a href="index.html" class="brand"><span class="brand-mark">T</span> TutorSphere</a>
+      <nav class="nav-links" aria-label="Primary">
+        <a href="index.html">Home</a>
+        <a href="tutors.html">Find tutors</a>
+        <a href="pricing.html">Pricing</a>
+        <a href="dashboard.html" class="active" aria-current="page">My lessons</a>
+      </nav>
+      <a href="tutors.html" class="btn btn-outline">Find tutors</a>
+    </div>
+  </header>
+
+  <main>
+    <section class="section">
+      <div class="container">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px">
+          <h1 style="margin:0">My lessons</h1>
+          <a href="tutors.html" class="btn btn-primary">Book a tutor</a>
+        </div>
+        <p class="muted" style="max-width:520px">Your upcoming sessions are in your schedule; completed ones move to Past.</p>
+
+        <div class="grid grid-3" style="margin-top:24px">
+          <div class="stat-card"><div class="stat-num" id="stat-upcoming">0</div><div class="small">Upcoming</div></div>
+          <div class="stat-card"><div class="stat-num" id="stat-past">0</div><div class="small">Completed</div></div>
+          <div class="stat-card"><div class="stat-num" id="stat-total">0</div><div class="small">Total lessons</div></div>
+        </div>
+
+        <div style="display:flex;gap:8px;margin:28px 0 16px">
+          <button class="chip active" id="tab-upcoming">Upcoming</button>
+          <button class="chip" id="tab-past">Past</button>
+        </div>
+
+        <div id="lessons-list"></div>
+        <div id="dashboard-empty" class="empty-state" hidden>
+          <div class="big">📚</div>
+          <h3>No lessons here yet</h3>
+          <p class="muted">Get started by booking one great tutor.</p>
+          <a href="tutors.html" class="btn btn-outline">Find a tutor</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>
+        <h4>TutorSphere</h4>
+        <p class="small">India's friendly marketplace for school tutoring.</p>
+      </div>
+      <div>
+        <h4>Explore</h4>
+        <p class="small"><a href="index.html">Home</a><br><a href="tutors.html">Find tutors</a><br><a href="pricing.html">Pricing</a></p>
+      </div>
+      <div>
+        <h4>Support</h4>
+        <p class="small"><a href="#">Help centre</a><br><a href="#">Contact us</a></p>
+      </div>
+    </div>
+    <div class="footer-bottom">© <span id="year"></span> TutorSphere.</div>
+  </footer>
+
+  <script src="js/data.js"></script>
+  <script src="js/app.js"></script>
+  <script src="js/dashboard.js"></script>
+</body>
+</html>

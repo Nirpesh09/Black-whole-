@@ -222,3 +222,119 @@ describe("ensureOrganisedLayout", () => {
     }
   });
 });
+
+// Regression tests for the 2026-12-08 round-3 live verification: a fresh
+// multi-page Low build shipped every page flat at the root (tutors.html,
+// pricing.html, ...) even though PREMIUM_BUILD_RULES says pages/ — the
+// analysis plan is the model's own list, and a flat "tutors.html" there
+// won over the prose rule. The path is now normalised where the plan is
+// ordered (so files are generated at pages/ paths from the start) and
+// again on the finished set (covering the monolith path and the build-chat
+// write_file choke point), with asset references and the manifest
+// corrected to the final paths.
+describe("round-3: flat pages are normalised into pages/", () => {
+  it("orderBuildPaths rewrites root-level pages to pages/<route>.html", () => {
+    const { orderedPaths } = orderBuildPaths([
+      "tutors.html",
+      "pricing.html",
+      "dashboard.html",
+      "booking.html",
+      "tutor-profile.html",
+      "404.html",
+      "index.html",
+    ]);
+    expect(orderedPaths).toContain("pages/tutors.html");
+    expect(orderedPaths).toContain("pages/pricing.html");
+    expect(orderedPaths).toContain("pages/dashboard.html");
+    expect(orderedPaths).toContain("pages/booking.html");
+    expect(orderedPaths).toContain("pages/tutor-profile.html");
+    expect(orderedPaths).not.toContain("tutors.html");
+    expect(orderedPaths).not.toContain("pricing.html");
+    // The home and 404 pages stay at the root.
+    expect(orderedPaths).toContain("index.html");
+    expect(orderedPaths).toContain("404.html");
+    expect(orderedPaths).not.toContain("pages/index.html");
+    expect(orderedPaths).not.toContain("pages/404.html");
+  });
+
+  it("orderBuildPaths leaves pages already in a subfolder alone", () => {
+    const { orderedPaths } = orderBuildPaths([
+      "pages/tutors.html",
+      "guide/intro.html",
+      "index.html",
+    ]);
+    expect(orderedPaths).toContain("pages/tutors.html");
+    expect(orderedPaths).toContain("guide/intro.html");
+    expect(orderedPaths).not.toContain("pages/guide/intro.html");
+  });
+
+  it("ensureOrganisedLayout relocates flat pages, rewrites their asset refs and corrects the manifest", () => {
+    const { files } = ensureOrganisedLayout([
+      {
+        path: "site.json",
+        content: JSON.stringify({
+          routes: [
+            { path: "/", file: "index.html", title: "Home" },
+            { path: "/tutors", file: "tutors.html", title: "Find tutors" },
+            { path: "/pricing", file: "pricing.html", title: "Pricing" },
+          ],
+          data: "js/data.js",
+        }),
+      },
+      {
+        path: "index.html",
+        content:
+          '<html><head><link rel="stylesheet" href="css/styles.css"></head><body><script src="js/app.js"></script></body></html>',
+      },
+      {
+        path: "tutors.html",
+        content:
+          '<html><head><link rel="stylesheet" href="css/styles.css"></head><body><img src="assets/x.svg"><script src="js/data.js"></script><script src="js/app.js"></script></body></html>',
+      },
+      {
+        path: "pricing.html",
+        content:
+          '<html><head><link rel="stylesheet" href="css/styles.css"></head><body></body></html>',
+      },
+      { path: "404.html", content: "<html></html>" },
+      { path: "css/styles.css", content: "h1{}" },
+      { path: "js/data.js", content: "window.SITE_DATA={};" },
+      { path: "js/app.js", content: "1;" },
+    ]);
+    expect(files.map((f) => f.path).sort()).toEqual([
+      "404.html",
+      "css/styles.css",
+      "index.html",
+      "js/app.js",
+      "js/data.js",
+      "pages/pricing.html",
+      "pages/tutors.html",
+      "site.json",
+    ]);
+    // A moved page's relative asset references go one level up.
+    const tutors = files.find((f) => f.path === "pages/tutors.html")?.content ?? "";
+    expect(tutors).toContain('href="../css/styles.css"');
+    expect(tutors).toContain('src="../assets/x.svg"');
+    expect(tutors).toContain('src="../js/data.js"');
+    expect(tutors).toContain('src="../js/app.js"');
+    // The home page at the root is untouched.
+    const index = files.find((f) => f.path === "index.html")?.content ?? "";
+    expect(index).toContain('href="css/styles.css"');
+    expect(index).not.toContain("../css/");
+    // The manifest points at the final paths.
+    const manifest = JSON.parse(
+      files.find((f) => f.path === "site.json")?.content ?? "{}",
+    );
+    expect(manifest.routes).toEqual([
+      { path: "/", file: "index.html", title: "Home" },
+      { path: "/tutors", file: "pages/tutors.html", title: "Find tutors" },
+      { path: "/pricing", file: "pages/pricing.html", title: "Pricing" },
+    ]);
+  });
+
+  it("the rules forbid location.href navigation and require plain GET search forms", () => {
+    expect(PREMIUM_BUILD_RULES).toContain("NEVER window.location.href");
+    expect(PREMIUM_BUILD_RULES).toContain("IN-SITE NAVIGATION IS LINKS AND FORMS ONLY");
+    expect(PREMIUM_BUILD_RULES).toContain('<form method="get" action="/tutors">');
+  });
+});

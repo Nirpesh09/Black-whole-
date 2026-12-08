@@ -25,7 +25,7 @@ import { injectPreviewErrorBridge } from "@/lib/preview-error-bridge";
 import { assembleHtml, type GeneratedFile } from "@/lib/cosmic-agent.server";
 import { savedSiteFiles } from "@/lib/saved-site-files";
 import { contentTypeFor, normalizeSitePath, pickFile } from "@/lib/site-platform.server";
-import { cleanPreviewPage, previewResponseHeaders, rewriteCssUrls, rewritePreviewLinks } from "@/lib/preview-links";
+import { cleanPreviewPage, inlinePreviewAssets, previewResponseHeaders, rewriteCssUrls, rewritePreviewLinks } from "@/lib/preview-links";
 import { injectNavShim } from "@/lib/site-nav-shim";
 
 export const Route = createFileRoute("/api/preview/$projectId")({
@@ -140,10 +140,22 @@ export const Route = createFileRoute("/api/preview/$projectId")({
                 : content;
             return new Response(body, { status: 200, headers: previewHeaders(type) });
           }
+          // Inline the page's stylesheet and scripts BEFORE rewriting
+          // links: the preview home page is the merged document
+          // assembleHtml already inlined, so it never fetches a
+          // stylesheet — but a raw inner page relied on a <link> fetch,
+          // and a shim-swapped inner page rendered unstyled in the live
+          // workspace even though the <link> href was correct. Inlining
+          // makes every preview page carry its styling with it, exactly
+          // like the home page. References that cannot be inlined are
+          // left for rewritePreviewLinks to point at the preview route.
           return new Response(
             withPreviewChrome(
               injectNavShim(
-                rewritePreviewLinks(content, { ...linkOpts, currentPage: resolvedPath }),
+                rewritePreviewLinks(
+                  inlinePreviewAssets(content, files, resolvedPath),
+                  { ...linkOpts, currentPage: resolvedPath },
+                ),
                 `/api/preview/${projectId}`,
               ),
             ),

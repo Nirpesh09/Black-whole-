@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TutorSphere — Find the right school tutor in India</title>
+  <meta name="description" content="Book verified Maths, Physics, Chemistry and English tutors by the hour. Search vetted Indian tutors, compare rates and ratings, and book a free first lesson.">
+  <meta property="og:title" content="TutorSphere — Find the right school tutor in India">
+  <meta property="og:description" content="Book verified Maths, Physics, Chemistry and English tutors by the hour.">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="assets/og-card.svg">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body data-page="home">
+
+  <header class="site-header">
+    <div class="container nav-wrap">
+      <a href="index.html" class="brand"><span class="brand-mark">T</span> TutorSphere</a>
+      <nav class="nav-links" aria-label="Primary">
+        <a href="index.html" class="active" aria-current="page">Home</a>
+        <a href="tutors.html">Find tutors</a>
+        <a href="pricing.html">Pricing</a>
+        <a href="dashboard.html">My lessons</a>
+      </nav>
+      <a href="tutors.html" class="btn btn-primary">Book a tutor</a>
+    </div>
+  </header>
+
+  <main>
+    <!-- Hero -->
+    <section class="hero">
+      <div class="container hero-inner">
+        <div>
+          <h1>Find your school tutor in minutes</h1>
+          <p>Hand-picked Maths, Physics, Chemistry and English tutors across India. Compare hourly rates and star ratings, preview reviews, and book a slot online — no phone tag.</p>
+          <form id="search-form" class="search-bar" role="search">
+            <label for="search-input" class="sr-only" style="position:absolute;left:-9999px">Search tutors</label>
+            <input id="search-input" name="q" type="search" placeholder="Search by subject, name or topic…" aria-label="Search tutors">
+            <button type="submit" class="btn btn-primary">Search</button>
+          </form>
+          <div class="hero-stats">
+            <div class="stat"><b>1,250+</b><span>Tutors listed</span></div>
+            <div class="stat"><b>4.7★</b><span>Average rating</span></div>
+            <div class="stat"><b>60k+</b><span>Lessons taught</span></div>
+          </div>
+        </div>
+        <div aria-hidden="true">
+          <svg viewBox="0 0 480 360" role="img" style="width:100%;height:auto">
+            <rect width="480" height="360" rx="24" fill="#FFEDD5"/>
+            <circle cx="120" cy="120" r="70" fill="#C2410C" opacity=".14"/>
+            <circle cx="380" cy="90" r="46" fill="#F59E0B" opacity=".25"/>
+            <rect x="70" y="150" width="180" height="120" rx="14" fill="#FFFFFF" stroke="#E2E8F0"/>
+            <rect x="90" y="170" width="120" height="14" rx="7" fill="#CBD5E1"/>
+            <rect x="90" y="196" width="90" height="12" rx="6" fill="#E2E8F0"/>
+            <rect x="90" y="220" width="130" height="12" rx="6" fill="#E2E8F0"/>
+            <circle cx="210" cy="250" r="16" fill="#C2410C"/>
+            <text x="210" y="255" text-anchor="middle" font-size="14" fill="#fff" font-family="sans-serif" font-weight="bold">▲</text>
+            <rect x="290" y="120" width="150" height="170" rx="14" fill="#FFFFFF" stroke="#E2E8F0"/>
+            <circle cx="365" cy="160" r="26" fill="#0F172A"/>
+            <text x="365" y="167" text-anchor="middle" font-size="18" fill="#F59E0B" font-family="sans-serif">★</text>
+            <rect x="310" y="200" width="110" height="12" rx="6" fill="#E2E8F0"/>
+            <rect x="310" y="222" width="86" height="12" rx="6" fill="#E2E8F0"/>
+            <rect x="310" y="256" width="80" height="18" rx="9" fill="#C2410C"/>
+            <text x="350" y="269" text-anchor="middle" font-size="11" fill="#fff" font-family="sans-serif" font-weight="bold">Book</text>
+            <path d="M60 330 L420 330" stroke="#CBD5E1" stroke-width="3" stroke-linecap="round"/>
+          </svg>
+        </div>
+      </div>
+    </section>
+
+    <!-- Subjects strip -->
+    <section class="section-tight">
+      <div class="container">
+        <div style="display:flex;flex-wrap:wrap;gap:12px">
+          <a href="tutors.html?subject=Mathematics" class="tag">Mathematics</a>
+          <a href="tutors.html?subject=Physics" class="tag">Physics</a>
+          <a href="tutors.html?subject=Chemistry" class="tag">Chemistry</a>
+          <a href="tutors.html?subject=English" class="tag">English</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- Featured tutors -->
+    <section class="section">
+      <div class="container">
+        <div class="section-head">
+          <h2>Featured tutors</h2>
+          <p class="muted">Our most-booked, highest-rated mentors this month.</p>
+        </div>
+        <div id="featured-grid" class="grid grid-tutors"></div>
+        <div style="text-align:center;margin-top:32px">
+          <a href="tutors.html" class="btn btn-outline">Browse all tutors →</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- Proof -->
+    <section class="section" style="background:var(--surface);border-top:1px solid var(--border);border-bottom:1px solid var(--border)">
+      <div class="container">
+        <div class="section-head center" style="margin:0 auto">
+          <h2>Why families choose TutorSphere</h2>
+        </div>
+        <div class="proof-grid">
+          <div class="card proof-card">
+            <div style="font-size:2rem">✅</div>
+            <h3>Vetted & verified</h3>
+            <p class="small muted">Every tutor passes a background check and a teaching demo before they appear on the platform.</p>
+          </div>
+          <div class="card proof-card">
+            <div style="font-size:2rem">💬</div>
+            <h3>See real reviews</h3>
+            <p class="small muted">Read genuine ratings from students before you book — no hidden feedback, everything is public.</p>
+          </div>
+          <div class="card proof-card">
+            <div style="font-size:2rem">🔁</div>
+            <h3>Free first lesson</h3>
+            <p class="small muted">Not sure? Your first 30-minute match call is free, and you can switch tutors any time.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CTA -->
+    <section class="section">
+      <div class="container center">
+        <h2>Ready to lift your grades?</h2>
+        <p class="muted" style="max-width:520px;margin:0 auto 24px">Search tutors by subject, compare rates, and book a slot you actually want — all online.</p>
+        <a href="tutors.html" class="btn btn-primary">Find a tutor</a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>
+        <h4>TutorSphere</h4>
+        <p class="small">India's friendly marketplace for school tutoring — Maths, Physics, Chemistry and English.</p>
+      </div>
+      <div>
+        <h4>Explore</h4>
+        <p class="small"><a href="tutors.html">Find tutors</a><br><a href="pricing.html">Pricing</a><br><a href="dashboard.html">My lessons</a></p>
+      </div>
+      <div>
+        <h4>Subjects</h4>
+        <p class="small"><a href="tutors.html?subject=Mathematics">Mathematics</a><br><a href="tutors.html?subject=Physics">Physics</a><br><a href="tutors.html?subject=Chemistry">Chemistry</a><br><a href="tutors.html?subject=English">English</a></p>
+      </div>
+      <div>
+        <h4>Support</h4>
+        <p class="small"><a href="tutors.html">Find a tutor</a><br><a href="dashboard.html">My lessons</a><br><a href="pricing.html">See pricing</a></p>
+      </div>
+    </div>
+    <div class="footer-bottom">© <span id="year"></span> TutorSphere. Made with care in India.</div>
+  </footer>
+
+  <script src="js/data.js"></script>
+  <script src="js/app.js"></script>
+  <script>
+    (function () {
+      var grid = document.getElementById("featured-grid");
+      var featured = [1, 2, 5, 7].map(function (id) { return window.TUTOR_DATA.getById(id); });
+      grid.innerHTML = featured.map(window.tutorCardHTML).join("");
+    })();
+  </script>
+</body>
+</html>

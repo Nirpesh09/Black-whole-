@@ -175,7 +175,6 @@ describe("nav shim — same-site clicks swap without a reload", () => {
       <a href="https://example.com/x" id="ext">E</a>
       <a href="#top" id="frag">F</a>
       <a href="/p/tutorsphere/assets/brochure.pdf" id="pdf">P</a>
-      <a href="/p/tutorsphere/" id="same">S</a>
       <form data-bw-form="contact"><button type="submit" id="submit">Send</button></form>`;
     clickLink(window, "#meta", { metaKey: true });
     clickLink(window, "#blank");
@@ -183,7 +182,9 @@ describe("nav shim — same-site clicks swap without a reload", () => {
     clickLink(window, "#ext");
     clickLink(window, "#frag");
     clickLink(window, "#pdf");
-    clickLink(window, "#same");
+    // NOTE: a same-URL link is NOT in this list any more — round 3
+    // intercepts exact-same-URL clicks and re-renders in place (a hub
+    // CTA pointing at the page already shown must not full-load).
     const submit = window.document.querySelector("#submit") as HTMLElement;
     submit.dispatchEvent(new window.MouseEvent("click", { bubbles: true, cancelable: true }));
     await flush(25);
@@ -438,6 +439,135 @@ describe("nav shim — opaque origin (sandboxed preview iframe)", () => {
   it("a cross-host link is still not intercepted under an opaque origin", async () => {
     const { window, fetchMock } = makeOpaqueWindow();
     clickLink(window, 'a[href="https://example.com/out"]');
+    await flush(50);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+// Regression tests for the 2026-12-08 round-3 live verification. The
+// round-2 shim passed its own simulation, but live clicks proved three
+// remaining failures: (1) a hub link pointing at the page already shown
+// (logo on /, "Book a tutor" on /tutors) full-loaded because
+// shouldIntercept rejected same-URL links, and after that full load every
+// later click full-loaded too; (2) page scripts read window.location
+// during init, but the shim swapped the document BEFORE moving the
+// address, so an inline script saw the previous page's URL (external
+// scripts only escaped this by executing asynchronously, after the
+// pushState); (3) a plain GET search form submitted natively and
+// full-loaded, and the agent's location.href submit handler could not be
+// intercepted at all.
+describe("nav shim — round-3: same-URL links, URL-first swap, GET forms", () => {
+  const HOME3 = `<!DOCTYPE html><html><head><base data-bw-base="/p/tutorsphere/" data-bw-slug="tutorsphere" data-bw-file="/index.html"><title>Home</title></head><body><h1>Home</h1><a href="/p/tutorsphere/" class="brand">TutorSphere</a><a href="/p/tutorsphere/tutors" class="btn btn-primary">Book a tutor</a><form method="get" action="/p/tutorsphere/tutors"><input name="q" value="Physics"><button type="submit">Search</button></form></body></html>`;
+  // The swapped-in page records the URL its inline script saw at init
+  // time — the exact signal a query-param page (tutors.js readParams,
+  // tutor-profile.js getParam("id")) depends on.
+  const TUTORS3 = `<!DOCTYPE html><html><head><base data-bw-base="/p/tutorsphere/" data-bw-slug="tutorsphere" data-bw-file="/tutors.html"><title>Tutors</title></head><body><h1>All tutors</h1><script>window.__seenSearch = window.location.search; window.__seenPath = window.location.pathname;</script><a href="/p/tutorsphere/tutors">Find tutors</a><a href="/p/tutorsphere/">Home</a></body></html>`;
+  const PAGES3: Record<string, string> = {
+    "https://blackwhole.online/p/tutorsphere/": HOME3,
+    "https://blackwhole.online/p/tutorsphere/tutors": TUTORS3,
+  };
+
+  function makeWindow3(url: string, html: string) {
+    const dom = new JSDOM(html, { url, runScripts: "dangerously", pretendToBeVisual: true });
+    const { window } = dom;
+    window.scrollTo = vi.fn() as never;
+    window.HTMLElement.prototype.scrollIntoView = vi.fn() as never;
+    const fetchMock = vi.fn(async (input: unknown) => {
+      const raw =
+        typeof input === "string" ? input : String((input as { href?: string }).href ?? input);
+      const href = raw.split("#")[0];
+      // A search submit lands on /tutors?q=Physics: the page is the
+      // tutors document, the query rides along in the response URL.
+      const key = href.split("?")[0];
+      const text = PAGES3[key];
+      if (!text) {
+        return {
+          ok: false,
+          status: 404,
+          url: href,
+          headers: { get: () => "text/html" },
+          text: async () => "not found",
+        };
+      }
+      return {
+        ok: true,
+        status: 200,
+        url: href,
+        headers: { get: () => "text/html; charset=utf-8" },
+        text: async () => text,
+      };
+    });
+    window.fetch = fetchMock as never;
+    install(window);
+    return { window, fetchMock };
+  }
+
+  it("a same-URL click swaps in place and does not push a duplicate history entry", async () => {
+    const { window, fetchMock } = makeWindow3(TUTORS_URL, TUTORS3);
+    const beforeLen = window.history.length;
+    const probe = window.document.querySelector("h1");
+    clickLink(window, 'a[href="/p/tutorsphere/tutors"]');
+    await flush(50);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    // The document re-rendered (the old h1 is detached) even though the
+    // content is identical — the swap happened, not a full load.
+    expect(window.document.contains(probe)).toBe(false);
+    expect(window.document.querySelector("h1")?.textContent).toBe("All tutors");
+    expect(window.location.href).toBe(TUTORS_URL);
+    expect(window.history.length).toBe(beforeLen);
+  });
+
+  it("a same-URL link differing only by fragment still scrolls natively (no fetch)", async () => {
+    const { window, fetchMock } = makeWindow3(HOME_URL, HOME3);
+    const a = window.document.createElement("a");
+    a.setAttribute("href", "/p/tutorsphere/#list");
+    a.textContent = "List";
+    window.document.body.appendChild(a);
+    a.dispatchEvent(new window.MouseEvent("click", { bubbles: true, cancelable: true, button: 0 }));
+    await flush(50);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("a swapped-in page's inline script sees the NEW URL, not the previous page's", async () => {
+    const { window } = makeWindow3(HOME_URL, HOME3);
+    clickLink(window, 'a.btn-primary[href="/p/tutorsphere/tutors"]');
+    await flush(50);
+    expect(window.location.href).toBe(TUTORS_URL);
+    // The inline script on the tutors page ran during the swap; with the
+    // old order (swap before pushState) it would have read the home
+    // page's empty search and the wrong pathname.
+    expect((window as unknown as { __seenSearch?: string }).__seenSearch).toBe("");
+    expect((window as unknown as { __seenPath?: string }).__seenPath).toBe("/p/tutorsphere/tutors");
+  });
+
+  it("a plain GET search form submits in place to its action with the query", async () => {
+    const { window, fetchMock } = makeWindow3(HOME_URL, HOME3);
+    const form = window.document.querySelector("form") as HTMLFormElement;
+    form.dispatchEvent(new window.Event("submit", { bubbles: true, cancelable: true }));
+    await flush(50);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0]?.[0]).toBe(
+      "https://blackwhole.online/p/tutorsphere/tutors?q=Physics",
+    );
+    expect(window.document.querySelector("h1")?.textContent).toBe("All tutors");
+    expect(window.location.href).toBe("https://blackwhole.online/p/tutorsphere/tutors?q=Physics");
+  });
+
+  it("a GET form with its own submit handler keeps its behaviour (not hijacked)", async () => {
+    const { window, fetchMock } = makeWindow3(HOME_URL, HOME3);
+    const form = window.document.querySelector("form") as HTMLFormElement;
+    form.addEventListener("submit", (ev) => ev.preventDefault());
+    form.dispatchEvent(new window.Event("submit", { bubbles: true, cancelable: true }));
+    await flush(50);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(window.location.href).toBe(HOME_URL);
+  });
+
+  it("a POST form is never hijacked", async () => {
+    const { window, fetchMock } = makeWindow3(HOME_URL, HOME3);
+    const form = window.document.querySelector("form") as HTMLFormElement;
+    form.setAttribute("method", "post");
+    form.dispatchEvent(new window.Event("submit", { bubbles: true, cancelable: true }));
     await flush(50);
     expect(fetchMock).not.toHaveBeenCalled();
   });

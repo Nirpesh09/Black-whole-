@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Browse Tutors — Compare rates, ratings & subjects | TutorSphere</title>
+  <meta name="description" content="Filter vetted Indian tutors by subject, hourly price and rating. Compare real reviews and book your match in minutes.">
+  <meta property="og:title" content="Browse Tutors — TutorSphere">
+  <meta property="og:description" content="Filter vetted Indian tutors by subject, price and rating.">
+  <meta property="og:image" content="assets/og-card.svg">
+  <meta property="og:title" content="Find Tutors — TutorSphere">
+  <meta property="og:description" content="Filter verified Maths, Physics, Chemistry and English tutors by subject, price and rating.">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="assets/og-card.svg">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body data-page="tutors">
+
+  <header class="site-header">
+    <div class="container nav-wrap">
+      <a href="index.html" class="brand"><span class="brand-mark">T</span> TutorSphere</a>
+      <nav class="nav-links" aria-label="Primary">
+        <a href="index.html">Home</a>
+        <a href="tutors.html" class="active" aria-current="page">Find tutors</a>
+        <a href="pricing.html">Pricing</a>
+        <a href="dashboard.html">My lessons</a>
+      </nav>
+      <a href="dashboard.html" class="btn btn-outline">My lessons</a>
+    </div>
+  </header>
+
+  <main>
+    <section class="section">
+      <div class="container">
+        <h1>Find your tutor</h1>
+        <p class="muted" style="max-width:560px">Filter by subject, budget and rating. Every result links to a full profile with real student reviews.</p>
+
+        <div class="card" style="padding:24px;margin-top:24px">
+          <form id="filter-form" onsubmit="return false">
+            <div class="filters">
+              <div class="filter-group">
+                <fieldset>
+                  <legend>Subject</legend>
+                  <div id="subject-filters"></div>
+                </fieldset>
+              </div>
+              <div class="filter-group">
+                <label for="price-max">Max hourly rate</label>
+                <input type="range" id="price-max" min="400" max="700" step="10" value="700">
+                <div class="range-labels"><span>₹400</span><span id="price-label">₹700</span></div>
+              </div>
+              <div class="filter-group">
+                <label for="min-rating">Minimum rating</label>
+                <select id="min-rating">
+                  <option value="0">Any rating</option>
+                  <option value="4.5">4.5 ★ & above</option>
+                  <option value="4.7">4.7 ★ & above</option>
+                  <option value="4.8">4.8 ★ & above</option>
+                </select>
+              </div>
+              <div class="filter-group">
+                <label for="search-q">Search</label>
+                <input type="search" id="search-q" placeholder="Name, subject, city…">
+              </div>
+            </div>
+            <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-top:8px">
+              <button id="apply-filters" class="btn btn-primary">Apply filters</button>
+              <button id="clear-filters" class="btn btn-ghost">Clear all</button>
+              <span class="small muted" id="result-count"></span>
+            </div>
+          </form>
+        </div>
+
+        <div id="tutors-grid" class="grid grid-tutors" style="margin-top:32px"></div>
+        <div id="no-results" class="empty-state" hidden>
+          <div class="big">🔍</div>
+          <h3>No tutors match</h3>
+          <p class="muted">Try widening your price range or clearing a filter.</p>
+          <button class="btn btn-outline" id="no-results-clear">Clear filters</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>
+        <h4>TutorSphere</h4>
+        <p class="small">India's friendly marketplace for school tutoring.</p>
+      </div>
+      <div>
+        <h4>Explore</h4>
+        <p class="small"><a href="index.html">Home</a><br><a href="pricing.html">Pricing</a><br><a href="dashboard.html">My lessons</a></p>
+      </div>
+      <div>
+        <h4>Subjects</h4>
+        <p class="small"><a href="tutors.html?subject=Mathematics">Mathematics</a><br><a href="tutors.html?subject=Physics">Physics</a><br><a href="tutors.html?subject=Chemistry">Chemistry</a><br><a href="tutors.html?subject=English">English</a></p>
+      </div>
+      <div>
+        <h4>Support</h4>
+        <p class="small"><a href="#">Help centre</a><br><a href="#">Contact us</a></p>
+      </div>
+    </div>
+    <div class="footer-bottom">© <span id="year"></span> TutorSphere.</div>
+  </footer>
+
+  <script src="js/data.js"></script>
+  <script src="js/app.js"></script>
+  <script src="js/tutors.js"></script>
+</body>
+</html>

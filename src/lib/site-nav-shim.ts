@@ -97,7 +97,21 @@ export const BW_NAV_SHIM_SCRIPT: string = `(function () {
     if (url.protocol !== "http:" && url.protocol !== "https:") return null;
     if (!inScope(url)) return null;
     if (NON_HTML_EXT.test(url.pathname)) return null;
-    if (url.pathname === location.pathname && url.search === location.search) return null;
+    // A link to the page already shown, differing only by fragment, is a
+    // native fragment scroll — let the browser do it (no reload, no fetch).
+    // But a click on the EXACT same URL (logo, a hub CTA like "Book a
+    // tutor" pointing at /tutors while already on /tutors) must still
+    // swap in place: returning null here made those links full-load, and
+    // after a full load the shim restarts from scratch. The duplicate
+    // history entry is avoided in navigate(), which skips pushState when
+    // the target path+search is already showing.
+    if (
+      url.pathname === location.pathname &&
+      url.search === location.search &&
+      url.hash &&
+      url.hash !== location.hash
+    )
+      return null;
     return url;
   }
 
@@ -169,10 +183,6 @@ export const BW_NAV_SHIM_SCRIPT: string = `(function () {
 
   function navigate(url, push) {
     return load(url).then(function (entry) {
-      if (push) {
-        try { history.replaceState({ y: window.scrollY || 0 }, ""); } catch (e) {}
-      }
-      swap(entry);
       // The address the browser actually shows, not the one that was
       // requested: a link the page wrote as "tutors.html" redirects to
       // the clean "/tutors", and the fragment-only popstate guard below
@@ -181,14 +191,33 @@ export const BW_NAV_SHIM_SCRIPT: string = `(function () {
       // re-fetched the page instead of recognising it as fragment-only.
       var finalUrl = url;
       try { finalUrl = new URL(entry.url); } catch (e) {}
-      currentPath = finalUrl.pathname + finalUrl.search;
+      // Move the address FIRST, then swap the document: page scripts
+      // read window.location when they init (query params, the current
+      // tutor id), and they must see the NEW page's URL. Swapping first
+      // left inline scripts reading the previous page's URL — external
+      // scripts only escaped this because they execute asynchronously,
+      // after the pushState that used to come last. A failed swap after
+      // the push falls back to a full load of the same URL, so the
+      // visitor is never stranded on the wrong address.
+      var samePage =
+        finalUrl.pathname + finalUrl.search === currentPath;
       if (push) {
-        // Keep the requested fragment in the address bar: fetch strips it
-        // from the response URL, but the visitor asked for #list.
-        var pushUrl = entry.url;
-        if (url.hash && pushUrl.indexOf("#") === -1) pushUrl += url.hash;
-        try { history.pushState({ y: 0 }, "", pushUrl); } catch (e) {}
+        try { history.replaceState({ y: window.scrollY || 0 }, ""); } catch (e) {}
+        currentPath = finalUrl.pathname + finalUrl.search;
+        // Same page re-rendered (logo / hub CTA while already there):
+        // pushing a duplicate entry would make Back return to the same
+        // URL, so keep the current entry and only swap the document.
+        if (!samePage) {
+          // Keep the requested fragment in the address bar: fetch strips
+          // it from the response URL, but the visitor asked for #list.
+          var pushUrl = entry.url;
+          if (url.hash && pushUrl.indexOf("#") === -1) pushUrl += url.hash;
+          try { history.pushState({ y: 0 }, "", pushUrl); } catch (e) {}
+        }
+      } else {
+        currentPath = finalUrl.pathname + finalUrl.search;
       }
+      swap(entry);
       afterSwap(url);
     });
   }
@@ -201,6 +230,37 @@ export const BW_NAV_SHIM_SCRIPT: string = `(function () {
     ev.preventDefault();
     var href = url.href;
     navigate(url, true).catch(function () { window.location.href = href; });
+  });
+
+  // Plain GET forms (e.g. a search form with action="/tutors") navigate
+  // in place like a link click: the browser's own GET submit is a full
+  // page load, and the shim cannot intercept location.href assignments,
+  // so a form that submits natively must be caught here. Forms with
+  // their own JS handler (defaultPrevented) keep their behaviour, and
+  // platform contact forms (data-bw-form) and opted-out forms
+  // (data-bw-no-spa) are never hijacked. POST forms always reload.
+  document.addEventListener("submit", function (ev) {
+    var form = ev.target;
+    if (!form || form.tagName !== "FORM") return;
+    if (ev.defaultPrevented) return;
+    if (form.hasAttribute("data-bw-no-spa")) return;
+    if (form.hasAttribute("data-bw-form")) return;
+    var method = (form.getAttribute("method") || "get").toLowerCase();
+    if (method !== "get") return;
+    var action = form.getAttribute("action");
+    var url;
+    try { url = new URL(action || "", location.href); } catch (e) { return; }
+    if (url.protocol !== "http:" && url.protocol !== "https:") return;
+    if (!inScope(url)) return;
+    if (NON_HTML_EXT.test(url.pathname)) return;
+    var data;
+    try { data = new URLSearchParams(new FormData(form)); } catch (e) { return; }
+    var qs = data.toString();
+    var target = new URL(url.href);
+    target.search = qs ? "?" + qs : "";
+    target.hash = "";
+    ev.preventDefault();
+    navigate(target, true).catch(function () { window.location.href = target.href; });
   });
 
   window.addEventListener("popstate", function (ev) {

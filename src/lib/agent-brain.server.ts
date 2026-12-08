@@ -39,6 +39,7 @@ STRUCTURE — folders, one shared manifest, one shared data file (never flat fil
 - SHARED DATA, NEVER COPIES: all names, prices, rates, lists and content data live ONLY in js/data.js, exposed as one global (e.g. window.SITE_DATA). Every page and every script reads from it. NEVER hardcode a tutor, product, price or list item inside a page file or a page script — a name that exists in one file and not in js/data.js is a bug. If two pages show the same tutor, they read the same object from js/data.js.
 - SHARED CHROME: every page has the identical header and footer (same nav, same links, same classes). Copy the header/footer markup exactly from index.html into each page, so every page looks like part of one site.
 - CLEAN LINKS ONLY: link between pages with clean route paths — href="/tutors", href="/pricing", href="/dashboard" — NEVER href="tutors.html" or href="pages/tutors.html". The address bar shows the route name, never a file name. Asset links are relative to the file that uses them (from pages/, use ../css/styles.css and ../js/data.js; from the root, css/styles.css and js/data.js).
+- IN-SITE NAVIGATION IS LINKS AND FORMS ONLY: never navigate with JavaScript — NEVER window.location.href, window.location.assign or window.location.replace for a page inside this site (the platform's navigation shim cannot intercept those, so they force a full page load). Search and filter forms are plain GET forms with an action naming the target route — e.g. <form method="get" action="/tutors"> with a named input — and NO submit handler, NO onclick navigation. A search submit must be a form the browser submits, not a script that sets location.href.
 - SINGLE-PAGE SITES: a landing page is still one index.html at the root with css/styles.css, js/data.js and js/app.js beside it — the same folders, the same manifest (one route: "/").
 
 CONTENT
@@ -447,7 +448,59 @@ export function ensureOrganisedLayout(files: GeneratedFile[]): {
       added.push("site.json");
     }
   }
-  if (!didSplit && added.length === 0) return { files, added, split: false };
+  // Relocate flat pages into pages/ (covers the monolith path and the
+  // build-chat write_file choke point, where files arrive flat). Pages
+  // that already live in a subfolder are untouched. A moved page's
+  // relative asset references are rewritten one level up (css/ -> ../css/,
+  // js/ -> ../js/, assets/ -> ../assets/) so its stylesheet and scripts
+  // still resolve, and the manifest's route file fields are corrected to
+  // the final paths — otherwise the manifest and the file set disagree.
+  const moved = new Map<string, string>();
+  for (const f of out) {
+    const clean = f.path.replace(/^\.?\//, "");
+    if (
+      /\.html?$/i.test(clean) &&
+      !clean.includes("/") &&
+      !/^index\.html?$/i.test(clean) &&
+      !/^404\.html?$/i.test(clean)
+    ) {
+      moved.set(clean, `pages/${clean}`);
+    }
+  }
+  if (moved.size > 0) {
+    const rewriteRefs = (content: string): string =>
+      content.replace(
+        /((?:href|src|action|poster|data-src)=["'])(css\/|js\/|assets\/)/gi,
+        "$1../$2",
+      );
+    out = out.map((f) => {
+      const clean = f.path.replace(/^\.?\//, "");
+      const dest = moved.get(clean);
+      if (!dest) return f;
+      return { path: dest, content: rewriteRefs(f.content) };
+    });
+    const manifestFile = out.find(
+      (f) => f.path.replace(/^\.?\//, "") === "site.json",
+    );
+    if (manifestFile) {
+      try {
+        const manifest = JSON.parse(manifestFile.content) as {
+          routes?: { path?: string; file?: string; title?: string }[];
+        };
+        if (Array.isArray(manifest.routes)) {
+          for (const route of manifest.routes) {
+            const file = (route.file ?? "").replace(/^\.?\//, "");
+            if (moved.has(file)) route.file = moved.get(file);
+          }
+          manifestFile.content = JSON.stringify(manifest, null, 2) + "\n";
+        }
+      } catch {
+        // A malformed manifest is the caller's problem; the files still move.
+      }
+    }
+  }
+  if (!didSplit && added.length === 0 && moved.size === 0)
+    return { files, added, split: false };
   return { files: out, added, split: didSplit };
 }
 
@@ -502,6 +555,23 @@ export function orderBuildPaths(rawList: string[]): {
     "styles.css": "css/styles.css",
     "script.js": "js/app.js",
   };
+  // The organised layout puts every page except the home and 404 pages
+  // under pages/ — but the analysis plan is the model's own list, and a
+  // flat "tutors.html" there used to win over the prose rule that says
+  // pages/. Normalise here so files are generated at pages/ paths from
+  // the start AND the manifest the model writes first lists them; a late
+  // relocation cannot fix the build path (each file is persisted the
+  // moment it is generated, and the caller only inserts files whose
+  // content differs — so a relocated copy would leave BOTH paths in the
+  // set, and flat files win resolution).
+  const normalisePagePath = (p: string): string => {
+    const clean = p.replace(/^\.?\//, "");
+    if (!/\.html?$/i.test(clean)) return p;
+    if (clean.includes("/")) return p;
+    const base = clean.split("/").pop() ?? clean;
+    if (/^index\.html?$/i.test(base) || /^404\.html?$/i.test(base)) return p;
+    return `pages/${base}`;
+  };
   const seenPaths = new Set<string>();
   const orderedPaths: string[] = [];
   for (const p of [
@@ -512,7 +582,8 @@ export function orderBuildPaths(rawList: string[]): {
     "js/app.js",
     ...rawList,
   ]) {
-    const path = LEGACY_PATH_ALIASES[(p ?? "").trim()] ?? (p ?? "").trim();
+    const aliased = LEGACY_PATH_ALIASES[(p ?? "").trim()] ?? (p ?? "").trim();
+    const path = normalisePagePath(aliased);
     if (!path || seenPaths.has(path)) continue;
     seenPaths.add(path);
     orderedPaths.push(path);

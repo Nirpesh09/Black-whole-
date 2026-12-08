@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildPreviewPageUrl,
   cleanPreviewPage,
+  inlinePreviewAssets,
   previewResponseHeaders,
   resolvePreviewPage,
   rewriteCssUrls,
@@ -221,5 +222,53 @@ describe("previewResponseHeaders", () => {
       "application/javascript",
     );
     expect(previewResponseHeaders("image/svg+xml")["content-type"]).toBe("image/svg+xml");
+  });
+});
+
+// Regression tests for the 2026-12-08 round-3 preview finding: a
+// workspace preview swap rendered the new page unstyled. The home page is
+// served from project.preview_html — the merged document assembleHtml
+// already inlined — so it never fetches a stylesheet, but inner pages
+// (?page=...) were served from raw draft files and relied on a <link>
+// fetch. The preview route now inlines inner-page assets the same way,
+// so a swapped-in page carries its styling with it.
+describe("inlinePreviewAssets", () => {
+  const FILES = {
+    "/css/styles.css": ":root{--brand:#c2410c}h1{color:var(--brand)}",
+    "/js/data.js": "window.SITE_DATA={tutors:[]};",
+    "/js/app.js": "window.__appRan=true;",
+  };
+  const PAGE =
+    '<html><head><link rel="stylesheet" href="css/styles.css"></head>' +
+    '<body><script src="js/data.js"></script><script src="js/app.js"></script>' +
+    '<script src="https://example.com/widget.js"></script></body></html>';
+
+  it("inlines the local stylesheet and scripts, leaving external ones alone", () => {
+    const out = inlinePreviewAssets(PAGE, FILES, "/tutors.html");
+    expect(out).not.toContain('href="css/styles.css"');
+    expect(out).toContain("<style>\n:root{--brand:#c2410c}h1{color:var(--brand)}\n</style>");
+    expect(out).not.toContain('src="js/data.js"');
+    expect(out).toContain("<script>\nwindow.SITE_DATA={tutors:[]};\n</script>");
+    expect(out).toContain("<script>\nwindow.__appRan=true;\n</script>");
+    expect(out).toContain('src="https://example.com/widget.js"');
+  });
+
+  it("resolves asset hrefs relative to the page's directory (pages/ layout)", () => {
+    const out = inlinePreviewAssets(
+      '<html><head><link rel="stylesheet" href="../css/styles.css"></head><body></body></html>',
+      FILES,
+      "/pages/tutors.html",
+    );
+    expect(out).toContain("--brand");
+    expect(out).not.toContain('href="../css/styles.css"');
+  });
+
+  it("leaves a reference it cannot resolve for the link rewrite to handle", () => {
+    const out = inlinePreviewAssets(
+      '<html><head><link rel="stylesheet" href="css/missing.css"></head><body></body></html>',
+      FILES,
+      "/tutors.html",
+    );
+    expect(out).toContain('href="css/missing.css"');
   });
 });
