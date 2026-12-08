@@ -38,8 +38,13 @@
 //   failed swap never strands the visitor.
 // - Forms, external links, target=_blank, download links, fragment-only
 //   links and links marked data-bw-no-spa are NEVER intercepted.
-// - Hover prefetch (80ms, skipped on save-data) warms the cache, which is
-//   what makes the click feel instant.
+// - Hover prefetch (80ms, skipped on save-data) warms the cache, and an
+//   idle prefetch shortly after load warms every in-scope link on the
+//   page — that is what makes the FIRST click feel instant, because
+//   published HTML is not browser-cached and the first fetch of each
+//   URL would otherwise pay the full server round-trip.
+// - A hung fetch aborts after 15 s and falls back to a full navigation
+//   instead of stranding the visitor on stale content forever.
 //
 // Browser-safe: no imports, no TypeScript syntax inside the script string
 // (it is injected verbatim into served HTML), no "</script" sequence.
@@ -127,7 +132,24 @@ export const BW_NAV_SHIM_SCRIPT: string = `(function () {
     if (hit) return Promise.resolve({ url: hit.url, text: hit.text, doc: parse(hit.text) });
     var p = inflight.get(key);
     if (p) return p;
-    p = fetch(url.href, { credentials: "same-origin", headers: { accept: "text/html" } })
+    // A hung fetch must not strand the visitor on stale content forever:
+    // abort after 15 s and let the caller fall back to a full navigation.
+    // (The server answers from the database on every request and published
+    // HTML is not browser-cached, so a first fetch can legitimately take
+    // seconds — the timeout is a safety net, not a deadline for a swap.)
+    var controller = null;
+    var timer = null;
+    try {
+      if (typeof AbortController !== "undefined") {
+        controller = new AbortController();
+        timer = setTimeout(function () {
+          try { controller.abort(); } catch (e) {}
+        }, 15000);
+      }
+    } catch (e) {}
+    var fetchInit = { credentials: "same-origin", headers: { accept: "text/html" } };
+    if (controller) fetchInit.signal = controller.signal;
+    p = fetch(url.href, fetchInit)
       .then(function (res) {
         if (!res.ok) throw new Error("http " + res.status);
         var type = res.headers.get("content-type") || "";
@@ -140,7 +162,7 @@ export const BW_NAV_SHIM_SCRIPT: string = `(function () {
         return { url: r.url, text: r.text, doc: parse(r.text) };
       });
     inflight.set(key, p);
-    p.then(function () { inflight.delete(key); }, function () { inflight.delete(key); });
+    p.then(function () { inflight.delete(key); if (timer) clearTimeout(timer); }, function () { inflight.delete(key); if (timer) clearTimeout(timer); });
     return p;
   }
 
@@ -290,6 +312,35 @@ export const BW_NAV_SHIM_SCRIPT: string = `(function () {
       load(url).catch(function () {});
     }, 80);
   });
+
+  // Warm the cache for this page's own links shortly after load, so the
+  // FIRST click on each one swaps from memory instead of waiting on the
+  // network. This is what makes the first click feel instant: the server
+  // answers every page fetch from the database and published HTML is not
+  // browser-cached (Cache-Control: no-cache), so without this the first
+  // click on each URL pays the full round-trip — seconds of stale content
+  // on a slow origin. Hover prefetch (above) covers links the visitor
+  // points at; this covers the rest, a few at a time, only when the
+  // browser is idle, and never on save-data. A failed prefetch is
+  // silent: the click just fetches normally.
+  function prefetchVisible() {
+    if (navigator.connection && navigator.connection.saveData) return;
+    var links = document.querySelectorAll("a[href]");
+    var n = 0;
+    for (var i = 0; i < links.length && n < 8; i++) {
+      var url = shouldIntercept(links[i], { button: 0, metaKey: false, ctrlKey: false, shiftKey: false, altKey: false, defaultPrevented: false });
+      if (!url) continue;
+      if (url.href === location.href) continue;
+      if (cache.has(url.href) || inflight.has(url.href)) continue;
+      n++;
+      load(url).catch(function () {});
+    }
+  }
+  if (typeof requestIdleCallback === "function") {
+    requestIdleCallback(function () { prefetchVisible(); }, { timeout: 2000 });
+  } else {
+    setTimeout(prefetchVisible, 1000);
+  }
 
   try { history.replaceState({ y: window.scrollY || 0 }, ""); } catch (e) {}
 })();`;

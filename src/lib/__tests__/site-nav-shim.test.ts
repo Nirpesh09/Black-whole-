@@ -572,3 +572,110 @@ describe("nav shim — round-3: same-URL links, URL-first swap, GET forms", () =
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });
+
+// Regression tests for the 2026-12-08 round-4 live measurement: the shim
+// worked, but every swap paid a multi-second server round-trip (TTFB
+// 1.5–5.7 s, no browser caching of published HTML), so swaps showed
+// stale content for seconds and about half the clicks fell back to a full
+// page load. The hover-only prefetch almost never completed before the
+// click. The fix warms the cache for the page's own links shortly after
+// load (idle prefetch), and a hung fetch aborts after 15 s instead of
+// stranding the visitor on stale content forever.
+describe("nav shim — round-4: idle prefetch and fetch timeout", () => {
+  const HOME4 = `<!DOCTYPE html><html><head><base data-bw-base="/p/tutorsphere/" data-bw-slug="tutorsphere" data-bw-file="/index.html"><title>Home</title></head><body><h1>Home</h1><a href="/p/tutorsphere/">Home</a><a href="/p/tutorsphere/tutors">Find tutors</a><a href="/p/tutorsphere/pricing">Pricing</a><a href="https://example.com/out">Out</a></body></html>`;
+
+  function makeWindow4() {
+    const dom = new JSDOM(HOME4, {
+      url: HOME_URL,
+      runScripts: "dangerously",
+      pretendToBeVisual: true,
+    });
+    const { window } = dom;
+    window.scrollTo = vi.fn() as never;
+    window.HTMLElement.prototype.scrollIntoView = vi.fn() as never;
+    const fetchMock = vi.fn(async (input: unknown) => {
+      const raw =
+        typeof input === "string" ? input : String((input as { href?: string }).href ?? input);
+      const href = raw.split("#")[0];
+      const text = PAGES[href];
+      if (!text) {
+        return {
+          ok: false,
+          status: 404,
+          url: href,
+          headers: { get: () => "text/html" },
+          text: async () => "not found",
+        };
+      }
+      return {
+        ok: true,
+        status: 200,
+        url: href,
+        headers: { get: () => "text/html; charset=utf-8" },
+        text: async () => text,
+      };
+    });
+    window.fetch = fetchMock as never;
+    install(window);
+    return { window, fetchMock };
+  }
+
+  it("warms the cache for the page's links without any hover, so the first click needs no fetch", async () => {
+    const { window, fetchMock } = makeWindow4();
+    // jsdom has no requestIdleCallback, so the setTimeout(1000)
+    // fallback applies.
+    await new Promise((r) => setTimeout(r, 1200));
+    // Both in-scope links prefetched; the same-URL home link and the
+    // external link are skipped.
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock.mock.calls.map((c) => c[0]).sort()).toEqual([
+      PRICING_URL,
+      TUTORS_URL,
+    ]);
+    // The first click on a prefetched link swaps from the cache: no
+    // further fetch at all.
+    clickLink(window, 'a[href="/p/tutorsphere/tutors"]');
+    await flush(50);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(window.document.querySelector("h1")?.textContent).toBe("All tutors");
+  });
+
+  it("aborts a hung fetch after 15 s and falls back instead of hanging", async () => {
+    vi.useFakeTimers();
+    try {
+      const dom = new JSDOM(HOME4, {
+        url: HOME_URL,
+        runScripts: "dangerously",
+        pretendToBeVisual: true,
+      });
+      const { window } = dom;
+      window.scrollTo = vi.fn() as never;
+      window.HTMLElement.prototype.scrollIntoView = vi.fn() as never;
+      let seenSignals: Array<{ url: string; signal: AbortSignal | undefined }> = [];
+      const fetchMock = vi.fn((input: unknown, init?: { signal?: AbortSignal }) => {
+        const url = typeof input === "string" ? input : String((input as { href?: string }).href ?? input);
+        seenSignals.push({ url, signal: init?.signal });
+        // A fetch that never settles — but honours the abort signal,
+        // as a real fetch does.
+        return new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () =>
+            reject(new DOMException("aborted", "AbortError")),
+          );
+        });
+      });
+      window.fetch = fetchMock as never;
+      install(window);
+      clickLink(window, 'a[href="/p/tutorsphere/tutors"]');
+      // The click's fetch is in flight; the 15 s abort timer fires.
+      await vi.advanceTimersByTimeAsync(15000);
+      const clicked = seenSignals.find((s) => s.url === TUTORS_URL);
+      expect(clicked?.signal?.aborted).toBe(true);
+      // The abort rejects the fetch, the shim falls back to a full
+      // navigation (jsdom cannot navigate, so the page simply does not
+      // swap — the fallback path ran instead of hanging forever).
+      expect(window.document.querySelector("h1")?.textContent).toBe("Home");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

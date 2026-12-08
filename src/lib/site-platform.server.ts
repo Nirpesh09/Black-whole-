@@ -103,6 +103,82 @@ function admin(): Promise<Admin> {
   return adminPromise;
 }
 
+// ---------------------------------------------------------------------------
+// Site-record cache.
+//
+// Live measurement 2026-12-08: every request for a published site — every
+// page AND every asset (CSS/JS) — took 1.5–5.7 s TTFB, with repeat requests
+// to the same URL no faster. The cause is in this file: resolveSite +
+// loadSite run 4 sequential Supabase round-trips per request (slug lookup,
+// the same project row again, project_configs, the full site_files tree),
+// and nothing is cached anywhere. The browser cannot help either: published
+// HTML arrives with Cache-Control: no-cache even though the handler sets
+// max-age=60 (the edge overrides it), so the nav shim's fetch pays the
+// full round-trip on every first click — and on a slow origin a share of
+// those fetches die at the edge and fall back to a full page load, which is
+// the ~50% in-place rate live. So: cache the resolved site record (project
+// row + configs + full file tree) in memory for a short TTL, keyed by
+// project id, plus the slug → id mapping. A warm isolate then answers from
+// memory with zero queries; a cold isolate still pays the queries, but
+// fewer of them (see the dedup + parallel fetch in resolveSite/loadSite).
+// Invalidation is the TTL only: a republish becomes visible within 60 s.
+// That is the deliberate trade — cross-isolate invalidation does not exist
+// on this runtime (Cloudflare Workers), and a stale published page for
+// under a minute is far cheaper than a 5 s TTFB on every request. The
+// cache holds at most 100 sites (FIFO eviction) and only non-null records.
+// Tests use clearSiteCache() to reset it between cases.
+// ---------------------------------------------------------------------------
+
+const SITE_CACHE_TTL_MS = 60_000;
+const SITE_CACHE_MAX = 100;
+
+type SiteCacheEntry = { record: SiteRecord; at: number };
+
+const siteRecordCache = new Map<string, SiteCacheEntry>();
+const siteSlugCache = new Map<string, { id: string; at: number }>();
+
+export function clearSiteCache(): void {
+  siteRecordCache.clear();
+  siteSlugCache.clear();
+}
+
+function cachedRecord(id: string): SiteRecord | null {
+  const hit = siteRecordCache.get(id);
+  if (!hit) return null;
+  if (Date.now() - hit.at > SITE_CACHE_TTL_MS) {
+    siteRecordCache.delete(id);
+    return null;
+  }
+  return hit.record;
+}
+
+function cacheRecord(record: SiteRecord): void {
+  if (siteRecordCache.size >= SITE_CACHE_MAX) {
+    const first = siteRecordCache.keys().next().value;
+    if (first !== undefined) siteRecordCache.delete(first);
+  }
+  siteRecordCache.set(record.id, { record, at: Date.now() });
+}
+
+function cachedSlugId(slug: string): string | null {
+  const hit = siteSlugCache.get(slug.toLowerCase());
+  if (!hit) return null;
+  if (Date.now() - hit.at > SITE_CACHE_TTL_MS) {
+    siteSlugCache.delete(slug.toLowerCase());
+    return null;
+  }
+  return hit.id;
+}
+
+function cacheSlugId(slug: string, id: string): void {
+  if (siteSlugCache.size >= SITE_CACHE_MAX) {
+    const first = siteSlugCache.keys().next().value;
+    if (first !== undefined) siteSlugCache.delete(first);
+  }
+  siteSlugCache.set(slug.toLowerCase(), { id, at: Date.now() });
+}
+
+
 async function configMap(db: Admin, projectId: string): Promise<Record<string, string>> {
   try {
     const { data } = await db
@@ -151,13 +227,30 @@ export async function resolveSite(ref: {
   if (!sub) return null;
 
   // 2. Slug, or a SUBDOMAIN claim that has not been renamed since.
+  // The slug → id mapping is cached (see the site cache above), and the
+  // project row fetched here is handed to loadSite so the same row is not
+  // selected twice — the cold path used to run 4 sequential queries
+  // (ilike, then the identical project select inside loadSite, then
+  // configs, then site_files) for every single request.
+  const cachedId = cachedSlugId(sub);
+  if (cachedId) {
+    const site = await loadSite(cachedId);
+    if (site) return site;
+  }
   const { data: bySlug } = await db
     .from("projects")
-    .select("id")
+    .select("id, name, slug, user_id, published")
     .ilike("slug", sub)
     .maybeSingle();
   if (bySlug?.id) {
-    const site = await loadSite(bySlug.id);
+    cacheSlugId(sub, String(bySlug.id));
+    const site = await loadSite(String(bySlug.id), bySlug as unknown as {
+      id: string;
+      name: string | null;
+      slug: string | null;
+      user_id: string;
+      published: boolean;
+    });
     if (site) return site;
   }
   try {
@@ -167,32 +260,60 @@ export async function resolveSite(ref: {
       .eq("key", "SUBDOMAIN")
       .ilike("value", sub)
       .maybeSingle();
-    if (bySub?.project_id) return loadSite(bySub.project_id);
+    if (bySub?.project_id) {
+      cacheSlugId(sub, String(bySub.project_id));
+      return loadSite(String(bySub.project_id));
+    }
   } catch { /* configs table unavailable */ }
   return null;
 }
 
-export async function loadSite(projectId: string): Promise<SiteRecord | null> {
+export async function loadSite(
+  projectId: string,
+  preloaded?: {
+    id: string;
+    name: string | null;
+    slug: string | null;
+    user_id: string;
+    published: boolean;
+  } | null,
+): Promise<SiteRecord | null> {
+  const cached = cachedRecord(projectId);
+  if (cached) return cached;
+
   const db = await admin();
-  const { data: project } = await db
-    .from("projects")
-    .select("id, name, slug, user_id, published")
-    .eq("id", projectId)
-    .maybeSingle();
+  const project =
+    preloaded ??
+    (
+      await db
+        .from("projects")
+        .select("id, name, slug, user_id, published")
+        .eq("id", projectId)
+        .maybeSingle()
+    ).data;
   if (!project) return null;
 
-  const cfg = await configMap(db, projectId);
+  // Configs and the file tree are independent reads: run them together
+  // instead of one after the other (they were sequential before).
+  const [cfg, fileRows] = await Promise.all([
+    configMap(db, projectId),
+    (async () => {
+      try {
+        const { data: rows } = await db
+          .from("site_files")
+          .select("path, content")
+          .eq("project_id", projectId);
+        return (rows ?? []) as Array<{ path: string; content: string }>;
+      } catch {
+        return [] as Array<{ path: string; content: string }>;
+      }
+    })(),
+  ]);
 
   let files: Record<string, string> = {};
-  try {
-    const { data: rows } = await db
-      .from("site_files")
-      .select("path, content")
-      .eq("project_id", projectId);
-    for (const r of (rows ?? []) as Array<{ path: string; content: string }>) {
-      files[normalizeSitePath(r.path)] = r.content ?? "";
-    }
-  } catch { /* table missing */ }
+  for (const r of fileRows) {
+    files[normalizeSitePath(r.path)] = r.content ?? "";
+  }
 
   // Migration in progress: fall back to the legacy single-document publish so
   // every already-published site keeps working.
@@ -214,7 +335,7 @@ export async function loadSite(projectId: string): Promise<SiteRecord | null> {
   const accessRaw = (cfg.ACCESS ?? "public").toLowerCase();
   const access = accessRaw === "password" || accessRaw === "unlisted" ? accessRaw : "public";
 
-  return {
+  const record: SiteRecord = {
     id: String(project.id),
     name: project.name ?? "Untitled site",
     slug: String(project.slug ?? project.id),
@@ -226,6 +347,8 @@ export async function loadSite(projectId: string): Promise<SiteRecord | null> {
     subdomain: cfg.SUBDOMAIN ?? null,
     customDomain: cfg.CUSTOM_DOMAIN ?? null,
   };
+  cacheRecord(record);
+  return record;
 }
 
 /**
