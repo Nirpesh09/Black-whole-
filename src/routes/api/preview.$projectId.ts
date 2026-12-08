@@ -6,6 +6,13 @@
 // wrote. Access is granted only with a short-lived signed token minted for
 // the project's owner (the sandboxed preview iframe cannot send cookies),
 // and only this app may frame the response.
+//
+// Multi-page sites: the home page is the stored preview_html, and inner
+// pages are served from the draft file set with ?page=<path> (see
+// preview-links.ts). Every in-page link is rewritten to a preview URL that
+// keeps the token and names the target page — a relative link would
+// otherwise drop the token and navigate the iframe to /api/preview/<page>,
+// which is not a project id and answers 400 "Bad request".
 // ---------------------------------------------------------------------------
 import { createFileRoute } from "@tanstack/react-router";
 import { checkRateLimit, rateLimited, sweepRateLimitBuckets } from "@/lib/rate-limit";
@@ -16,6 +23,9 @@ import { verifyPreviewToken } from "@/lib/preview-token.server";
 import { injectXray } from "@/components/workspace/xray";
 import { injectPreviewErrorBridge } from "@/lib/preview-error-bridge";
 import { assembleHtml, type GeneratedFile } from "@/lib/cosmic-agent.server";
+import { savedSiteFiles } from "@/lib/saved-site-files";
+import { contentTypeFor, normalizeSitePath, pickFile } from "@/lib/site-platform.server";
+import { rewriteCssUrls, rewritePreviewLinks } from "@/lib/preview-links";
 
 export const Route = createFileRoute("/api/preview/$projectId")({
   server: {
@@ -34,6 +44,9 @@ export const Route = createFileRoute("/api/preview/$projectId")({
         const userId = url.searchParams.get("u") ?? "";
         const token = url.searchParams.get("t");
         const xray = url.searchParams.get("xray") === "1";
+        // Inner page of the draft site (?page=tutors.html). Empty on the
+        // first load, which serves the home page below.
+        const pageParam = (url.searchParams.get("page") ?? "").trim();
 
         if (!/^[0-9a-f-]{36}$/i.test(projectId) || !userId) {
           return new Response("Bad request", { status: 400 });
@@ -50,6 +63,73 @@ export const Route = createFileRoute("/api/preview/$projectId")({
         if (error) return new Response("Preview unavailable", { status: 500 });
         if (!project || project.user_id !== userId) {
           return new Response("Preview unavailable", { status: 404 });
+        }
+
+        // Every preview response is framed only by the workspace and is
+        // never cached: the draft changes on every edit.
+        const previewHeaders = (contentType: string): Record<string, string> => ({
+          "content-type": contentType,
+          "cache-control": "no-store",
+          // Only the workspace may frame this preview.
+          "content-security-policy": "frame-ancestors 'self'",
+          "referrer-policy": "no-referrer",
+        });
+        const withPreviewChrome = (body: string) =>
+          xray ? injectXray(injectPreviewErrorBridge(body)) : injectPreviewErrorBridge(body);
+        const linkOpts = { projectId, userId, token: token ?? "", xray };
+
+        // The draft file set — the same source the publish path reads, so
+        // the preview shows exactly what publishing would ship.
+        const loadDraftFiles = async (): Promise<Record<string, string>> => {
+          const { data: rows } = await supabaseAdmin
+            .from("messages")
+            .select("parts")
+            .eq("project_id", projectId)
+            .in("role", ["file", "assistant"])
+            .order("created_at", { ascending: false })
+            .limit(200);
+          const files: Record<string, string> = {};
+          for (const f of savedSiteFiles(rows ?? [])) {
+            files[normalizeSitePath(f.path)] = f.content;
+          }
+          return files;
+        };
+
+        if (pageParam) {
+          const files = await loadDraftFiles();
+          const content = pickFile(files, `/${pageParam}`);
+          if (content === null) {
+            const notFound = pickFile(files, "/404.html");
+            if (notFound) {
+              return new Response(
+                withPreviewChrome(
+                  rewritePreviewLinks(notFound, { ...linkOpts, currentPage: "/404.html" }),
+                ),
+                { status: 404, headers: previewHeaders("text/html; charset=utf-8") },
+              );
+            }
+            return new Response("Preview page not found", { status: 404 });
+          }
+          const resolvedPath =
+            Object.keys(files).find((p) => files[p] === content) ?? `/${pageParam}`;
+          const type = contentTypeFor(resolvedPath);
+          if (!type.startsWith("text/html")) {
+            // Assets are served raw; a stylesheet's own url(...) references
+            // are rewritten to preview URLs the same way page links are.
+            // (contentTypeFor returns "text/css; charset=utf-8", hence the
+            // prefix check, not an equality check.)
+            const body =
+              type.startsWith("text/css")
+                ? rewriteCssUrls(content, { ...linkOpts, currentPage: resolvedPath })
+                : content;
+            return new Response(body, { status: 200, headers: previewHeaders(type) });
+          }
+          return new Response(
+            withPreviewChrome(
+              rewritePreviewLinks(content, { ...linkOpts, currentPage: resolvedPath }),
+            ),
+            { status: 200, headers: previewHeaders("text/html; charset=utf-8") },
+          );
         }
 
         let rawHtml = project.preview_html;
@@ -86,18 +166,15 @@ export const Route = createFileRoute("/api/preview/$projectId")({
 
         // The error bridge is preview-only: it reports runtime errors back to
         // the workspace so the agent can fix them. Published sites never get it.
-        const withBridge = injectPreviewErrorBridge(rawHtml);
-        const html = xray ? injectXray(withBridge) : withBridge;
+        // Links are rewritten first so inner navigation keeps the token and
+        // names the target page (?page=...) instead of dropping both and
+        // landing the iframe on a bare "Bad request".
+        const rewritten = rewritePreviewLinks(rawHtml, { ...linkOpts, currentPage: "/index.html" });
+        const html = withPreviewChrome(rewritten);
 
         return new Response(html, {
           status: 200,
-          headers: {
-            "content-type": "text/html; charset=utf-8",
-            "cache-control": "no-store",
-            // Only the workspace may frame this preview.
-            "content-security-policy": "frame-ancestors 'self'",
-            "referrer-policy": "no-referrer",
-          },
+          headers: previewHeaders("text/html; charset=utf-8"),
         });
       },
     },

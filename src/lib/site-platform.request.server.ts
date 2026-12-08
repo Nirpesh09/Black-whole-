@@ -19,6 +19,7 @@ import {
 
 const APP_HOST = "blackwhole.online";
 const SITE_PATH_PREFIX = "/s/";
+const PUBLISHED_PATH_PREFIX = "/p/";
 
 function isReservedHost(host: string): boolean {
   const h = host.split(":")[0].toLowerCase();
@@ -37,23 +38,33 @@ type Route =
   | { kind: "tenant"; slugHint: string | null; path: string; base: string }
   | { kind: "path"; slug: string; path: string; base: string };
 
-function routeFor(url: URL, host: string): Route | null {
+export function routeFor(url: URL, host: string): Route | null {
   const safeHost = host.split(":")[0].toLowerCase();
 
   // Custom domain or tenant subdomain.
   if (!isReservedHost(safeHost)) {
     return { kind: "tenant", slugHint: null, path: normalizeSitePath(url.pathname), base: "/" };
   }
-  // /s/<slug>/rest… on the app host.
+  // /s/<slug>/rest… and /p/<slug>/rest… on the app host: the same file-tree
+  // serving. /p/ is the public published address (the "Publish to Black
+  // Whole" link and the address visitors share); /s/ is the legacy share
+  // prefix. Both resolve the slug to the published site and serve its files,
+  // so a multi-page site's pages, CSS and JS all load under either prefix.
+  // (Before this, /p/ fell through to the React app, which rendered the
+  // published homepage as a single srcDoc iframe: relative asset URLs
+  // resolved against the app origin and never loaded, and inner links had
+  // no sub-route so they landed on "Site not found".)
   const pathname = url.pathname;
-  if (pathname === SITE_PATH_PREFIX.slice(0, -1)) return null;
-  if (pathname.startsWith(SITE_PATH_PREFIX)) {
-    const rest = pathname.slice(SITE_PATH_PREFIX.length);
-    const slash = rest.indexOf("/");
-    const slug = (slash === -1 ? rest : rest.slice(0, slash)).trim().toLowerCase();
-    if (!slug) return null;
-    const inner = slash === -1 ? "/" : rest.slice(slash);
-    return { kind: "path", slug, path: normalizeSitePath(inner), base: `${SITE_PATH_PREFIX}${slug}/` };
+  for (const prefix of [SITE_PATH_PREFIX, PUBLISHED_PATH_PREFIX]) {
+    if (pathname === prefix.slice(0, -1)) return null;
+    if (pathname.startsWith(prefix)) {
+      const rest = pathname.slice(prefix.length);
+      const slash = rest.indexOf("/");
+      const slug = (slash === -1 ? rest : rest.slice(0, slash)).trim().toLowerCase();
+      if (!slug) return null;
+      const inner = slash === -1 ? "/" : rest.slice(slash);
+      return { kind: "path", slug, path: normalizeSitePath(inner), base: `${prefix}${slug}/` };
+    }
   }
   return null;
 }
