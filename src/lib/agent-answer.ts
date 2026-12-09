@@ -47,7 +47,7 @@ export function splitAnswer(parts: AnyPart[]): { intro: string; answer: string }
 
 export type RunHeadline = { tone: "done" | "warn"; text: string } | null;
 
-/** One honest line on top of the answer, or nothing when no code changed. */
+/** One honest line on top of the answer, or nothing when no code changed and no check failed. */
 export function runHeadline(parts: AnyPart[]): RunHeadline {
   const list = Array.isArray(parts) ? parts : [];
   let wrote = 0;
@@ -73,8 +73,8 @@ export function runHeadline(parts: AnyPart[]): RunHeadline {
     if (typeof ok === "boolean") checksOk = ok;
   }
   const changed = summaryFiles >= 0 ? summaryFiles : wrote;
-  if (changed === 0 && wrote === 0) return null;
   if (checksOk === false) return { tone: "warn", text: "Finished with open issues" };
+  if (changed === 0 && wrote === 0) return null;
   if (built) return { tone: "done", text: `Built ${title ?? "your site"}` };
   const n = changed || wrote;
   return { tone: "done", text: `${n} file${n === 1 ? "" : "s"} changed` };
