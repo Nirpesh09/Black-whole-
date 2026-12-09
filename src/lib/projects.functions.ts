@@ -4,6 +4,7 @@ import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { sanitizeUserText } from "@/lib/ai-errors";
+import { canUseNativeDraftFiles } from "@/lib/native-draft-preview";
 
 /** Stored pre-redesign error messages embedded the serving backend and
  *  internal secret names. Scrub exactly those strings on read (signature
@@ -258,7 +259,22 @@ export const listProjectFiles = createServerFn({ method: "GET" })
       const parts = (r.parts ?? {}) as { code?: Array<{ path: string; content: string }> };
       if (Array.isArray(parts.code) && parts.code.length) return parts.code;
     }
-    return [];
+    // Native Superagent drafts have a separate file store. Check ownership
+    // again: collaborators can read builder files, not native draft files.
+    const { data: ownDraft } = await supabase
+      .from("projects")
+      .select("published, preview_html")
+      .eq("id", data.id)
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (!canUseNativeDraftFiles(ownDraft, false)) return [];
+    const { data: nativeFiles } = await supabase
+      .from("site_files")
+      .select("path, content")
+      .eq("project_id", data.id)
+      .order("path")
+      .limit(200);
+    return (nativeFiles ?? []).map((file) => ({ ...file, source: "native-site" as const }));
   });
 
 export const renameProject = createServerFn({ method: "POST" })
