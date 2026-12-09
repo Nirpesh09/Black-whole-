@@ -696,7 +696,7 @@ export function useBackgroundChat(opts: {
         });
         const data2 = (await res.json()) as { runs?: AnyPart[] };
         const runs = (data2.runs ?? []) as AnyPart[];
-        const latest = runs[0];
+        const latest = runs.find((candidate) => candidate.status === "running") ?? runs[0];
         if (!latest || !alive) return;
         if (latest.status === "failed" && latest.error) {
           // Honest: the run died while away. Show the error; the next send

@@ -1,3 +1,4 @@
+import { hasSavedQueuedUserTurn } from "@/lib/background-run-recovery";
 // Build and game runs are queued in Postgres and executed through server-owned requests.
 // The browser submits, observes the stored timeline, or explicitly stops a run.
 import { createFileRoute } from "@tanstack/react-router";
@@ -510,10 +511,10 @@ const TRANSIENT_BACKOFF_MS = [2_000, 5_000, 10_000, 20_000, 30_000];
 const CONTINUE_PREAMBLE = `Continue the task you were given. You stopped before completing it — pick up exactly where you left off in the conversation above and finish everything: act on your analysis, complete the build, verify it, and summarize what you did. Do not restart from scratch and do not repeat work that is already done. If everything requested is genuinely already complete, say so plainly.`;
 
 /** Load the freshly persisted conversation from the messages table. */
-async function loadFreshHistory(projectId: string, userId: string): Promise<unknown[]> {
+async function loadFreshHistory(projectId: string, userId: string) {
   const { data, error } = await agentRunsDb()
     .from("messages")
-    .select("id, role, content, parts")
+    .select("id, role, content, parts, created_at")
     .eq("project_id", projectId)
     .eq("user_id", userId)
     .in("role", ["user", "assistant"])
@@ -525,12 +526,13 @@ async function loadFreshHistory(projectId: string, userId: string): Promise<unkn
     role: string;
     content: string | null;
     parts: unknown;
+    created_at: string;
   }[];
   return rows.reverse().map((r) => {
     const p = (r.parts ?? {}) as { ui?: unknown[] };
     const parts =
       Array.isArray(p.ui) && p.ui.length ? p.ui : [{ type: "text", text: r.content ?? "" }];
-    return { id: r.id, role: r.role === "user" ? "user" : "assistant", parts };
+    return { id: r.id, role: r.role === "user" ? "user" : "assistant", parts, createdAt: r.created_at };
   });
 }
 
@@ -1345,7 +1347,7 @@ The previous attempt failed because every AI provider was temporarily out of cap
       runUserId &&
       shouldRetryFatalMidRepair({
         hasFiles: filesTouched.size > 0,
-        checksOk: lastSummary?.checksOk,
+        checksOk: lastSummary?.checksOk === true,
       })
     ) {
       // The raw cause already rides inside runError (" — raw: …" when
@@ -1689,10 +1691,8 @@ async function drainQueuedBuild(job: BackgroundJob, signal?: AbortSignal): Promi
   if (resume) {
     const history = await loadFreshHistory(run.project_id, run.user_id);
     const original = Array.isArray(body.messages) ? body.messages : [];
-    const prompt = extractPromptText(original);
-    // The first request may have died before it persisted the user turn.
-    // If it did save the turn, use the database history and saved artifacts.
-    if (prompt && history.some((message) => extractPromptText([message]) === prompt)) {
+    // Only adopt persisted history if it contains the current queued turn, not an old repeat.
+    if (hasSavedQueuedUserTurn(original, history, job.created_at)) {
       body.messages = history;
     }
   }
@@ -1776,7 +1776,7 @@ export const Route = createFileRoute("/api/agent-background")({
             }
             const { data: queued, error: queueError } = await agentRunsDb()
               .from("background_agent_jobs")
-              .select("id, kind, user_id, request_body, worker_origin, status")
+              .select("id, kind, user_id, request_body, worker_origin, status, created_at")
               .eq("id", runId)
               .eq("kind", "build")
               .maybeSingle();

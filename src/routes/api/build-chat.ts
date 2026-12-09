@@ -5280,13 +5280,15 @@ export const Route = createFileRoute("/api/build-chat")({
             // the live flags only after the stream ends, and only when
             // the stream itself died (no finish part arrived — see
             // shouldApplyPendingStreamError). Reset every attempt.
-            let pendingStreamError: {
+            type PendingStreamError = {
               message: string;
               failKind: "auth" | "request" | "capacity" | "dead" | "other";
               raw: string;
               status?: number;
               transient: boolean;
-            } | null = null;
+            };
+            let pendingStreamError: PendingStreamError | null = null;
+            const readPendingStreamError = (): PendingStreamError | null => pendingStreamError;
             let finalStreamFinish: Parameters<typeof writer.write>[0] | null = null;
             let streamStarted = false;
             // ---- Thinking pass: the agent really thinks before it acts ----
@@ -5924,8 +5926,9 @@ export const Route = createFileRoute("/api/build-chat")({
               // must not be suppressed by it. (The catch above already
               // applied its own failure directly, so this never runs for
               // a throw outside the stream callbacks.)
+              const pending = readPendingStreamError();
               if (
-                pendingStreamError &&
+                pending &&
                 streamErrorMessage === null &&
                 shouldApplyPendingStreamError({
                   hasPendingError: true,
@@ -5933,7 +5936,6 @@ export const Route = createFileRoute("/api/build-chat")({
                   streamAborted: streamAbort?.aborted ?? false,
                 })
               ) {
-                const pending = pendingStreamError;
                 lastFailKind = pending.failKind;
                 lastFailureWasStreamError = true;
                 streamErrorMessage = pending.message;

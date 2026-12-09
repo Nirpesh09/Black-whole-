@@ -19,7 +19,14 @@
 // capacity-cooldown, all-dead fallback).
 
 import { beforeAll, describe, expect, it } from "vitest";
-import { describeAiError, isContextLengthError, isDisabledModelFailure, isUnknownModelFailure, rawFailureText, toFailKind } from "../ai-errors";
+import {
+  describeAiError,
+  isContextLengthError,
+  isDisabledModelFailure,
+  isUnknownModelFailure,
+  rawFailureText,
+  toFailKind,
+} from "../ai-errors";
 import {
   selectBestProvider,
   type ProviderCandidateInput,
@@ -55,7 +62,9 @@ async function post(path: string, body: unknown): Promise<Record<string, unknown
 
 beforeAll(async () => {
   try {
-    const res = await fetch(`${SIDECAR_URL}/health`, { signal: AbortSignal.timeout(2000) });
+    const res = await fetch(`${SIDECAR_URL}/health`, {
+      signal: AbortSignal.timeout(2000),
+    });
     sidecarUp = res.ok;
   } catch {
     sidecarUp = false;
@@ -67,7 +76,7 @@ beforeAll(async () => {
   }
 });
 
-type Ctx = { skip: () => never };
+type Ctx = { skip: () => void };
 function guard(ctx: Ctx): void {
   if (!sidecarUp) ctx.skip();
 }
@@ -125,7 +134,8 @@ const CLASSIFY_CASES: Array<{ name: string; err: unknown }> = [
       message: "Failed after 3 attempts. Last error: 423",
       lastError: {
         statusCode: 423,
-        responseBody: '{"error":{"code":423,"message":"This model has been disabled from quotas or consumption limits."}}',
+        responseBody:
+          '{"error":{"code":423,"message":"This model has been disabled from quotas or consumption limits."}}',
       },
     },
   },
@@ -161,7 +171,9 @@ describe("parity: failure classification", () => {
         promptTokens: ctxLen?.promptTokens ?? null,
         raw,
       };
-      const rust = await post("/classify-failure", { error: serializeForSidecar(err) });
+      const rust = await post("/classify-failure", {
+        error: serializeForSidecar(err),
+      });
       expect(rust).toEqual(ts);
     });
   }
@@ -169,17 +181,41 @@ describe("parity: failure classification", () => {
   it("demo scenario: 423 -> dead -> re-selection excludes the dead provider", async (ctx) => {
     guard(ctx);
     const err = CLASSIFY_CASES[0].err;
-    const rustClassified = await post("/classify-failure", { error: serializeForSidecar(err) });
+    const rustClassified = await post("/classify-failure", {
+      error: serializeForSidecar(err),
+    });
     expect(rustClassified.failKind).toBe("dead");
     const candidates = [
-      { id: "scaleway", configured: true, supportsStructuredOutputs: true, coolingDown: false },
-      { id: "groq", configured: true, supportsStructuredOutputs: true, coolingDown: false },
+      {
+        id: "scaleway",
+        configured: true,
+        supportsStructuredOutputs: true,
+        coolingDown: false,
+      },
+      {
+        id: "groq",
+        configured: true,
+        supportsStructuredOutputs: true,
+        coolingDown: false,
+      },
     ];
     const health = {
-      scaleway: { ok: false, ms: 0, at: NOW - 60_000, failKind: rustClassified.failKind },
+      scaleway: {
+        ok: false,
+        ms: 0,
+        at: NOW - 60_000,
+        failKind: "dead" as const,
+      },
       groq: { ok: true, ms: 300, at: NOW - 60_000 },
     };
-    const body = { routeClass: "build", candidates, health, now: NOW, maxAttempts: 3, preferCapability: false };
+    const body: Parameters<typeof selectBestProvider>[0] = {
+      routeClass: "build",
+      candidates,
+      health,
+      now: NOW,
+      maxAttempts: 3,
+      preferCapability: false,
+    };
     const ts = selectBestProvider(body);
     const rust = await post("/select-provider", body);
     expect(rust).toEqual(JSON.parse(JSON.stringify(ts)));
@@ -197,7 +233,8 @@ function serializeForSidecar(err: unknown, depth = 0): Record<string, unknown> {
   const rec = err as Record<string, unknown>;
   const out: Record<string, unknown> = {};
   if (typeof rec.message === "string" && rec.message) out.message = rec.message;
-  if (typeof rec.statusCode === "number" && Number.isFinite(rec.statusCode)) out.statusCode = rec.statusCode;
+  if (typeof rec.statusCode === "number" && Number.isFinite(rec.statusCode))
+    out.statusCode = rec.statusCode;
   if (typeof rec.status === "number" && Number.isFinite(rec.status)) out.status = rec.status;
   if (typeof rec.responseBody === "string" && rec.responseBody) out.responseBody = rec.responseBody;
   for (const key of ["lastError", "cause", "error"]) {
@@ -216,14 +253,30 @@ function serializeForSidecar(err: unknown, depth = 0): Record<string, unknown> {
 // Provider selection
 // ---------------------------------------------------------------------------
 
-function candidate(id: string, overrides: Partial<ProviderCandidateInput> = {}): ProviderCandidateInput {
-  return { id, configured: true, supportsStructuredOutputs: true, coolingDown: false, ...overrides };
+function candidate(
+  id: string,
+  overrides: Partial<ProviderCandidateInput> = {},
+): ProviderCandidateInput {
+  return {
+    id,
+    configured: true,
+    supportsStructuredOutputs: true,
+    coolingDown: false,
+    ...overrides,
+  };
 }
 function healthy(ms: number): ProviderHealthInput {
   return { ok: true, ms, at: NOW - 60_000, okStreak: 3, failStreak: 0 };
 }
 function failed(failKind: ProviderHealthInput["failKind"], ageMs: number): ProviderHealthInput {
-  return { ok: false, ms: 0, at: NOW - ageMs, okStreak: 0, failStreak: 1, failKind };
+  return {
+    ok: false,
+    ms: 0,
+    at: NOW - ageMs,
+    okStreak: 0,
+    failStreak: 1,
+    failKind,
+  };
 }
 
 const SELECTION_CASES: Array<{
@@ -242,8 +295,14 @@ const SELECTION_CASES: Array<{
     body: {
       routeClass: "build",
       candidates: [candidate("scaleway"), candidate("groq"), candidate("groq2")],
-      health: { scaleway: healthy(500), groq: healthy(300), groq2: healthy(900) },
-      now: NOW, maxAttempts: 3, preferCapability: false,
+      health: {
+        scaleway: healthy(500),
+        groq: healthy(300),
+        groq2: healthy(900),
+      },
+      now: NOW,
+      maxAttempts: 3,
+      preferCapability: false,
     },
   },
   {
@@ -252,7 +311,9 @@ const SELECTION_CASES: Array<{
       routeClass: "build",
       candidates: [candidate("scaleway"), candidate("groq")],
       health: { scaleway: failed("dead", 60_000), groq: healthy(300) },
-      now: NOW, maxAttempts: 3, preferCapability: false,
+      now: NOW,
+      maxAttempts: 3,
+      preferCapability: false,
     },
   },
   {
@@ -261,7 +322,9 @@ const SELECTION_CASES: Array<{
       routeClass: "build",
       candidates: [candidate("scaleway"), candidate("groq")],
       health: { scaleway: failed("capacity", 60_000), groq: healthy(300) },
-      now: NOW, maxAttempts: 3, preferCapability: false,
+      now: NOW,
+      maxAttempts: 3,
+      preferCapability: false,
     },
   },
   {
@@ -269,8 +332,13 @@ const SELECTION_CASES: Array<{
     body: {
       routeClass: "build",
       candidates: [candidate("scaleway"), candidate("groq")],
-      health: { scaleway: failed("dead", 25 * 60 * 60 * 1000), groq: healthy(300) },
-      now: NOW, maxAttempts: 3, preferCapability: false,
+      health: {
+        scaleway: failed("dead", 25 * 60 * 60 * 1000),
+        groq: healthy(300),
+      },
+      now: NOW,
+      maxAttempts: 3,
+      preferCapability: false,
     },
   },
   {
@@ -278,8 +346,13 @@ const SELECTION_CASES: Array<{
     body: {
       routeClass: "build",
       candidates: [candidate("scaleway"), candidate("groq")],
-      health: { scaleway: failed("dead", 60_000), groq: failed("dead", 60_000) },
-      now: NOW, maxAttempts: 3, preferCapability: false,
+      health: {
+        scaleway: failed("dead", 60_000),
+        groq: failed("dead", 60_000),
+      },
+      now: NOW,
+      maxAttempts: 3,
+      preferCapability: false,
     },
   },
   {
@@ -288,7 +361,9 @@ const SELECTION_CASES: Array<{
       routeClass: "build",
       candidates: [candidate("scaleway", { configured: false }), candidate("groq")],
       health: { groq: healthy(300) },
-      now: NOW, maxAttempts: 3, preferCapability: false,
+      now: NOW,
+      maxAttempts: 3,
+      preferCapability: false,
     },
   },
   {
@@ -297,16 +372,20 @@ const SELECTION_CASES: Array<{
       routeClass: "build",
       candidates: [candidate("scaleway", { coolingDown: true }), candidate("groq")],
       health: { scaleway: healthy(100), groq: healthy(300) },
-      now: NOW, maxAttempts: 3, preferCapability: false,
+      now: NOW,
+      maxAttempts: 3,
+      preferCapability: false,
     },
   },
   {
     name: "preferCapability on Max ranks frontier first",
     body: {
       routeClass: "deep",
-      candidates: [candidate("groq", { capability: 2 }), candidate("agentrouter", { capability: 3 })],
+      candidates: [candidate("groq"), candidate("agentrouter")],
       health: { groq: healthy(100), agentrouter: healthy(500) },
-      now: NOW, maxAttempts: 3, preferCapability: true,
+      now: NOW,
+      maxAttempts: 3,
+      preferCapability: true,
     },
   },
   {
@@ -315,7 +394,9 @@ const SELECTION_CASES: Array<{
       routeClass: "ask",
       candidates: [],
       health: {},
-      now: NOW, maxAttempts: 3, preferCapability: false,
+      now: NOW,
+      maxAttempts: 3,
+      preferCapability: false,
     },
   },
 ];
@@ -347,13 +428,80 @@ const NO_PROGRESS_CASES: Array<{
     planProposed?: boolean;
   };
 }> = [
-  { name: "silent round increments (0 -> 1)", input: { actions: 0, files: 0, commands: 0, transientFailure: false, current: 0 } },
-  { name: "second silent round reaches the stop (1 -> 2)", input: { actions: 0, files: 0, commands: 0, transientFailure: false, current: 1 } },
-  { name: "plan proposed waits (resets to 0)", input: { actions: 0, files: 0, commands: 0, transientFailure: false, current: 1, planProposed: true } },
-  { name: "transient failure with no tool calls pauses", input: { actions: 0, files: 0, commands: 0, transientFailure: true, current: 1, hadToolCalls: false } },
-  { name: "transient failure after tool calls increments", input: { actions: 0, files: 0, commands: 0, transientFailure: true, current: 1, hadToolCalls: true } },
-  { name: "work done resets to 0", input: { actions: 2, files: 1, commands: 0, transientFailure: false, current: 1 } },
-  { name: "command run resets to 0", input: { actions: 0, files: 0, commands: 1, transientFailure: true, current: 1, hadToolCalls: true } },
+  {
+    name: "silent round increments (0 -> 1)",
+    input: {
+      actions: 0,
+      files: 0,
+      commands: 0,
+      transientFailure: false,
+      current: 0,
+    },
+  },
+  {
+    name: "second silent round reaches the stop (1 -> 2)",
+    input: {
+      actions: 0,
+      files: 0,
+      commands: 0,
+      transientFailure: false,
+      current: 1,
+    },
+  },
+  {
+    name: "plan proposed waits (resets to 0)",
+    input: {
+      actions: 0,
+      files: 0,
+      commands: 0,
+      transientFailure: false,
+      current: 1,
+      planProposed: true,
+    },
+  },
+  {
+    name: "transient failure with no tool calls pauses",
+    input: {
+      actions: 0,
+      files: 0,
+      commands: 0,
+      transientFailure: true,
+      current: 1,
+      hadToolCalls: false,
+    },
+  },
+  {
+    name: "transient failure after tool calls increments",
+    input: {
+      actions: 0,
+      files: 0,
+      commands: 0,
+      transientFailure: true,
+      current: 1,
+      hadToolCalls: true,
+    },
+  },
+  {
+    name: "work done resets to 0",
+    input: {
+      actions: 2,
+      files: 1,
+      commands: 0,
+      transientFailure: false,
+      current: 1,
+    },
+  },
+  {
+    name: "command run resets to 0",
+    input: {
+      actions: 0,
+      files: 0,
+      commands: 1,
+      transientFailure: true,
+      current: 1,
+      hadToolCalls: true,
+    },
+  },
 ];
 
 describe("parity: no-progress", () => {
@@ -385,27 +533,69 @@ const COMPLETION_CASES: Array<{
 }> = [
   {
     name: "all tasks done + checks + files -> complete",
-    input: { tasks: [{ status: "done" }, { status: "done" }], checksOk: true, projectFiles: ["index.html"], filesChanged: ["index.html"], filesTouched: 1, continuationRounds: 0 },
+    input: {
+      tasks: [{ status: "done" }, { status: "done" }],
+      checksOk: true,
+      projectFiles: ["index.html"],
+      filesChanged: ["index.html"],
+      filesTouched: 1,
+      continuationRounds: 0,
+    },
   },
   {
     name: "evidence complete with no task list (model never planned)",
-    input: { tasks: [], checksOk: true, projectFiles: ["index.html", "styles.css"], filesChanged: ["index.html"], filesTouched: 2, continuationRounds: 0 },
+    input: {
+      tasks: [],
+      checksOk: true,
+      projectFiles: ["index.html", "styles.css"],
+      filesChanged: ["index.html"],
+      filesTouched: 2,
+      continuationRounds: 0,
+    },
   },
   {
     name: "a failed task blocks the evidence finish",
-    input: { tasks: [{ status: "failed" }], checksOk: true, projectFiles: ["index.html"], filesChanged: ["index.html"], filesTouched: 1, continuationRounds: 0 },
+    input: {
+      tasks: [{ status: "failed" }],
+      checksOk: true,
+      projectFiles: ["index.html"],
+      filesChanged: ["index.html"],
+      filesTouched: 1,
+      continuationRounds: 0,
+    },
   },
   {
     name: "loop finished: files on disk after one nudge round",
-    input: { tasks: [{ status: "pending" }], checksOk: null, projectFiles: ["index.html"], filesChanged: ["index.html"], filesTouched: 1, continuationRounds: 1 },
+    input: {
+      tasks: [{ status: "pending" }],
+      checksOk: null,
+      projectFiles: ["index.html"],
+      filesChanged: ["index.html"],
+      filesTouched: 1,
+      continuationRounds: 1,
+    },
   },
   {
     name: "nothing written -> nothing complete",
-    input: { tasks: [{ status: "pending" }], checksOk: null, projectFiles: [], filesChanged: [], filesTouched: 0, continuationRounds: 0 },
+    input: {
+      tasks: [{ status: "pending" }],
+      checksOk: null,
+      projectFiles: [],
+      filesChanged: [],
+      filesTouched: 0,
+      continuationRounds: 0,
+    },
   },
   {
     name: "checks never ran -> not complete",
-    input: { tasks: [{ status: "done" }], checksOk: null, projectFiles: ["index.html"], filesChanged: ["index.html"], filesTouched: 1, continuationRounds: 0 },
+    input: {
+      tasks: [{ status: "done" }],
+      checksOk: null,
+      projectFiles: ["index.html"],
+      filesChanged: ["index.html"],
+      filesTouched: 1,
+      continuationRounds: 0,
+    },
   },
 ];
 
@@ -414,9 +604,22 @@ describe("parity: completion", () => {
     it(name, async (ctx) => {
       guard(ctx);
       const ts = {
-        isComplete: isCompleteBuildRun({ tasks: input.tasks, checksOk: input.checksOk, projectFiles: input.projectFiles }),
-        isEvidenceComplete: isEvidenceCompleteRun({ checksOk: input.checksOk, projectFiles: input.projectFiles, filesChanged: input.filesChanged, tasks: input.tasks }),
-        isLoopFinished: isLoopFinishedRun({ tasks: input.tasks, filesTouched: input.filesTouched, continuationRounds: input.continuationRounds }),
+        isComplete: isCompleteBuildRun({
+          tasks: input.tasks,
+          checksOk: input.checksOk,
+          projectFiles: input.projectFiles,
+        }),
+        isEvidenceComplete: isEvidenceCompleteRun({
+          checksOk: input.checksOk,
+          projectFiles: input.projectFiles,
+          filesChanged: input.filesChanged,
+          tasks: input.tasks,
+        }),
+        isLoopFinished: isLoopFinishedRun({
+          tasks: input.tasks,
+          filesTouched: input.filesTouched,
+          continuationRounds: input.continuationRounds,
+        }),
       };
       const rust = await post("/completion", input);
       expect(rust).toEqual(ts);

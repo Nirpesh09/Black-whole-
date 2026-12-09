@@ -232,7 +232,7 @@ export function siteEdgeCacheUrls(opts: {
  * TTL. Returns how many entries were actually deleted.
  */
 export async function purgeSiteEdgeCache(opts: {
-  slug: string;
+  slug: string | null;
   oldSlug?: string | null;
   subdomains?: Array<string | null | undefined>;
   customDomains?: Array<string | null | undefined>;

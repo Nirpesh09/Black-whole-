@@ -9,7 +9,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { JSDOM, VirtualConsole, requestInterceptor } from "jsdom";
+import { JSDOM, ResourceLoader, VirtualConsole } from "jsdom";
 import { prepareHtml, fileCandidates } from "../site-platform.server";
 import { inlinePreviewAssets, rewritePreviewLinks } from "../preview-links";
 import { injectNavShim } from "../site-nav-shim";
@@ -72,19 +72,30 @@ function serve(urlStr: string): { status: number; url: string; type: string; bod
   return { status: 200, url: u.toString(), type, body: html };
 }
 
-function interceptor() {
-  return requestInterceptor(async (request: Request) => {
-    const served = serve(request.url);
-    return new Response(served.body, {
-      status: served.status,
-      headers: { "Content-Type": served.type },
-    });
+/** Serve fixture bytes through jsdom 25's loader without making network requests. */
+class FixtureResourceLoader extends ResourceLoader {
+  constructor(private readonly lookup: (url: string) => string | null) {
+    super();
+  }
+
+  override fetch(url: string) {
+    const content = this.lookup(url);
+    if (content === null) return null;
+    return Object.assign(Promise.resolve(Buffer.from(content)), { abort() {} });
+  }
+}
+
+function fixtureResources() {
+  return new FixtureResourceLoader((url) => {
+    const served = serve(url);
+    return served.status === 200 ? served.body : null;
   });
 }
 
 function mockFetch() {
   return vi.fn(async (input: unknown) => {
-    const raw = typeof input === "string" ? input : String((input as { href?: string }).href ?? input);
+    const raw =
+      typeof input === "string" ? input : String((input as { href?: string }).href ?? input);
     const href = raw.split("#")[0];
     const r = serve(href);
     return {
@@ -113,14 +124,14 @@ function loadPage(url: string): Sim {
   });
   // Harness-only: inline the page's JS/CSS into the served HTML so the
   // test does not depend on jsdom subresource loading (which vitest's
-  // jsdom environment does not route through request interceptors). The
+  // jsdom environment may not route through the fixture loader). The
   // shim treats inline scripts exactly like external ones on a swap
   // (re-created from textContent), so swap behaviour is preserved.
   const inlined = inlineAssets(served.body);
   const dom = new JSDOM(inlined, {
     url: served.url,
     runScripts: "dangerously",
-    resources: { interceptors: [interceptor()] },
+    resources: fixtureResources(),
     pretendToBeVisual: true,
     virtualConsole: vc,
     beforeParse(window) {
@@ -140,7 +151,9 @@ function inlineAssets(html: string): string {
     if (file.endsWith(".js")) {
       out = out.split(`<script src="${url}"></script>`).join(`<script>\n${content}\n</script>`);
     } else {
-      out = out.split(`<link rel="stylesheet" href="${url}">`).join(`<style>\n${content}\n</style>`);
+      out = out
+        .split(`<link rel="stylesheet" href="${url}">`)
+        .join(`<style>\n${content}\n</style>`);
     }
   }
   return out;
@@ -174,8 +187,7 @@ async function click(sim: Sim, el: Element): Promise<"swap" | "full-load"> {
   // page renders identical content (a same-URL re-render), where a
   // title/body comparison would wrongly report "full-load".
   const probe =
-    sim.window.document.querySelector("header") ??
-    sim.window.document.body.firstElementChild;
+    sim.window.document.querySelector("header") ?? sim.window.document.body.firstElementChild;
   const ev = new sim.window.MouseEvent("click", { bubbles: true, cancelable: true, button: 0 });
   el.dispatchEvent(ev);
   await flush(80);
@@ -191,11 +203,20 @@ describe("round-3 live-sequence reproduction (real served pages + real shim)", (
     const results: Array<[string, string]> = [];
     const step = async (label: string, el: Element) => {
       const outcome = await click(sim, el);
-      results.push([label, `${outcome} -> ${sim.window.location.pathname}${sim.window.location.search}`]);
+      results.push([
+        label,
+        `${outcome} -> ${sim.window.location.pathname}${sim.window.location.search}`,
+      ]);
     };
     // The in-place chain from the live verification.
-    await step("header Find tutors", sim.window.document.querySelector('nav a[href="/p/tutorsphere/tutors"]')!);
-    await step("tutor card", sim.window.document.querySelector("#tutors-grid a, .tutor-card-body")!);
+    await step(
+      "header Find tutors",
+      sim.window.document.querySelector('nav a[href="/p/tutorsphere/tutors"]')!,
+    );
+    await step(
+      "tutor card",
+      sim.window.document.querySelector("#tutors-grid a, .tutor-card-body")!,
+    );
     await step("Book Ananya", anchorByText(sim, "Book Ananya"));
     // The live chain's "View in my dashboard" link only renders after a
     // booking is confirmed (booking.js success message); the header "My
@@ -205,18 +226,37 @@ describe("round-3 live-sequence reproduction (real served pages + real shim)", (
     // / Pricing), so the subject-filter click runs from the tutors page,
     // whose footer carries Mathematics — and it is a same-page,
     // different-query swap, which must re-render with the filter applied.
-    await step("header Find tutors", sim.window.document.querySelector('nav a[href="/p/tutorsphere/tutors"]')!);
-    await step("footer Mathematics", [...sim.window.document.querySelectorAll("footer a")].find((a) => (a.textContent ?? "").trim() === "Mathematics")!);
-    await step("header Pricing", sim.window.document.querySelector('nav a[href="/p/tutorsphere/pricing"]')!);
+    await step(
+      "header Find tutors",
+      sim.window.document.querySelector('nav a[href="/p/tutorsphere/tutors"]')!,
+    );
+    await step(
+      "footer Mathematics",
+      [...sim.window.document.querySelectorAll("footer a")].find(
+        (a) => (a.textContent ?? "").trim() === "Mathematics",
+      )!,
+    );
+    await step(
+      "header Pricing",
+      sim.window.document.querySelector('nav a[href="/p/tutorsphere/pricing"]')!,
+    );
     await step("pricing Book a single lesson", anchorByText(sim, "Book a single lesson"));
-    await step("footer Home", [...sim.window.document.querySelectorAll("footer a")].find((a) => (a.textContent ?? "").trim() === "Home")!);
+    await step(
+      "footer Home",
+      [...sim.window.document.querySelectorAll("footer a")].find(
+        (a) => (a.textContent ?? "").trim() === "Home",
+      )!,
+    );
     // The full-load group from the live verification (reordered so each
     // step runs from the page it belongs to): the hero link and the header
     // CTA both live on the home page, so the logo returns home between
     // them. With the round-3 fixes every one of these must swap.
     await step("hero Browse all tutors", anchorByText(sim, "Browse all tutors"));
     await step("logo", sim.window.document.querySelector("a.brand")!);
-    await step("header Book a tutor CTA", sim.window.document.querySelector("header a.btn-primary")!);
+    await step(
+      "header Book a tutor CTA",
+      sim.window.document.querySelector("header a.btn-primary")!,
+    );
     // eslint-disable-next-line no-console
     console.log(results.map(([l, r]) => `${l}: ${r}`).join("\n"));
     // The whole chain must swap; the full-load group is the bug under test.
@@ -247,11 +287,17 @@ describe("round-3 live-sequence reproduction (real served pages + real shim)", (
     // eslint-disable-next-line no-console
     console.log("post-full-load logo -> Home:", home, "->", sim.window.location.pathname);
     expect(home).toBe("swap");
-    const tutors = await click(sim, sim.window.document.querySelector('nav a[href="/p/tutorsphere/tutors"]')!);
+    const tutors = await click(
+      sim,
+      sim.window.document.querySelector('nav a[href="/p/tutorsphere/tutors"]')!,
+    );
     // eslint-disable-next-line no-console
     console.log("post-full-load Find tutors:", tutors, "->", sim.window.location.pathname);
     expect(tutors).toBe("swap");
-    const card = await click(sim, sim.window.document.querySelector("#tutors-grid a, .tutor-card-body")!);
+    const card = await click(
+      sim,
+      sim.window.document.querySelector("#tutors-grid a, .tutor-card-body")!,
+    );
     // eslint-disable-next-line no-console
     console.log("post-full-load tutor card:", card, "->", sim.window.location.pathname);
     expect(card).toBe("swap");
@@ -265,32 +311,29 @@ describe("round-3 preview swap keeps styling", () => {
     const TOK = "test-token";
     const linkOpts = { projectId: PID, userId: UID, token: TOK, xray: false };
     const previewServe = (page: string): string => {
-      const draft = page === "" ? DRAFT["/index.html"] : DRAFT[`/${page}.html`] ?? "";
+      const draft = page === "" ? DRAFT["/index.html"] : (DRAFT[`/${page}.html`] ?? "");
       const current = page === "" ? "/index.html" : `/${page}.html`;
       // Mirrors the preview route: inline assets first (the round-3 fix),
       // then rewrite the remaining links to preview URLs.
       return injectNavShim(
-        rewritePreviewLinks(inlinePreviewAssets(draft, DRAFT, current), { ...linkOpts, currentPage: current }),
+        rewritePreviewLinks(inlinePreviewAssets(draft, DRAFT, current), {
+          ...linkOpts,
+          currentPage: current,
+        }),
         `/api/preview/${PID}`,
       );
     };
     const homeHtml = previewServe("");
     const cssText = DRAFT["/css/styles.css"];
-    const previewInterceptor = () =>
-      requestInterceptor(async (request: Request) => {
-        const u = new URL(request.url, ORIGIN);
-        const page = u.searchParams.get("page") ?? "";
-        if (page === "css/styles.css") {
-          return new Response(cssText, { status: 200, headers: { "Content-Type": "text/css; charset=utf-8" } });
-        }
-        if (page.startsWith("js/")) {
-          const key = `/${page}` as keyof typeof DRAFT;
-          return new Response(DRAFT[key] ?? "", { status: 200, headers: { "Content-Type": "text/javascript; charset=utf-8" } });
-        }
-        return new Response("", { status: 404 });
-      });
+    const previewResources = new FixtureResourceLoader((url) => {
+      const page = new URL(url, ORIGIN).searchParams.get("page") ?? "";
+      if (page === "css/styles.css") return cssText;
+      if (page.startsWith("js/")) return DRAFT[`/${page}`] ?? null;
+      return null;
+    });
     const fetchMock = vi.fn(async (input: unknown) => {
-      const raw = typeof input === "string" ? input : String((input as { href?: string }).href ?? input);
+      const raw =
+        typeof input === "string" ? input : String((input as { href?: string }).href ?? input);
       const u = new URL(raw, ORIGIN);
       const page = u.searchParams.get("page") ?? "";
       const html = previewServe(page);
@@ -305,7 +348,7 @@ describe("round-3 preview swap keeps styling", () => {
     const dom = new JSDOM(homeHtml, {
       url: `${ORIGIN}/api/preview/${PID}?u=${UID}&t=${TOK}`,
       runScripts: "dangerously",
-      resources: { interceptors: [previewInterceptor()] },
+      resources: previewResources,
       pretendToBeVisual: true,
       beforeParse(window) {
         (window as unknown as { fetch: unknown }).fetch = fetchMock;
@@ -323,7 +366,9 @@ describe("round-3 preview swap keeps styling", () => {
     });
     await flush(80);
     const beforeSheets = window.document.styleSheets.length;
-    const beforeLink = window.document.querySelector('link[rel="stylesheet"]')?.getAttribute("href");
+    const beforeLink = window.document
+      .querySelector('link[rel="stylesheet"]')
+      ?.getAttribute("href");
     const nav = window.document.querySelector('nav a[href*="page=tutors"]') as HTMLElement;
     expect(nav).not.toBeNull();
     const ev = new window.MouseEvent("click", { bubbles: true, cancelable: true, button: 0 });
@@ -338,7 +383,20 @@ describe("round-3 preview swap keeps styling", () => {
     // content is the assertion that survives the harness).
     const afterStyle = window.document.querySelector("style")?.textContent ?? "";
     // eslint-disable-next-line no-console
-    console.log("preview swap: before link", beforeLink, "sheets", beforeSheets, "| after link", afterLink, "sheets", afterSheets, "| prevented", ev.defaultPrevented, "| inlined style chars", afterStyle.length);
+    console.log(
+      "preview swap: before link",
+      beforeLink,
+      "sheets",
+      beforeSheets,
+      "| after link",
+      afterLink,
+      "sheets",
+      afterSheets,
+      "| prevented",
+      ev.defaultPrevented,
+      "| inlined style chars",
+      afterStyle.length,
+    );
     expect(ev.defaultPrevented).toBe(true);
     // The round-3 fix inlines the stylesheet, so the swapped-in page has
     // NO <link> left to fetch — the <style> carries the CSS instead.

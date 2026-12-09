@@ -6,6 +6,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { getProject } from "@/lib/projects.functions";
 import { pushProjectToGithub } from "@/lib/github.functions";
 import { getGameByProjectId } from "@/lib/games.functions";
+import { diagValidatedValue } from "@/lib/diag-flag";
 import { GameWorkspace } from "@/components/workspace/GameWorkspace";
 import type { BuiltSite } from "@/components/workspace/BuildChat";
 
@@ -24,9 +25,12 @@ import type { BuiltSite } from "@/components/workspace/BuildChat";
  * showing the gallery. The address bar still reads /agent/games/build/<id>.
  */
 export const Route = createFileRoute("/_authenticated/agent_/games/build/$projectId")({
-  validateSearch: (s: Record<string, unknown>): { fresh?: boolean; template?: string } => ({
+  validateSearch: (
+    s: Record<string, unknown>,
+  ): { fresh?: boolean; template?: string; diag?: boolean } => ({
     fresh: s.fresh === true || s.fresh === "true",
     template: typeof s.template === "string" ? s.template : undefined,
+    diag: diagValidatedValue(s.diag),
   }),
   head: () => ({
     meta: [

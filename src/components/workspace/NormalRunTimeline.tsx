@@ -1,19 +1,24 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { ChevronRight, Copy, Search, SquareTerminal, Brain, FileText, Square } from "lucide-react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
+import {
+  Check,
+  ChevronRight,
+  Circle,
+  Copy,
+  FileText,
+  Search,
+  Square,
+  SquareTerminal,
+  X,
+} from "lucide-react";
 import type { Activity, AnyPart } from "@/components/agent/activity";
 import { asText } from "@/components/agent/activity";
 import { BuildRunIntro } from "./BuildRun";
-import { MorphSpinner, WorkingWord } from "@/components/agent/anim/AgentAnimation";
+import { summaryFromParts } from "@/lib/agent-run-summary";
 
-/**
- * Normal Agent execution timeline (Black Whole Agent Animation Specification v1.0).
- * Rows are derived only from real streamed parts: `reasoning` parts become
- * progress stages, tool parts / data-step parts become tool rows that update
- * in place by id. Durations are real client-observed times; nothing simulated.
- */
+/** Progress comes from public activity and tool events, never raw model reasoning. */
 type Row = {
   id: string;
-  kind: "thinking" | "tool" | "step" | "research";
+  kind: "tool" | "step" | "research";
   tool?: string;
   label: string;
   preview: string;
@@ -32,7 +37,11 @@ function toolIcon(tool?: string) {
 function pretty(v: unknown): string {
   if (v == null) return "";
   if (typeof v === "string") return v;
-  try { return JSON.stringify(v, null, 2); } catch { return String(v); }
+  try {
+    return JSON.stringify(v, null, 2);
+  } catch {
+    return String(v);
+  }
 }
 
 export function rowsFromParts(parts: AnyPart[], live: boolean, activity: Activity): Row[] {
@@ -40,27 +49,14 @@ export function rowsFromParts(parts: AnyPart[], live: boolean, activity: Activit
   const index = new Map<string, number>();
   const put = (r: Row) => {
     const at = index.get(r.id);
-    if (at === undefined) { index.set(r.id, rows.length); rows.push(r); } else rows[at] = r;
+    if (at === undefined) {
+      index.set(r.id, rows.length);
+      rows.push(r);
+    } else rows[at] = r;
   };
-  let reasoningN = 0;
   for (let i = 0; i < parts.length; i++) {
     const p = parts[i];
     const type: string = p?.type ?? "";
-    if (type === "reasoning" && typeof p.text === "string" && p.text.trim()) {
-      const text = p.text.trim();
-      // A stage is live while it's the newest part of a running message.
-      const streamingStage = live && (p.state === "streaming" || i === parts.length - 1);
-      const first = text.split("\n").find((l: string) => l.trim()) ?? "";
-      put({
-        id: `think-${reasoningN++}`,
-        kind: "thinking",
-        label: streamingStage ? "Thinking..." : "Thinking process",
-        preview: first.replace(/[#*_`>]/g, "").slice(0, 90),
-        status: streamingStage ? "running" : "done",
-        detail: text,
-      });
-      continue;
-    }
     // The forced research pass (High/Max) streams its findings as a
     // structured data-research part: its own row with the real source
     // URLs (or the honest no-sources note), never merged into the
@@ -98,7 +94,7 @@ export function rowsFromParts(parts: AnyPart[], live: boolean, activity: Activit
           ? `Research — ${withUrl.length} source${withUrl.length === 1 ? "" : "s"}`
           : "Research — no live sources",
         preview: withUrl[0]?.title ?? withUrl[0]?.url ?? (d.note ?? "").slice(0, 90),
-        status: live && i === parts.length - 1 ? "running" : "done",
+        status: "done",
         detail,
       });
       continue;
@@ -130,11 +126,22 @@ export function rowsFromParts(parts: AnyPart[], live: boolean, activity: Activit
       });
       continue;
     }
-    if (type === "data-step" && p.data?.id) {      const d = p.data;
+    if (type === "data-step" && p.data?.id) {
+      const d = p.data;
       put({
-        id: `step-${d.id}`, kind: "tool", tool: d.group, label: d.label,
+        id: `step-${d.id}`,
+        kind: "tool",
+        tool: d.group,
+        label: d.label,
         preview: d.detail || d.path || "",
-        status: d.status === "error" ? "error" : d.status === "done" ? "done" : (live ? "running" : "cancelled"),
+        status:
+          d.status === "error"
+            ? "error"
+            : d.status === "done"
+              ? "done"
+              : live
+                ? "running"
+                : "cancelled",
         detail: [d.detail, d.path, d.error].filter(Boolean).join("\n"),
       });
       continue;
@@ -144,49 +151,104 @@ export function rowsFromParts(parts: AnyPart[], live: boolean, activity: Activit
       if (tool === "set_phase" || tool === "update_tasks") continue;
       const state: string = p.state ?? "";
       const out = p.output;
-      const exit = typeof out?.exitCode === "number" ? out.exitCode : typeof out?.exit_code === "number" ? out.exit_code : undefined;
-      const failed = state === "output-error" || (exit !== undefined && exit !== 0);
+      const exit =
+        typeof out?.exitCode === "number"
+          ? out.exitCode
+          : typeof out?.exit_code === "number"
+            ? out.exit_code
+            : undefined;
+      const denied = state === "output-denied";
+      const failed =
+        state === "output-error" ||
+        denied ||
+        out?.ok === false ||
+        (exit !== undefined && exit !== 0);
       const done = state === "output-available";
-      const status: Row["status"] = failed ? "error" : done ? "done" : live ? "running" : "cancelled";
+      const status: Row["status"] = failed
+        ? "error"
+        : done
+          ? "done"
+          : !live
+            ? "cancelled"
+            : "running";
       const input = p.input ?? p.args;
-      const cmd = typeof input?.command === "string" ? input.command : typeof input?.query === "string" ? input.query : typeof input?.path === "string" ? input.path : "";
+      const cmd =
+        typeof input?.command === "string"
+          ? input.command
+          : typeof input?.query === "string"
+            ? input.query
+            : typeof input?.path === "string"
+              ? input.path
+              : "";
       const nice = tool.replace(/_/g, " ");
-      const isShell = /bash|shell|command|run_/.test(tool);
+      const isShell = /^(?:bash|shell|run_command|run_terminal)$/.test(tool);
       put({
         id: `tool-${p.toolCallId ?? i}`,
         kind: "tool",
         tool,
-        label: status === "running"
-          ? `${isShell ? "Running" : "Using"} ${nice}...`
-          : status === "error" ? `${nice} failed` : status === "cancelled" ? `${nice} cancelled` : isShell ? "Ran bash" : nice.charAt(0).toUpperCase() + nice.slice(1),
+        label:
+          status === "running"
+            ? `${isShell ? "Running" : "Using"} ${nice}...`
+            : status === "error"
+              ? denied
+                ? `${nice} denied`
+                : `${nice} failed`
+              : status === "cancelled"
+                ? `${nice} cancelled`
+                : isShell
+                  ? "Command finished"
+                  : nice.charAt(0).toUpperCase() + nice.slice(1),
         preview: cmd ? (cmd.split("\n")[0] ?? "").slice(0, 80) : "",
         status,
         exitCode: exit,
-        detail: [cmd && `$ ${cmd}`, p.errorText, out !== undefined && asText(pretty(out), 4000)].filter(Boolean).join("\n\n"),
+        detail: [cmd && `$ ${cmd}`, p.errorText, out !== undefined && asText(pretty(out), 4000)]
+          .filter(Boolean)
+          .join("\n\n"),
       });
     }
   }
   // Background polling carries recorded lines and tasks, not tool parts.
   // Prefer detailed operation parts when present so they never render twice.
-  if (!rows.some(r => r.kind === "tool")) {
+  if (!rows.some((r) => r.kind === "tool")) {
     for (const step of activity.steps) {
       put({
-        id: step.key, kind: step.kind === "tool" ? "tool" : "step",
-        tool: step.group, label: step.label, preview: step.detail ?? step.path ?? "",
+        id: step.key,
+        kind: step.kind === "tool" ? "tool" : "step",
+        tool: step.group,
+        label: step.label,
+        preview: step.detail ?? step.path ?? "",
         status: step.status === "running" && !live ? "cancelled" : step.status,
-        detail: [step.detail, step.path, step.error, pretty(step.input), pretty(step.output)].filter(Boolean).join("\n"),
+        detail: [step.detail, step.path, step.error, pretty(step.input), pretty(step.output)]
+          .filter(Boolean)
+          .join("\n"),
       });
     }
     if (!activity.steps.length) {
-      const entries = parts.flatMap(p => p?.type === "data-timeline" && Array.isArray(p.entries)
-        ? p.entries.filter((entry: unknown): entry is string => typeof entry === "string" && !!entry.trim()) : []) as string[];
+      const entries = parts.flatMap((p) =>
+        p?.type === "data-timeline" && Array.isArray(p.entries)
+          ? p.entries.filter(
+              (entry: unknown): entry is string => typeof entry === "string" && !!entry.trim(),
+            )
+          : [],
+      ) as string[];
       entries.forEach((entry, i) => {
         const done = /^✓/.test(entry);
-        const failed = /^[✗❌⚠]/.test(entry);
+        const failed = /^[✗✕❌⚠]/.test(entry);
         const cancelled = /^■/.test(entry);
         put({
-          id: `timeline-${i}`, kind: "step", label: entry.replace(/^[→✓✗❌⚠■▶]\s*/, ""), preview: "",
-          status: failed ? "error" : cancelled ? "cancelled" : done ? "done" : live && i === entries.length - 1 ? "running" : "recorded",
+          id: `timeline-${i}`,
+          kind: "step",
+          label: entry.replace(/^[→✓✗✕❌⚠■▶↻⏸]\s*/, ""),
+          preview: "",
+          status: failed
+            ? "error"
+            : cancelled
+              ? "cancelled"
+              : done
+                ? "done"
+                : live && i === entries.length - 1 && /^[→▶↻]/.test(entry)
+                  ? "running"
+                  : "recorded",
           detail: entry,
         });
       });
@@ -194,133 +256,163 @@ export function rowsFromParts(parts: AnyPart[], live: boolean, activity: Activit
   }
   activity.tasks.forEach((task, i) => {
     put({
-      id: `task-${i}`, kind: "step", label: task.title, preview: task.note ?? "",
-      status: task.status === "failed" ? "error" : task.status === "done" ? "done"
-        : task.status === "skipped" ? "cancelled" : task.status === "running" ? (live ? "running" : "cancelled") : "recorded",
+      id: `task-${i}`,
+      kind: "step",
+      label: task.title,
+      preview: task.note ?? "",
+      status:
+        task.status === "failed"
+          ? "error"
+          : task.status === "done"
+            ? "done"
+            : task.status === "skipped"
+              ? "cancelled"
+              : task.status === "running"
+                ? live
+                  ? "running"
+                  : "cancelled"
+                : "recorded",
       detail: [task.title, task.status, task.note].filter(Boolean).join("\n"),
     });
   });
   return rows;
 }
 
-/** Real observed start/finish timestamps per row id (client-side, monotonic). */
-function useRowTimes(rows: Row[]) {
-  const ref = useRef(new Map<string, { start: number; end?: number }>());
-  const now = performance.now();
-  for (const r of rows) {
-    let t = ref.current.get(r.id);
-    if (!t) { t = { start: now }; ref.current.set(r.id, t); }
-    if (r.status !== "running" && t.end === undefined) t.end = now;
-  }
-  return ref.current;
-}
-
-function Particles({ burst }: { burst: number }) {
-  const ref = useRef<HTMLCanvasElement>(null);
+/** Time only operations observed entering and leaving an active state in this tab. */
+function useObservedTimes(rows: Row[]) {
+  const times = useRef(new Map<string, { start: number; end?: number }>());
   useEffect(() => {
-    if (!burst) return;
-    const c = ref.current;
-    if (!c || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
-    const ctx = c.getContext("2d");
-    if (!ctx) return;
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
-    c.width = c.clientWidth * dpr; c.height = c.clientHeight * dpr;
-    const ps = Array.from({ length: 120 }, () => ({
-      x: c.width * (0.1 + Math.random() * 0.7), y: Math.random() * c.height,
-      vx: (Math.random() - 0.5) * 28 * dpr, vy: (Math.random() - 0.5) * 18 * dpr,
-      a: Math.random() * 0.45, r: (0.4 + Math.random()) * dpr,
-    }));
-    const start = performance.now();
-    let raf = 0;
-    const draw = (t: number) => {
-      const f = Math.min(1, (t - start) / 550);
-      ctx.clearRect(0, 0, c.width, c.height);
-      if (f >= 1) return;
-      for (const p of ps) {
-        ctx.fillStyle = `rgba(160,155,195,${p.a * (1 - f)})`;
-        ctx.beginPath(); ctx.arc(p.x + p.vx * f, p.y + p.vy * f, p.r, 0, Math.PI * 2); ctx.fill();
+    const now = performance.now();
+    for (const row of rows) {
+      const previous = times.current.get(row.id);
+      if (row.status === "running" && !previous) {
+        times.current.set(row.id, { start: now });
+      } else if (row.status !== "running" && previous && previous.end === undefined) {
+        // A recovered or already completed row otherwise has no local duration.
+        previous.end = now;
       }
-      raf = requestAnimationFrame(draw);
-    };
-    raf = requestAnimationFrame(draw);
-    return () => cancelAnimationFrame(raf);
-  }, [burst]);
-  return <canvas ref={ref} className="bw-x-particles" aria-hidden="true" />;
+    }
+  }, [rows]);
+  return times.current;
 }
 
-function TimelineRow({ row, time, onStop }: { row: Row; time?: { start: number; end?: number }; onStop?: () => void }) {
-  const [open, setOpen] = useState<boolean | null>(null);
-  const [burst, setBurst] = useState(0);
-  const expanded = open ?? ((row.kind === "thinking" || row.kind === "research") && row.status === "running");
-  const running = row.status === "running";
-  const Icon = row.kind === "thinking" ? Brain : toolIcon(row.tool);
-  const secs = time?.end !== undefined ? (time.end - time.start) / 1000 : null;
+function Pulse() {
   return (
-    <li className="bw-x-row" data-kind={row.kind} data-status={row.status}>
-      <div className="bw-x-head">
-        <button
-          type="button"
-          className="bw-x-toggle"
-          aria-expanded={expanded}
-          onClick={() => { setOpen(!expanded); setBurst(b => b + 1); }}
-        >
-          <ChevronRight className="bw-x-chev" aria-hidden="true" />
-          <Icon className="bw-x-icon" aria-hidden="true" />
-          <span className="bw-x-label">{row.label}</span>
-          {running && row.kind === "thinking" && <span className="bw-x-dot" aria-hidden="true" />}
-          {row.preview && <span className="bw-x-preview">{row.preview}</span>}
-        </button>
-        <span className="bw-x-meta">
-          {running && onStop && row.kind === "tool" ? (
-            <button type="button" className="bw-x-stop" aria-label="Stop agent" onClick={onStop}><Square aria-hidden="true" /></button>
-          ) : null}
-          {!running && secs !== null && secs >= 0.05 && <span className="bw-x-dur">{secs.toFixed(1)}s</span>}
-          {row.exitCode !== undefined && !running && (
-            <span className="bw-x-exit" data-ok={row.exitCode === 0}>exit {row.exitCode}</span>
-          )}
-          {row.status === "cancelled" && <span className="bw-x-exit" data-ok="false">Cancelled</span>}
+    <span className="relative inline-flex h-2 w-2 shrink-0" aria-hidden="true">
+      <span className="absolute inset-0 rounded-full bg-emerald-500/35 motion-safe:animate-ping" />
+      <span className="relative h-full w-full rounded-full bg-emerald-500" />
+    </span>
+  );
+}
+
+function TimelineRow({ row, duration }: { row: Row; duration?: number }) {
+  const [expanded, setExpanded] = useState(false);
+  const detailId = useId();
+  const Icon = toolIcon(row.tool);
+  const canExpand = Boolean(row.detail);
+  const label = (
+    <>
+      {canExpand ? (
+        <ChevronRight
+          aria-hidden="true"
+          className="size-3 shrink-0 transition-transform motion-reduce:transition-none group-aria-expanded:rotate-90"
+        />
+      ) : (
+        <span className="size-3 shrink-0" />
+      )}
+      <Icon aria-hidden="true" className="size-3.5 shrink-0 opacity-75" />
+      <span className="min-w-0 flex-1">
+        <span className={row.status === "running" ? "block font-medium text-foreground" : "block"}>
+          {row.label}
         </span>
-        <Particles burst={burst} />
+        {row.preview && (
+          <span className="block truncate font-mono text-[11px] text-muted-foreground">
+            {row.preview}
+          </span>
+        )}
+      </span>
+    </>
+  );
+
+  return (
+    <li className="min-w-0 border-l border-border pl-2">
+      <div className="flex min-w-0 items-center gap-2 text-[12px] text-muted-foreground">
+        {canExpand ? (
+          <button
+            type="button"
+            aria-expanded={expanded}
+            aria-controls={detailId}
+            onClick={() => setExpanded((v) => !v)}
+            className="group flex min-w-0 flex-1 items-center gap-2 rounded-md px-1.5 py-1.5 text-left hover:bg-muted/60 focus-visible:outline focus-visible:outline-ring"
+          >
+            {label}
+          </button>
+        ) : (
+          <div className="flex min-w-0 flex-1 items-center gap-2 px-1.5 py-1.5">{label}</div>
+        )}
+        <span className="flex shrink-0 items-center gap-1.5 pr-1 tabular-nums">
+          {typeof duration === "number" && duration >= 0.05 && <span>{duration.toFixed(1)}s</span>}
+          {row.exitCode !== undefined && row.status !== "running" && (
+            <span className={row.exitCode ? "text-destructive" : undefined}>
+              exit {row.exitCode}
+            </span>
+          )}
+          {row.status === "done" && (
+            <Check className="size-3.5 text-emerald-500" aria-label="Completed" />
+          )}
+          {row.status === "error" && (
+            <X className="size-3.5 text-destructive" aria-label="Failed" />
+          )}
+          {row.status === "cancelled" && <span>Cancelled</span>}
+          {row.status === "running" && (
+            <>
+              <Circle className="size-2 fill-emerald-500 text-emerald-500" aria-hidden="true" />
+              <span className="sr-only">In progress</span>
+            </>
+          )}
+        </span>
       </div>
-      <div className="bw-x-collapse" data-open={expanded} inert={!expanded}>
-        <div>
-          {row.detail ? (
-            <div className={row.kind === "thinking" ? "bw-x-stream" : "bw-x-detail"}>
+      {canExpand && (
+        <div
+          id={detailId}
+          inert={!expanded}
+          className={`grid transition-[grid-template-rows] duration-200 motion-reduce:transition-none ${expanded ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`}
+        >
+          <div className="min-h-0 overflow-hidden">
+            <div className="relative mb-1 ml-5 rounded-md border border-border bg-muted/35 p-2">
               {row.kind === "tool" && (
-                <button type="button" className="bw-x-copy" aria-label="Copy details" onClick={() => void navigator.clipboard?.writeText(row.detail)}>
-                  <Copy aria-hidden="true" />
+                <button
+                  type="button"
+                  className="absolute right-2 top-2 rounded p-1 text-muted-foreground hover:bg-muted focus-visible:outline focus-visible:outline-ring"
+                  aria-label="Copy details"
+                  onClick={() => void navigator.clipboard?.writeText(row.detail).catch(() => {})}
+                >
+                  <Copy className="size-3.5" aria-hidden="true" />
                 </button>
               )}
-              {row.detail}
+              <pre className="max-h-48 overflow-auto whitespace-pre-wrap break-words pr-6 font-mono text-[11px] leading-relaxed text-muted-foreground">
+                {row.detail}
+              </pre>
             </div>
-          ) : <div className="bw-x-detail">{running ? "In progress" : "No output"}</div>}
+          </div>
         </div>
-      </div>
+      )}
     </li>
   );
 }
 
-function SessionHeader({ startedAt, tools, stages, live, frozen }: { startedAt?: number; tools: number; stages: number; live: boolean; frozen: number | null }) {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (!live) return;
-    const id = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(id);
-  }, [live]);
-  const secs = frozen ?? (startedAt ? Math.max(0, Math.floor((now - startedAt) / 1000)) : null);
-  const t = secs === null ? null : secs < 60 ? `${secs}s` : `${Math.floor(secs / 60)}m ${String(secs % 60).padStart(2, "0")}s`;
-  const bits = [live ? `Working${t ? ` ${t}` : ""}` : `Worked${t ? ` ${t}` : ""}`];
-  if (tools) bits.push(`${tools} tool call${tools === 1 ? "" : "s"}`);
-  if (stages) bits.push(`${stages} progress stage${stages === 1 ? "" : "s"}`);
-  return (
-    <div className="bw-x-session" data-live={live}>
-      <span className="bw-x-session-dot" aria-hidden="true" />
-      <span>{bits.join(" · ")}{live ? "..." : ""}</span>
-    </div>
-  );
+function durationLabel(ms: number) {
+  const seconds = Math.floor(ms / 1000);
+  return seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
 }
 
-export function NormalRunTimeline({ parts, activity, live, startedAt, onStop }: {
+export function NormalRunTimeline({
+  parts,
+  activity,
+  live,
+  startedAt,
+  onStop,
+}: {
   parts: AnyPart[];
   activity: Activity;
   live: boolean;
@@ -328,33 +420,126 @@ export function NormalRunTimeline({ parts, activity, live, startedAt, onStop }: 
   onStop?: () => void;
 }) {
   const rows = useMemo(() => rowsFromParts(parts, live, activity), [parts, live, activity]);
-  const times = useRowTimes(rows);
-  const opening = parts.find(p => p?.type === "data-public-opening")?.data?.text;
-  const tools = rows.filter(r => r.kind === "tool").length;
-  const stages = rows.filter(r => r.kind !== "tool").length;
-  // Freeze the run timer on the terminal event.
-  const frozenRef = useRef<number | null>(null);
-  if (live) frozenRef.current = null;
-  else if (frozenRef.current === null && startedAt) frozenRef.current = Math.max(0, Math.floor((Date.now() - startedAt) / 1000));
+  const summary = useMemo(() => summaryFromParts(parts), [parts]);
+  const opening = parts.find((p) => p?.type === "data-public-opening")?.data?.text;
+  const times = useObservedTimes(rows);
+  const [expanded, setExpanded] = useState<boolean | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+  const bodyId = useId();
+
+  useEffect(() => {
+    if (!live) return;
+    const id = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [live]);
+
+  const open = expanded ?? live;
+  const current = [...rows].reverse().find((row) => row.status === "running");
+  const eventCount = rows.length;
+  const recordedDuration = summary && summary.durationMs > 0 ? summary.durationMs : null;
+  const duration = live && startedAt ? Math.max(0, now - startedAt) : recordedDuration;
+  const label = live ? (current?.label ?? "Working") : "Activity";
+  const metadata = [
+    duration !== null ? durationLabel(duration) : "",
+    eventCount > 0 ? `${eventCount} event${eventCount === 1 ? "" : "s"}` : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
   return (
-    <div className="bw-x" data-live={live}>
-      {typeof opening === "string" ? <p className="bw-opening">{opening}</p> : <BuildRunIntro parts={parts} />}
-      {(rows.length > 0 || live) && (
-        <SessionHeader startedAt={startedAt} tools={tools} stages={stages} live={live} frozen={live ? null : frozenRef.current} />
+    <div className="min-w-0 space-y-2">
+      {typeof opening === "string" ? (
+        <p className="bw-opening">{opening}</p>
+      ) : (
+        <BuildRunIntro parts={parts} />
       )}
-      {rows.length > 0 && (
-        <ol className="bw-x-list" aria-label="Agent activity">
-          {rows.map(r => <TimelineRow key={r.id} row={r} time={times.get(r.id)} onStop={live ? onStop : undefined} />)}
-        </ol>
-      )}
-      {live && (
-        <div className="bw-x-working" role="status">
-          <MorphSpinner active />
-          <WorkingWord active />
-          <span aria-hidden="true">...</span>
-          <span className="sr-only">Agent is working</span>
-        </div>
+      {(eventCount > 0 || live) && (
+        <section
+          className="min-w-0 rounded-lg border border-border bg-background"
+          aria-label="Agent execution"
+        >
+          <div className="flex min-w-0 items-center gap-2 px-2.5 py-2">
+            {live ? (
+              <Pulse />
+            ) : (
+              <SquareTerminal
+                className="size-3.5 shrink-0 text-muted-foreground"
+                aria-hidden="true"
+              />
+            )}
+            <span className="sr-only" role="status" aria-atomic="true">
+              {label}
+            </span>
+            {eventCount > 0 ? (
+              <button
+                type="button"
+                aria-expanded={open}
+                aria-controls={bodyId}
+                onClick={() => setExpanded(!open)}
+                className="group flex min-w-0 flex-1 items-center gap-1.5 rounded text-left focus-visible:outline focus-visible:outline-ring"
+              >
+                <span className="flex-1 truncate text-[12.5px] font-medium text-foreground">
+                  {label}
+                </span>
+                {metadata && (
+                  <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">
+                    {metadata}
+                  </span>
+                )}
+                <ChevronRight
+                  className="size-3 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none group-aria-expanded:rotate-90"
+                  aria-hidden="true"
+                />
+              </button>
+            ) : (
+              <div className="flex min-w-0 flex-1 items-center gap-1.5">
+                <span className="flex-1 truncate text-[12.5px] font-medium text-foreground">
+                  {label}
+                </span>
+                {metadata && (
+                  <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">
+                    {metadata}
+                  </span>
+                )}
+              </div>
+            )}
+            {live && onStop && (
+              <button
+                type="button"
+                onClick={onStop}
+                aria-label="Stop agent"
+                className="p-1 text-muted-foreground hover:text-foreground focus-visible:outline focus-visible:outline-ring"
+              >
+                <Square className="size-3" aria-hidden="true" />
+              </button>
+            )}
+          </div>
+          {eventCount > 0 && (
+            <div
+              id={bodyId}
+              inert={!open}
+              className={`grid transition-[grid-template-rows] duration-200 motion-reduce:transition-none ${open ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`}
+            >
+              <div className="min-h-0 overflow-hidden">
+                <ol className="pb-2 pl-3 pr-2" aria-label="Agent activity">
+                  {rows.map((row) => {
+                    const time = times.get(row.id);
+                    const end =
+                      time?.end ??
+                      (time && row.status !== "running" ? performance.now() : undefined);
+                    return (
+                      <TimelineRow
+                        key={row.id}
+                        row={row}
+                        duration={time && end !== undefined ? (end - time.start) / 1000 : undefined}
+                      />
+                    );
+                  })}
+                </ol>
+              </div>
+            </div>
+          )}
+        </section>
       )}
     </div>
   );
