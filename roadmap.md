@@ -108,6 +108,6 @@
 ## Agent files, preview and domains (2026-12-07)
 - [ ] Let both agents write and manage coordinated batches of files in appropriate programming languages
 - [ ] Add refresh, restart and page navigation to the normal-agent website preview
-- [ ] Add an end-to-end custom-domain workflow for published user projects
+- [ ] Add an end-to-end custom-domain workflow for published user projects (via Cloudflare for SaaS)
 - [ ] Restore public creator profiles and SuperAgent page saving; resolve both Project Monitoring findings
 - [ ] Repair current preview checks and verify the main workflows

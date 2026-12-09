@@ -627,7 +627,6 @@ async function superagentChat(
               const { error } = await db.from("site_files").upsert(
                 {
                   project_id: projectId,
-                  user_id: userId,
                   path: clean,
                   content,
                   updated_at: new Date().toISOString(),
@@ -638,6 +637,39 @@ async function superagentChat(
                 console.error("[superagent-chat] site_write_file failed:", error);
                 return { ok: false, error: "Could not save the file." };
               }
+              return { ok: true, saved: clean, note: "Call site_publish to update the live site." };
+            },
+          }),
+          site_write_files: tool({
+            description:
+              "Create or overwrite SEVERAL files of a site in one step (pages, styles, scripts, data — any language the browser runs: HTML, CSS, JavaScript, JSON, SVG, Markdown). Prefer this over many site_write_file calls when building or changing multiple files together. Paths are validated first; nothing is saved if any path is invalid.",
+            inputSchema: z.object({
+              projectId: z.string().uuid(),
+              files: z
+                .array(z.object({ path: z.string().min(1).max(200), content: z.string() }))
+                .min(1)
+                .max(40),
+            }),
+            execute: async ({ projectId, files }) => {
+              const db = await siteDb();
+              const owned = await assertOwner(projectId);
+              if (!owned.ok) return owned;
+              const now = new Date().toISOString();
+              const rows = new Map<string, { project_id: string; path: string; content: string; updated_at: string }>();
+              for (const f of files) {
+                const clean = f.path.startsWith("/") ? f.path : `/${f.path}`;
+                if (clean.includes("\0") || clean.split("/").some((s) => s === ".."))
+                  return { ok: false, error: `Invalid path: ${f.path}` };
+                rows.set(clean, { project_id: projectId, path: clean, content: f.content, updated_at: now });
+              }
+              const { error } = await db
+                .from("site_files")
+                .upsert([...rows.values()], { onConflict: "project_id,path" });
+              if (error) {
+                console.error("[superagent-chat] site_write_files failed:", error);
+                return { ok: false, error: "Could not save the files." };
+              }
+              return { ok: true, saved: [...rows.keys()], note: "Call site_publish to update the live site." };
             },
           }),
           site_delete_file: tool({
