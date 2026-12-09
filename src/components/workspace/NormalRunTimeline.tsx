@@ -15,7 +15,7 @@ import { asText } from "@/components/agent/activity";
 import { BuildRunIntro } from "./BuildRun";
 import { summaryFromParts } from "@/lib/agent-run-summary";
 
-//** Progress comes from public activity and tool events, never raw model reasoning. */
+/** Progress comes from public activity and tool events, never raw model reasoning. */
 type Row = {
   id: string;
   kind: "tool" | "step" | "research";
