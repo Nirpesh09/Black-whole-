@@ -18,6 +18,7 @@ import {
   TriangleAlert,
 } from "lucide-react";
 import { Spinner } from "@/components/ui/spinner";
+import { siteConsoleViewAction } from "@/lib/site-console-view";
 import {
   deleteSiteFile,
   getSiteConsole,
@@ -123,6 +124,10 @@ function SiteConsolePage() {
     );
   }
 
+  const viewAction = siteConsoleViewAction(data.project.published, data.liveUrl);
+  const viewClass =
+    "inline-flex items-center gap-1.5 rounded-lg border border-white/15 px-3 py-1.5 text-xs text-white/80 hover:bg-white/5";
+
   const tabs: Array<{ id: Tab; label: string; badge?: number }> = [
     { id: "files", label: "Pages & files" },
     { id: "settings", label: "Address & access" },
@@ -149,14 +154,22 @@ function SiteConsolePage() {
             </p>
           </div>
           <div className="ml-auto flex items-center gap-2">
-            <a
-              href={data.liveUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 px-3 py-1.5 text-xs text-white/80 hover:bg-white/5"
-            >
-              <ExternalLink className="h-3.5 w-3.5" /> View site
-            </a>
+            {viewAction.kind === "live" ? (
+              <a href={viewAction.href} target="_blank" rel="noreferrer" className={viewClass}>
+                <ExternalLink className="h-3.5 w-3.5" /> View site
+              </a>
+            ) : (
+              <Link
+                to={viewAction.to}
+                params={{ projectId }}
+                search={viewAction.search}
+                target="_blank"
+                rel="noreferrer"
+                className={viewClass}
+              >
+                <ExternalLink className="h-3.5 w-3.5" /> Preview draft
+              </Link>
+            )}
             {data.project.published ? (
               <span className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500/15 px-3 py-1.5 text-xs text-emerald-300">
                 <Check className="h-3.5 w-3.5" /> Published
