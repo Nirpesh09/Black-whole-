@@ -27,6 +27,7 @@ import { savedSiteFiles } from "@/lib/saved-site-files";
 import { contentTypeFor, normalizeSitePath, pickFile } from "@/lib/site-platform.server";
 import { cleanPreviewPage, inlinePreviewAssets, previewResponseHeaders, rewriteCssUrls, rewritePreviewLinks } from "@/lib/preview-links";
 import { injectNavShim } from "@/lib/site-nav-shim";
+import { canUseNativeDraftFiles, isolateNativeDraftHeaders } from "@/lib/native-draft-preview";
 
 export const Route = createFileRoute("/api/preview/$projectId")({
   server: {
@@ -58,7 +59,7 @@ export const Route = createFileRoute("/api/preview/$projectId")({
 
         const { data: project, error } = await supabaseAdmin
           .from("projects")
-          .select("id, user_id, preview_html")
+          .select("id, user_id, preview_html, published")
           .eq("id", projectId)
           .maybeSingle();
         if (error) return new Response("Preview unavailable", { status: 500 });
@@ -78,7 +79,10 @@ export const Route = createFileRoute("/api/preview/$projectId")({
 
         // The draft file set — the same source the publish path reads, so
         // the preview shows exactly what publishing would ship.
-        const loadDraftFiles = async (): Promise<Record<string, string>> => {
+        const loadDraftFiles = async (): Promise<{
+          files: Record<string, string>;
+          nativeDraft: boolean;
+        }> => {
           const { data: rows } = await supabaseAdmin
             .from("messages")
             .select("parts")
@@ -90,11 +94,27 @@ export const Route = createFileRoute("/api/preview/$projectId")({
           for (const f of savedSiteFiles(rows ?? [])) {
             files[normalizeSitePath(f.path)] = f.content;
           }
-          return files;
+          if (!canUseNativeDraftFiles(project, Object.keys(files).length > 0)) {
+            return { files, nativeDraft: false };
+          }
+          const { data: nativeFiles } = await supabaseAdmin
+            .from("site_files")
+            .select("path, content")
+            .eq("project_id", projectId)
+            .order("path")
+            .limit(200);
+          for (const file of nativeFiles ?? []) {
+            files[normalizeSitePath(file.path)] = file.content;
+          }
+          return { files, nativeDraft: true };
+        };
+        const headersFor = (contentType: string, nativeDraft: boolean) => {
+          const headers = previewHeaders(contentType);
+          return nativeDraft ? isolateNativeDraftHeaders(headers) : headers;
         };
 
         if (pageParam) {
-          const files = await loadDraftFiles();
+          const { files, nativeDraft } = await loadDraftFiles();
           // Canonical clean ?page=: ?page=tutors.html (or pages/tutors.html)
           // redirects to ?page=tutors, so a pasted or bookmarked .html
           // address lands on the clean name. Only when the clean target
@@ -121,7 +141,7 @@ export const Route = createFileRoute("/api/preview/$projectId")({
                     `/api/preview/${projectId}`,
                   ),
                 ),
-                { status: 404, headers: previewHeaders("text/html; charset=utf-8") },
+                { status: 404, headers: headersFor("text/html; charset=utf-8", nativeDraft) },
               );
             }
             return new Response("Preview page not found", { status: 404 });
@@ -138,7 +158,7 @@ export const Route = createFileRoute("/api/preview/$projectId")({
               type.startsWith("text/css")
                 ? rewriteCssUrls(content, { ...linkOpts, currentPage: resolvedPath })
                 : content;
-            return new Response(body, { status: 200, headers: previewHeaders(type) });
+            return new Response(body, { status: 200, headers: headersFor(type, nativeDraft) });
           }
           // Inline the page's stylesheet and scripts BEFORE rewriting
           // links: the preview home page is the merged document
@@ -159,11 +179,12 @@ export const Route = createFileRoute("/api/preview/$projectId")({
                 `/api/preview/${projectId}`,
               ),
             ),
-            { status: 200, headers: previewHeaders("text/html; charset=utf-8") },
+            { status: 200, headers: headersFor("text/html; charset=utf-8", nativeDraft) },
           );
         }
 
         let rawHtml = project.preview_html;
+        let nativeDraft = false;
         if (!rawHtml) {
           // The build has written real files but no completed build_website
           // call has stamped preview_html yet (still building, or a run
@@ -192,6 +213,16 @@ export const Route = createFileRoute("/api/preview/$projectId")({
           if (files.length) rawHtml = assembleHtml(files);
         }
         if (!rawHtml) {
+          const draft = await loadDraftFiles();
+          if (draft.nativeDraft) {
+            const home = pickFile(draft.files, "/index.html");
+            if (home) {
+              rawHtml = inlinePreviewAssets(home, draft.files, "/index.html");
+              nativeDraft = true;
+            }
+          }
+        }
+        if (!rawHtml) {
           return new Response("Preview unavailable", { status: 404 });
         }
 
@@ -207,7 +238,7 @@ export const Route = createFileRoute("/api/preview/$projectId")({
 
         return new Response(html, {
           status: 200,
-          headers: previewHeaders("text/html; charset=utf-8"),
+          headers: headersFor("text/html; charset=utf-8", nativeDraft),
         });
       },
     },
