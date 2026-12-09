@@ -220,6 +220,15 @@ function Workspace() {
   useEffect(() => {
     if (filesQ.data?.length) setCodeFiles(filesQ.data);
   }, [filesQ.data]);
+  const nativeDraftFiles = (filesQ.data ?? []).filter(
+    (file) => "source" in file && file.source === "native-site",
+  );
+  const nativeDraftHasHome = nativeDraftFiles.some(
+    (file) => file.path.replace(/^\/+/, "") === "index.html" && file.content.trim(),
+  );
+  const canRenderPreview = Boolean(html || (nativeDraftHasHome && previewUrl));
+  const canRenderCode = Boolean(html || nativeDraftFiles.length);
+  const waitingForNativePreview = nativeDraftHasHome && !previewUrl;
 
   // OS Builder: the project is an OS build when its stored prompt carries
   // the OS marker (the dashboard prepends it). The frame kind comes from
@@ -642,10 +651,10 @@ function Workspace() {
               {/* OS preview frame switch — Phone / Desktop. The OS is
                   shown in its device frame, so the generic width buttons
                   are hidden for OS projects. */}
-              {html && view === "preview" && isOs && (
+              {canRenderPreview && view === "preview" && isOs && (
                 <OsFrameToggle kind={osKind} onChange={setFrameKind} />
               )}
-              {html && view === "preview" && !isOs && (
+              {canRenderPreview && view === "preview" && !isOs && (
                 <div
                   role="group"
                   aria-label="Preview device width"
@@ -764,14 +773,21 @@ function Workspace() {
                 </p>
               </div>
             )}
-            {view !== "activity" && !html && !busy && (
+            {((view === "preview" && !canRenderPreview) ||
+              (view === "code" && !canRenderCode)) && !busy && (
               <div className="flex h-full flex-col items-center justify-center gap-3 text-center text-muted-foreground">
                 <AgentCore state="idle" size={72} />
-                <p className="text-sm">Your live preview will appear here.</p>
+                <p className="text-sm">
+                  {view === "preview" && waitingForNativePreview
+                    ? "Preparing your private draft preview…"
+                    : "Your live preview will appear here."}
+                </p>
               </div>
             )}
-            {view !== "activity" && busy && !html && <BusyCanvas activity={activity} />}
-            {html && view === "preview" && isOs && (
+            {busy &&
+              ((view === "preview" && !canRenderPreview) ||
+                (view === "code" && !canRenderCode)) && <BusyCanvas activity={activity} />}
+            {canRenderPreview && view === "preview" && isOs && (
               <div className="flex h-full w-full items-stretch justify-center overflow-auto bg-secondary/40 p-4 sm:p-6">
                 <OsDeviceFrame
                   kind={osKind}
@@ -790,7 +806,7 @@ function Workspace() {
                 </OsDeviceFrame>
               </div>
             )}
-            {html && view === "preview" && !isOs && (
+            {canRenderPreview && view === "preview" && !isOs && (
               <div
                 className={
                   device === "desktop"
@@ -827,7 +843,7 @@ function Workspace() {
                 </div>
               </div>
             )}
-            {html && view === "code" && (
+            {canRenderCode && view === "code" && (
               <div className="flex h-full min-h-0">
                 <div className="w-48 shrink-0 overflow-y-auto border-r border-border bg-card p-2 workspace-scroll">
                   <p className="px-2 pb-1 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
