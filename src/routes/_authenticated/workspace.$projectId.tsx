@@ -71,12 +71,20 @@ import { Button } from "@/components/ui/button";
 import { getGameByProjectId } from "@/lib/games.functions";
 import { detectOsKind, isOsBuild, type OsKind } from "@/lib/os-mode";
 import { diagValidatedValue } from "@/lib/diag-flag";
+import { workspaceInitialPane } from "@/lib/site-console-view";
 import { OsDeviceFrame, OsFrameToggle } from "@/components/os/OsDeviceFrame";
 
 export const Route = createFileRoute("/_authenticated/workspace/$projectId")({
   validateSearch: (
     s: Record<string, unknown>,
-  ): { fresh?: boolean; template?: string; game?: string; panel?: "github" | "publish"; diag?: boolean } => ({
+  ): {
+    fresh?: boolean;
+    template?: string;
+    game?: string;
+    panel?: "github" | "publish";
+    diag?: boolean;
+    pane?: "preview";
+  } => ({
     fresh: s.fresh === true || s.fresh === "true",
     template: typeof s.template === "string" ? s.template : undefined,
     game: typeof s.game === "string" ? s.game : undefined,
@@ -91,6 +99,7 @@ export const Route = createFileRoute("/_authenticated/workspace/$projectId")({
     // raw error detail was ever recorded). Absent means `undefined` — the
     // key stays out of the URL entirely.
     diag: diagValidatedValue(s.diag),
+    pane: workspaceInitialPane(s.pane),
   }),
   // The project is fetched BEFORE the route mounts: opening a project used to
   // mount an empty workspace shell ("Loading…", no preview) while the project
@@ -123,7 +132,7 @@ export const Route = createFileRoute("/_authenticated/workspace/$projectId")({
 
 function Workspace() {
   const { projectId } = Route.useParams();
-  const { fresh, template: templateId, game: gameParam, panel, diag } = Route.useSearch();
+  const { fresh, template: templateId, game: gameParam, panel, diag, pane } = Route.useSearch();
   const gameMode = gameParam === "true";
   const navigate = useNavigate();
   const qc = useQueryClient();
@@ -146,8 +155,8 @@ function Workspace() {
   const [view, setView] = useState<"preview" | "code" | "activity">("preview");
   const [activity, setActivity] = useState<Activity | null>(null);
   const [activityParts, setActivityParts] = useState<unknown[]>([]);
-  const [mobilePane, setMobilePane] = useState<"chat" | "preview">("chat");
-  const [focusMode, setFocusMode] = useState<"split" | "chat" | "preview">("chat");
+  const [mobilePane, setMobilePane] = useState<"chat" | "preview">(pane ?? "chat");
+  const [focusMode, setFocusMode] = useState<"split" | "chat" | "preview">(pane ?? "chat");
   const [githubOpen, setGithubOpen] = useState(panel === "github");
   const [previewFull, setPreviewFull] = useState(false);
   const [publishOpen, setPublishOpen] = useState(panel === "publish");
