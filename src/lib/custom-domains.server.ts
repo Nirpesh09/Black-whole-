@@ -41,7 +41,9 @@ function cfConfig() {
   const zoneId = process.env["CLOUDFLARE_ZONE_ID"];
   const target = process.env["CLOUDFLARE_SAAS_TARGET"];
   if (!lovableKey || !cfKey || !zoneId || !target) return null;
-  const base = (process.env["CONNECTOR_GATEWAY_BASE_URL"] ?? "https://connector-gateway.lovable.dev").replace(/\/$/, "");
+  const base = (
+    process.env["CONNECTOR_GATEWAY_BASE_URL"] ?? "https://connector-gateway.lovable.dev"
+  ).replace(/\/$/, "");
   return {
     api: `${base}/cloudflare/${CF_API_VERSION}/zones/${zoneId}/custom_hostnames`,
     target,
@@ -66,16 +68,24 @@ type CfHostname = {
   };
 };
 
-async function cf<T>(url: string, init: RequestInit, cfg: NonNullable<ReturnType<typeof cfConfig>>): Promise<T> {
+async function cf<T>(
+  url: string,
+  init: RequestInit,
+  cfg: NonNullable<ReturnType<typeof cfConfig>>,
+): Promise<T> {
   const res = await fetch(url, { ...init, headers: cfg.headers });
-  const body = (await res.json().catch(() => null)) as
-    | { success?: boolean; result?: T; errors?: { code?: number; message?: string }[] }
-    | null;
+  const body = (await res.json().catch(() => null)) as {
+    success?: boolean;
+    result?: T;
+    errors?: { code?: number; message?: string }[];
+  } | null;
   if (!res.ok || !body?.success) {
     const msg = body?.errors?.[0]?.message ?? `HTTP ${res.status}`;
     console.error(`[custom-domains] Cloudflare request failed [${res.status}]: ${msg}`);
     if (res.status === 403)
-      throw new Error("The Cloudflare connection lacks the SSL and Certificates permission for this zone.");
+      throw new Error(
+        "The Cloudflare connection lacks the SSL and Certificates permission for this zone.",
+      );
     throw new Error(`Cloudflare: ${msg}`);
   }
   return body.result as T;
@@ -100,16 +110,27 @@ export function toStatus(domain: string, h: CfHostname | null, target: string): 
   }
   for (const v of h?.ssl?.validation_records ?? []) {
     if (v.txt_name && v.txt_value)
-      records.push({ type: "TXT", name: v.txt_name, value: v.txt_value, purpose: "Lets us issue HTTPS" });
+      records.push({
+        type: "TXT",
+        name: v.txt_name,
+        value: v.txt_value,
+        purpose: "Lets us issue HTTPS",
+      });
   }
   const errors = [
     ...(h?.verification_errors ?? []),
-    ...((h?.ssl?.validation_errors ?? []).map((e) => e.message ?? "").filter(Boolean)),
+    ...(h?.ssl?.validation_errors ?? []).map((e) => e.message ?? "").filter(Boolean),
   ];
   const active = h?.status === "active" && h.ssl?.status === "active";
   return {
     domain,
-    state: !h ? "error" : active ? "active" : errors.length && h.status !== "pending" ? "error" : "pending",
+    state: !h
+      ? "error"
+      : active
+        ? "active"
+        : errors.length && h.status !== "pending"
+          ? "error"
+          : "pending",
     hostnameStatus: h?.status,
     sslStatus: h?.ssl?.status,
     records,
@@ -133,7 +154,9 @@ async function readConfig(projectId: string) {
     .select("key, value")
     .eq("project_id", projectId)
     .in("key", ["CUSTOM_DOMAIN", "CUSTOM_DOMAIN_CF_ID"]);
-  const m = Object.fromEntries(((data ?? []) as { key: string; value: string }[]).map((r) => [r.key, r.value]));
+  const m = Object.fromEntries(
+    ((data ?? []) as { key: string; value: string }[]).map((r) => [r.key, r.value]),
+  );
   return { domain: m["CUSTOM_DOMAIN"] ?? null, cfId: m["CUSTOM_DOMAIN_CF_ID"] ?? null };
 }
 
@@ -161,12 +184,22 @@ export async function getDomainStatus(projectId: string, userId: string): Promis
   if (!domain) return { domain: null, state: "none", records: [], errors: [] };
   const cfg = cfConfig();
   if (!cfg) return { domain, state: "not_configured", records: [], errors: [] };
-  if (!cfId) return { domain, state: "error", records: [], errors: ["Reconnect this domain to finish setup."] };
+  if (!cfId)
+    return {
+      domain,
+      state: "error",
+      records: [],
+      errors: ["Reconnect this domain to finish setup."],
+    };
   const h = await cf<CfHostname>(`${cfg.api}/${encodeURIComponent(cfId)}`, { method: "GET" }, cfg);
   return toStatus(domain, h, cfg.target);
 }
 
-export async function connectDomain(projectId: string, userId: string, raw: string): Promise<DomainStatus> {
+export async function connectDomain(
+  projectId: string,
+  userId: string,
+  raw: string,
+): Promise<DomainStatus> {
   await assertOwner(projectId, userId);
   const domain = normalizeDomain(raw);
   const invalid = validateDomain(domain);
@@ -182,16 +215,25 @@ export async function connectDomain(projectId: string, userId: string, raw: stri
     throw new Error("That domain is already connected to another project.");
 
   const cfg = cfConfig();
-  if (!cfg) throw new Error("Custom domains are not switched on yet. The site owner must finish Cloudflare setup.");
+  if (!cfg)
+    throw new Error(
+      "Custom domains are not switched on yet. The site owner must finish Cloudflare setup.",
+    );
 
   const current = await readConfig(projectId);
   if (current.cfId && current.domain !== domain) {
-    await cf(`${cfg.api}/${encodeURIComponent(current.cfId)}`, { method: "DELETE" }, cfg).catch(() => null);
+    await cf(`${cfg.api}/${encodeURIComponent(current.cfId)}`, { method: "DELETE" }, cfg).catch(
+      () => null,
+    );
   }
 
   let h: CfHostname;
   if (current.cfId && current.domain === domain) {
-    h = await cf<CfHostname>(`${cfg.api}/${encodeURIComponent(current.cfId)}`, { method: "GET" }, cfg);
+    h = await cf<CfHostname>(
+      `${cfg.api}/${encodeURIComponent(current.cfId)}`,
+      { method: "GET" },
+      cfg,
+    );
   } else {
     h = await cf<CfHostname>(
       cfg.api,
