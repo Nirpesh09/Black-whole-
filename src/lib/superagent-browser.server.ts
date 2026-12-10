@@ -704,7 +704,9 @@ export async function runSkillScript(
 
 function isDriverFailure(error: string | undefined): boolean {
   if (!error) return false;
-  return /No such module|connection failed|CDP|WebSocket|connectOverCDP/i.test(error);
+  return /No such module|connection failed|CDP|WebSocket|connectOverCDP|\b__dirname is not defined\b/i.test(
+    error,
+  );
 }
 
 function isGuardRefusal(error: string | undefined): boolean {
@@ -763,7 +765,14 @@ async function withModelLimits(
     totalElements > MODEL_ELEMENT_LIMIT
       ? `${result.summary ? `${result.summary} ` : ""}(elements list truncated to the first ${MODEL_ELEMENT_LIMIT} of ${totalElements})`
       : result.summary;
-  return { ...result, screenshot, elements, summary: missingScreenshot ? `${summary ?? ""} Screenshot could not be saved to image storage.`.trim() : summary };
+  return {
+    ...result,
+    screenshot,
+    elements,
+    summary: missingScreenshot
+      ? `${summary ?? ""} Screenshot could not be saved to image storage.`.trim()
+      : summary,
+  };
 }
 function normalizePressKey(key: string): string {
   const map: Record<string, string> = {
@@ -966,7 +975,10 @@ export async function browserAct(
       return withModelLimits(userId, await e2bBrowserAct(userId, action, params));
     return mapped;
   } catch (err) {
-    if (err instanceof HyperBrowserUnavailableError) {
+    if (
+      err instanceof HyperBrowserUnavailableError ||
+      isDriverFailure(err instanceof Error ? err.message : undefined)
+    ) {
       try {
         return withModelLimits(userId, await e2bBrowserAct(userId, action, params));
       } catch (e2) {
