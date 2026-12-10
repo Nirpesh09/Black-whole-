@@ -25,8 +25,24 @@ type Admin = SupabaseClient<Database>;
 const APP_HOST_SUFFIX = "blackwhole.online";
 /** Hosts that are the APP, never a tenant site. */
 const RESERVED_SUBS = new Set([
-  "www", "app", "api", "admin", "auth", "docs", "blog", "help", "status",
-  "cdn", "assets", "static", "mail", "smtp", "ftp", "dev", "staging", "test",
+  "www",
+  "app",
+  "api",
+  "admin",
+  "auth",
+  "docs",
+  "blog",
+  "help",
+  "status",
+  "cdn",
+  "assets",
+  "static",
+  "mail",
+  "smtp",
+  "ftp",
+  "dev",
+  "staging",
+  "test",
 ]);
 
 const MIME: Record<string, string> = {
@@ -73,7 +89,10 @@ export function normalizeSitePath(input: string): string {
   const parts: string[] = [];
   for (const seg of p.split("/")) {
     if (!seg || seg === ".") continue;
-    if (seg === "..") { parts.pop(); continue; }
+    if (seg === "..") {
+      parts.pop();
+      continue;
+    }
     parts.push(seg);
   }
   return "/" + parts.join("/");
@@ -298,7 +317,9 @@ export async function resolveSite(ref: {
     if (bySub?.project_id) {
       return loadSite(String(bySub.project_id));
     }
-  } catch { /* configs table unavailable */ }
+  } catch {
+    /* configs table unavailable */
+  }
   return null;
 }
 
@@ -488,18 +509,15 @@ export function prepareHtml(
   let out = html;
   if (!opts.isPasswordGate) {
     // Forms the agent marks with data-bw-form post to the platform.
-    out = out.replace(
-      /<form\b([^>]*)>/gi,
-      (match, attrs: string) => {
-        if (!/data-bw-form/i.test(attrs)) return match;
-        const nameMatch = /data-bw-form\s*=\s*["']?([^"'\s>]+)/i.exec(attrs);
-        const formName = nameMatch ? nameMatch[1] : "contact";
-        const cleaned = attrs.replace(/\saction\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, "");
-        return `<form data-bw-form="${formName}" action="${opts.base}__bw/submit?form=${encodeURIComponent(
-          formName,
-        )}" method="post"${cleaned}>`;
-      },
-    );
+    out = out.replace(/<form\b([^>]*)>/gi, (match, attrs: string) => {
+      if (!/data-bw-form/i.test(attrs)) return match;
+      const nameMatch = /data-bw-form\s*=\s*["']?([^"'\s>]+)/i.exec(attrs);
+      const formName = nameMatch ? nameMatch[1] : "contact";
+      const cleaned = attrs.replace(/\saction\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, "");
+      return `<form data-bw-form="${formName}" action="${opts.base}__bw/submit?form=${encodeURIComponent(
+        formName,
+      )}" method="post"${cleaned}>`;
+    });
   }
 
   if (opts.files && !opts.isPasswordGate) {
@@ -522,10 +540,7 @@ export function prepareHtml(
       if (!route) return match;
       const clean = route === "/" ? opts.base : `${baseNoSlash}${route}`;
       const next = `${clean}${resolved.query}${resolved.hash}`;
-      return match.replace(
-        hrefMatch[0],
-        `${hrefMatch[1]}${hrefMatch[2]}${next}${hrefMatch[2]}`,
-      );
+      return match.replace(hrefMatch[0], `${hrefMatch[1]}${hrefMatch[2]}${next}${hrefMatch[2]}`);
     });
     // 2. Relative asset URLs resolve against the PAGE's file directory, not
     // the clean URL the page is served at: a page at /guide/intro has its
@@ -571,35 +586,38 @@ export function prepareHtml(
   // srcset needs each candidate rewritten: root-relative as before, plus
   // relative ones resolved against the page's file directory (same reason
   // as the asset pass above) when the file set is known.
-  out = out.replace(/(\ssrcset=)(["'])([^"']+)\2/gi, (m, attr: string, quote: string, list: string) => {
-    const rewritten = list
-      .split(",")
-      .map((part) => {
-        const [url, ...rest] = part.trim().split(/\s+/);
-        if (!url) return part;
-        let next = url;
-        if (isInternal(url)) {
-          next = `${opts.base.replace(/\/$/, "")}${url}`;
-        } else if (
-          opts.files &&
-          !opts.isPasswordGate &&
-          !url.startsWith("#") &&
-          !url.startsWith("//") &&
-          !/^[a-z][a-z0-9+.-]*:/i.test(url)
-        ) {
-          const fileMap: Record<string, string> = Array.isArray(opts.files)
-            ? Object.fromEntries(opts.files.map((p) => [p, ""]))
-            : opts.files;
-          const resolved = resolveSiteFile(fileMap, opts.filePath, url);
-          if (resolved) {
-            next = `${opts.base.replace(/\/$/, "")}${resolved.file}${resolved.query}${resolved.hash}`;
+  out = out.replace(
+    /(\ssrcset=)(["'])([^"']+)\2/gi,
+    (m, attr: string, quote: string, list: string) => {
+      const rewritten = list
+        .split(",")
+        .map((part) => {
+          const [url, ...rest] = part.trim().split(/\s+/);
+          if (!url) return part;
+          let next = url;
+          if (isInternal(url)) {
+            next = `${opts.base.replace(/\/$/, "")}${url}`;
+          } else if (
+            opts.files &&
+            !opts.isPasswordGate &&
+            !url.startsWith("#") &&
+            !url.startsWith("//") &&
+            !/^[a-z][a-z0-9+.-]*:/i.test(url)
+          ) {
+            const fileMap: Record<string, string> = Array.isArray(opts.files)
+              ? Object.fromEntries(opts.files.map((p) => [p, ""]))
+              : opts.files;
+            const resolved = resolveSiteFile(fileMap, opts.filePath, url);
+            if (resolved) {
+              next = `${opts.base.replace(/\/$/, "")}${resolved.file}${resolved.query}${resolved.hash}`;
+            }
           }
-        }
-        return [next, ...rest].join(" ");
-      })
-      .join(", ");
-    return `${attr}${quote}${rewritten}${quote}`;
-  });
+          return [next, ...rest].join(" ");
+        })
+        .join(", ");
+      return `${attr}${quote}${rewritten}${quote}`;
+    },
+  );
 
   // The URL the browser actually has, so the agent's JS can build absolute links.
   const baseTag = `<base data-bw-base="${opts.base}" data-bw-slug="${opts.slug}" data-bw-file="${opts.filePath}">`;
@@ -677,10 +695,7 @@ export function siteCookieValue(slug: string, hash: string): string {
   return gateToken(slug, hash);
 }
 
-export function hasSiteAccess(
-  request: Request,
-  site: SiteRecord,
-): boolean {
+export function hasSiteAccess(request: Request, site: SiteRecord): boolean {
   if (site.access !== "password" || !site.passwordHash) return true;
   const cookie = request.headers.get("cookie") ?? "";
   const name = gateCookieName(site.slug);
@@ -718,8 +733,9 @@ export function passwordGateHtml(site: SiteRecord, base: string, error?: string)
 }
 
 export function escapeHtml(s: string): string {
-  return s.replace(/[&<>"']/g, (c) =>
-    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] as string,
+  return s.replace(
+    /[&<>"']/g,
+    (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] as string,
   );
 }
 
@@ -733,7 +749,6 @@ font:16px/1.6 ui-sans-serif,system-ui,sans-serif;padding:24px;text-align:center}
 <p style="color:#a1a1aa;margin:0 0 18px">That page does not exist on this site.</p>
 <a href="${base}">Back to the homepage</a></main></body></html>`;
 }
-
 
 // ---------------------------------------------------------------------------
 // Password gate hashing
@@ -790,7 +805,8 @@ export async function recordSubmission(
       form_path: request.headers.get("referer") ?? "/",
       form_name: formName,
       payload: payload as { [key: string]: Json | undefined },
-      visitor_ip: request.headers.get("cf-connecting-ip") ?? request.headers.get("x-forwarded-for") ?? null,
+      visitor_ip:
+        request.headers.get("cf-connecting-ip") ?? request.headers.get("x-forwarded-for") ?? null,
       user_agent: request.headers.get("user-agent") ?? null,
     });
     return { ok: true };
@@ -832,7 +848,9 @@ export function verifySiteLinks(files: Record<string, string>): LinkIssue[] {
             new RegExp(`id\\s*=\\s*["']${escapeRegExp(id)}["']`, "i").test(html) ||
             new RegExp(`name\\s*=\\s*["']${escapeRegExp(id)}["']`, "i").test(html);
           const otherHasAnchor = htmlPaths.some(
-            (p) => p !== file && new RegExp(`id\\s*=\\s*["']${escapeRegExp(id)}["']`, "i").test(files[p] ?? ""),
+            (p) =>
+              p !== file &&
+              new RegExp(`id\\s*=\\s*["']${escapeRegExp(id)}["']`, "i").test(files[p] ?? ""),
           );
           if (!hasAnchor && !otherHasAnchor) {
             issues.push({ file, target, reason: "anchor target does not exist" });
@@ -871,10 +889,17 @@ export function verifySiteLinks(files: Record<string, string>): LinkIssue[] {
         const idMatch = /id\s*=\s*["']([^"']+)["']/i.exec(attrs);
         const id = idMatch?.[1];
         const wired = id
-          ? new RegExp(`(getElementById\\(\\s*["']${escapeRegExp(id)}["']|querySelector\\([^)]*#${escapeRegExp(id)})`, "i").test(html)
+          ? new RegExp(
+              `(getElementById\\(\\s*["']${escapeRegExp(id)}["']|querySelector\\([^)]*#${escapeRegExp(id)})`,
+              "i",
+            ).test(html)
           : false;
         if (!wired) {
-          issues.push({ file, target: `<button${id ? ` #${id}` : ""}>`, reason: "button has no action" });
+          issues.push({
+            file,
+            target: `<button${id ? ` #${id}` : ""}>`,
+            reason: "button has no action",
+          });
         }
       }
     }
@@ -1042,4 +1067,3 @@ export async function publishFromFiles(input: {
     fallback_url: `https://blackwhole.online/p/${slug}`,
   };
 }
-
