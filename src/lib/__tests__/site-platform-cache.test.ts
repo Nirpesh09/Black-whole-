@@ -57,13 +57,29 @@ const CONFIG_ROWS: Row[] = [
 ];
 
 const FILE_ROWS: Row[] = [
-  { path: "/index.html", content: "<html><head></head><body>home</body></html>", project_id: "proj-1" },
-  { path: "/tutors.html", content: "<html><head></head><body>tutors</body></html>", project_id: "proj-1" },
+  {
+    path: "/index.html",
+    content: "<html><head></head><body>home</body></html>",
+    project_id: "proj-1",
+  },
+  {
+    path: "/tutors.html",
+    content: "<html><head></head><body>tutors</body></html>",
+    project_id: "proj-1",
+  },
   { path: "/css/styles.css", content: "body { color: red; }", project_id: "proj-1" },
   { path: "/js/data.js", content: "window.TUTORS = [];", project_id: "proj-1" },
   { path: "/js/app.js", content: "console.log('app');", project_id: "proj-1" },
-  { path: "/index.html", content: "<html><head></head><body>secret home</body></html>", project_id: "proj-2" },
-  { path: "/tutors.html", content: "<html><head></head><body>secret tutors</body></html>", project_id: "proj-2" },
+  {
+    path: "/index.html",
+    content: "<html><head></head><body>secret home</body></html>",
+    project_id: "proj-2",
+  },
+  {
+    path: "/tutors.html",
+    content: "<html><head></head><body>secret tutors</body></html>",
+    project_id: "proj-2",
+  },
 ];
 
 const ALL_FILES = ["/index.html", "/tutors.html", "/css/styles.css", "/js/data.js", "/js/app.js"];
@@ -128,7 +144,7 @@ class FakeQuery {
   then(
     resolve: (value: { data: Row[] }) => void,
     reject: (reason: unknown) => void,
-  ): Promise<{ data: Row[] }> {
+  ): Promise<void> {
     queryCount += 1;
     return Promise.resolve({ data: this.rows() }).then(resolve, reject);
   }
@@ -182,11 +198,7 @@ const fakeCaches = { open: async () => fakeCache };
 process.env.SITE_GATE_SECRET = "test-gate-secret";
 
 import { handleSiteRequest } from "../site-platform.request.server";
-import {
-  EDGE_CACHE_NAME,
-  purgeSiteEdgeCache,
-  siteEdgeCacheUrls,
-} from "../site-edge-cache.server";
+import { EDGE_CACHE_NAME, purgeSiteEdgeCache, siteEdgeCacheUrls } from "../site-edge-cache.server";
 import { loadSite, loadSiteBySlug, siteCookieValue } from "../site-platform.server";
 
 const APP = "https://blackwhole.online";
@@ -359,9 +371,7 @@ describe("edge cache for published sites (round-5: 3–4.5 s TTFB on every reque
     expect(queryCount).toBe(2);
 
     // Simulate a republish changing the tutors page.
-    const row = FILE_ROWS.find(
-      (r) => r.project_id === "proj-1" && r.path === "/tutors.html",
-    );
+    const row = FILE_ROWS.find((r) => r.project_id === "proj-1" && r.path === "/tutors.html");
     if (row) row.content = "<html><head></head><body>tutors v2</body></html>";
     try {
       // Before the purge the stale copy is still served (TTL window).
