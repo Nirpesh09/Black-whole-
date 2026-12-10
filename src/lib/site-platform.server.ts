@@ -134,6 +134,122 @@ async function configMap(db: Admin, projectId: string): Promise<Record<string, s
   }
 }
 
+/** Pure version of configMap for rows already fetched (embedded query). */
+function configMapFromRows(
+  rows: Array<{ key: string; value: string | null }>,
+): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const row of rows ?? []) {
+    if (row.key && row.value != null) out[row.key.toUpperCase()] = row.value;
+  }
+  return out;
+}
+
+/** Pure version of the site_files → files map for rows already fetched. */
+function filesMapFromRows(
+  rows: Array<{ path: string; content: string | null }>,
+): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const row of rows ?? []) {
+    out[normalizeSitePath(row.path)] = row.content ?? "";
+  }
+  return out;
+}
+
+type ProjectRow = {
+  id: string;
+  name: string | null;
+  slug: string | null;
+  user_id: string;
+  published: boolean;
+};
+
+/** Build the served record from a project row, its configs and its files. Null when there is nothing to serve. */
+function siteRecordFromParts(
+  project: ProjectRow,
+  cfg: Record<string, string>,
+  files: Record<string, string>,
+): SiteRecord | null {
+  if (Object.keys(files).length === 0) return null;
+  const accessRaw = (cfg.ACCESS ?? "public").toLowerCase();
+  const access = accessRaw === "password" || accessRaw === "unlisted" ? accessRaw : "public";
+  return {
+    id: String(project.id),
+    name: project.name ?? "Untitled site",
+    slug: String(project.slug ?? project.id),
+    user_id: String(project.user_id),
+    published: Boolean(project.published),
+    files,
+    access,
+    passwordHash: cfg.PASSWORD_HASH ?? null,
+    subdomain: cfg.SUBDOMAIN ?? null,
+    customDomain: cfg.CUSTOM_DOMAIN ?? null,
+  };
+}
+
+/**
+ * Legacy single-document fallback: a project with no files in site_files
+ * may still have its old published_html / preview_html on the project row.
+ * Only a published project may fall back to its legacy document.
+ */
+async function legacyIndexHtml(db: Admin, projectId: string, published: boolean): Promise<string> {
+  if (!published) return "";
+  const { data: legacy } = await db
+    .from("projects")
+    .select("published_html, preview_html")
+    .eq("id", projectId)
+    .maybeSingle();
+  return (legacy?.published_html || legacy?.preview_html) ?? "";
+}
+
+/**
+ * Load a site by slug in ONE database round-trip (round 7, 2026-12-08).
+ *
+ * Measured, 2026-12-08: DB execution is NOT the cost — EXPLAIN ANALYZE
+ * on the live database shows the slug lookup at 0.148 ms and the whole
+ * file-tree fetch at 0.222 ms (both index scans; tables are tiny and
+ * fully indexed). The cost is the transport: every PostgREST round-trip
+ * from a cold Worker isolate costs ~0.7–1.5 s (TLS + connection setup,
+ * highly variable — identical URLs measured 1.09 s to 6.4 s), and the
+ * old path paid TWO sequential round-trips per page (slug lookup, then
+ * configs + file tree in parallel). Payload size does not matter: a
+ * 7-file site costs the same as a 15-file site. So the fix is fewer
+ * round-trips, not smaller ones. The FKs exist
+ * (site_files.project_id → projects.id,
+ * project_configs.project_id → projects.id), so one embedded PostgREST
+ * select returns the project row, its configs and its whole file tree
+ * in a single request. Expected saving: one round-trip, roughly
+ * 0.7–1.5 s off a typical ~3.8 s TTFB, and half the variance. That is
+ * still not the ~0.9 s no-DB floor — reaching that needs zero DB
+ * round-trips in the hot path (e.g. serving from Storage), which is a
+ * bigger change with its own unknowns, not attempted here.
+ */
+export async function loadSiteBySlug(slug: string): Promise<SiteRecord | null> {
+  const db = await admin();
+  const { data: row } = await db
+    .from("projects")
+    .select(
+      "id, name, slug, user_id, published, project_configs(key, value), site_files(path, content)",
+    )
+    .ilike("slug", slug)
+    .maybeSingle();
+  if (!row?.id) return null;
+  const project = row as unknown as ProjectRow;
+  const cfg = configMapFromRows(
+    (row as unknown as { project_configs?: Array<{ key: string; value: string | null }> })
+      .project_configs ?? [],
+  );
+  const files = filesMapFromRows(
+    (row as unknown as { site_files?: Array<{ path: string; content: string | null }> })
+      .site_files ?? [],
+  );
+  if (Object.keys(files).length === 0) {
+    const html = await legacyIndexHtml(db, String(row.id), Boolean(project.published));
+    if (html) files["/index.html"] = html;
+  }
+  return siteRecordFromParts(project, cfg, files);
+}
+
 /**
  * Resolve the site for a request: by tenant host, by claimed subdomain, or by
  * slug. Returns null when nothing claims this address.
@@ -166,25 +282,12 @@ export async function resolveSite(ref: {
   if (!sub) return null;
 
   // 2. Slug, or a SUBDOMAIN claim that has not been renamed since.
-  // The project row fetched here is handed to loadSite so the same row is
-  // not selected twice — the cold path used to run 4 sequential queries
-  // (ilike, then the identical project select inside loadSite, then
-  // configs, then site_files) for every single request.
-  const { data: bySlug } = await db
-    .from("projects")
-    .select("id, name, slug, user_id, published")
-    .ilike("slug", sub)
-    .maybeSingle();
-  if (bySlug?.id) {
-    const site = await loadSite(String(bySlug.id), bySlug as unknown as {
-      id: string;
-      name: string | null;
-      slug: string | null;
-      user_id: string;
-      published: boolean;
-    });
-    if (site) return site;
-  }
+  // Single-query load (round 7): the old path ran the slug lookup and
+  // then loadSite's configs + file tree — two sequential round-trips per
+  // request. loadSiteBySlug fetches the whole record in one embedded
+  // select instead (see its comment for the measurements).
+  const site = await loadSiteBySlug(sub);
+  if (site) return site;
   try {
     const { data: bySub } = await db
       .from("project_configs")
@@ -238,44 +341,15 @@ export async function loadSite(
     })(),
   ]);
 
-  let files: Record<string, string> = {};
-  for (const r of fileRows) {
-    files[normalizeSitePath(r.path)] = r.content ?? "";
-  }
+  const files = filesMapFromRows(fileRows);
 
   // Migration in progress: fall back to the legacy single-document publish so
   // every already-published site keeps working.
   if (Object.keys(files).length === 0) {
-    const { data: legacy } = await db
-      .from("projects")
-      .select("published_html, preview_html")
-      .eq("id", projectId)
-      .maybeSingle();
-    // Only a published project may fall back to its legacy document; the
-    // unpublished preview is never served from the public runtime.
-    const html = (project.published ? legacy?.published_html || legacy?.preview_html : "") ?? "";
+    const html = await legacyIndexHtml(db, projectId, Boolean(project.published));
     if (html) files["/index.html"] = html;
   }
-  if (Object.keys(files).length === 0) {
-    return null;
-  }
-
-  const accessRaw = (cfg.ACCESS ?? "public").toLowerCase();
-  const access = accessRaw === "password" || accessRaw === "unlisted" ? accessRaw : "public";
-
-  const record: SiteRecord = {
-    id: String(project.id),
-    name: project.name ?? "Untitled site",
-    slug: String(project.slug ?? project.id),
-    user_id: String(project.user_id),
-    published: Boolean(project.published),
-    files,
-    access,
-    passwordHash: cfg.PASSWORD_HASH ?? null,
-    subdomain: cfg.SUBDOMAIN ?? null,
-    customDomain: cfg.CUSTOM_DOMAIN ?? null,
-  };
-  return record;
+  return siteRecordFromParts(project as ProjectRow, cfg, files);
 }
 
 /**

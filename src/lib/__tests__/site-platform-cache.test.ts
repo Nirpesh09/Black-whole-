@@ -29,24 +29,25 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // and graceful degradation when `caches` is unavailable. The round-4
 // in-memory site cache is gone — loadSite re-queries on every call by
 // design; the edge cache is the caching layer now.
+//
+// ROUND-7 CORRECTION (2026-12-08): the edge cache is dead in production
+// anyway (round 5's `caches.default` is disabled in Lovable's dispatch
+// namespace; round 6's named `caches.open` produced no header on any of
+// 18 live requests after 10 minutes). The remaining lever is fewer
+// database round-trips: a cold page load used to cost 3 queries in two
+// sequential round-trips (slug lookup, then configs + file tree), and
+// each round-trip from a cold isolate costs ~0.7–1.5 s while DB
+// execution itself is ~0.4 ms (EXPLAIN ANALYZE, live). The slug load is
+// now ONE embedded PostgREST select (project + configs + files), so a
+// cold load costs exactly 1 query — the counts below pin that.
+// loadSite(projectId) is unchanged (project row + configs + files = 3)
+// because its two reads already run in parallel as one batch.
 
 type Row = Record<string, unknown>;
 
 const PROJECT_ROWS: Row[] = [
-  {
-    id: "proj-1",
-    name: "TutorSphere",
-    slug: "tutorsphere",
-    user_id: "u1",
-    published: true,
-  },
-  {
-    id: "proj-2",
-    name: "Secret Site",
-    slug: "secret-site",
-    user_id: "u1",
-    published: true,
-  },
+  { id: "proj-1", name: "TutorSphere", slug: "tutorsphere", user_id: "u1", published: true },
+  { id: "proj-2", name: "Secret Site", slug: "secret-site", user_id: "u1", published: true },
 ];
 
 const CONFIG_ROWS: Row[] = [
@@ -56,38 +57,19 @@ const CONFIG_ROWS: Row[] = [
 ];
 
 const FILE_ROWS: Row[] = [
-  {
-    path: "/index.html",
-    content: "<html><head></head><body>home</body></html>",
-    project_id: "proj-1",
-  },
-  {
-    path: "/tutors.html",
-    content: "<html><head></head><body>tutors</body></html>",
-    project_id: "proj-1",
-  },
-  {
-    path: "/css/styles.css",
-    content: "body { color: red; }",
-    project_id: "proj-1",
-  },
+  { path: "/index.html", content: "<html><head></head><body>home</body></html>", project_id: "proj-1" },
+  { path: "/tutors.html", content: "<html><head></head><body>tutors</body></html>", project_id: "proj-1" },
+  { path: "/css/styles.css", content: "body { color: red; }", project_id: "proj-1" },
   { path: "/js/data.js", content: "window.TUTORS = [];", project_id: "proj-1" },
   { path: "/js/app.js", content: "console.log('app');", project_id: "proj-1" },
-  {
-    path: "/index.html",
-    content: "<html><head></head><body>secret home</body></html>",
-    project_id: "proj-2",
-  },
-  {
-    path: "/tutors.html",
-    content: "<html><head></head><body>secret tutors</body></html>",
-    project_id: "proj-2",
-  },
+  { path: "/index.html", content: "<html><head></head><body>secret home</body></html>", project_id: "proj-2" },
+  { path: "/tutors.html", content: "<html><head></head><body>secret tutors</body></html>", project_id: "proj-2" },
 ];
 
 const ALL_FILES = ["/index.html", "/tutors.html", "/css/styles.css", "/js/data.js", "/js/app.js"];
 
 let queryCount = 0;
+const selectLog: string[] = [];
 
 class FakeQuery {
   private table: string;
@@ -97,7 +79,8 @@ class FakeQuery {
     this.table = table;
   }
 
-  select(): this {
+  select(cols?: string): this {
+    if (cols !== undefined) selectLog.push(cols);
     return this;
   }
 
@@ -126,13 +109,26 @@ class FakeQuery {
 
   async maybeSingle(): Promise<{ data: Row | null }> {
     queryCount += 1;
-    return { data: this.rows()[0] ?? null };
+    const row = this.rows()[0] ?? null;
+    if (row && this.table === "projects") {
+      // PostgREST embedding: the round-7 single-query slug load asks
+      // for the project's configs and files in the same select, so the
+      // row carries them as nested arrays.
+      return {
+        data: {
+          ...row,
+          project_configs: CONFIG_ROWS.filter((r) => r.project_id === row.id),
+          site_files: FILE_ROWS.filter((r) => r.project_id === row.id),
+        },
+      };
+    }
+    return { data: row };
   }
 
   then(
     resolve: (value: { data: Row[] }) => void,
     reject: (reason: unknown) => void,
-  ): Promise<void> {
+  ): Promise<{ data: Row[] }> {
     queryCount += 1;
     return Promise.resolve({ data: this.rows() }).then(resolve, reject);
   }
@@ -186,8 +182,12 @@ const fakeCaches = { open: async () => fakeCache };
 process.env.SITE_GATE_SECRET = "test-gate-secret";
 
 import { handleSiteRequest } from "../site-platform.request.server";
-import { EDGE_CACHE_NAME, purgeSiteEdgeCache, siteEdgeCacheUrls } from "../site-edge-cache.server";
-import { loadSite, siteCookieValue } from "../site-platform.server";
+import {
+  EDGE_CACHE_NAME,
+  purgeSiteEdgeCache,
+  siteEdgeCacheUrls,
+} from "../site-edge-cache.server";
+import { loadSite, loadSiteBySlug, siteCookieValue } from "../site-platform.server";
 
 const APP = "https://blackwhole.online";
 
@@ -198,6 +198,7 @@ async function get(path: string, init?: RequestInit): Promise<Response | null> {
 describe("edge cache for published sites (round-5: 3–4.5 s TTFB on every request)", () => {
   beforeEach(() => {
     queryCount = 0;
+    selectLog.length = 0;
     fakeCache.store.clear();
     vi.stubGlobal("caches", fakeCaches);
   });
@@ -212,14 +213,15 @@ describe("edge cache for published sites (round-5: 3–4.5 s TTFB on every reque
     expect(first?.headers.get("x-bw-cache")).toBe("MISS");
     const firstText = await first?.text();
     expect(firstText).toContain("tutors");
-    // Cold path: slug ilike + configs + site_files = 3 queries.
-    expect(queryCount).toBe(3);
+    // Cold path (round 7): one embedded select — project + configs +
+    // files in a single round-trip.
+    expect(queryCount).toBe(1);
 
     const second = await get("/p/tutorsphere/tutors");
     expect(second?.status).toBe(200);
     expect(second?.headers.get("x-bw-cache")).toBe("HIT");
     expect(await second?.text()).toBe(firstText);
-    expect(queryCount).toBe(3);
+    expect(queryCount).toBe(1);
   });
 
   it("assets are edge-cached the same way", async () => {
@@ -227,29 +229,29 @@ describe("edge cache for published sites (round-5: 3–4.5 s TTFB on every reque
     expect(first?.status).toBe(200);
     expect(first?.headers.get("content-type")).toContain("text/css");
     expect(first?.headers.get("x-bw-cache")).toBe("MISS");
-    expect(queryCount).toBe(3);
+    expect(queryCount).toBe(1);
 
     const second = await get("/p/tutorsphere/css/styles.css");
     expect(second?.headers.get("x-bw-cache")).toBe("HIT");
-    expect(queryCount).toBe(3);
+    expect(queryCount).toBe(1);
   });
 
   it("a different query string is a different cache entry", async () => {
     const plain = await get("/p/tutorsphere/tutors");
     expect(plain?.headers.get("x-bw-cache")).toBe("MISS");
-    expect(queryCount).toBe(3);
+    expect(queryCount).toBe(1);
 
     const filtered = await get("/p/tutorsphere/tutors?subject=Mathematics");
     expect(filtered?.headers.get("x-bw-cache")).toBe("MISS");
-    expect(queryCount).toBe(6);
+    expect(queryCount).toBe(2);
 
     const filteredAgain = await get("/p/tutorsphere/tutors?subject=Mathematics");
     expect(filteredAgain?.headers.get("x-bw-cache")).toBe("HIT");
-    expect(queryCount).toBe(6);
+    expect(queryCount).toBe(2);
 
     const plainAgain = await get("/p/tutorsphere/tutors");
     expect(plainAgain?.headers.get("x-bw-cache")).toBe("HIT");
-    expect(queryCount).toBe(6);
+    expect(queryCount).toBe(2);
   });
 
   it("bare /p/<slug> redirects without any DB query", async () => {
@@ -264,11 +266,11 @@ describe("edge cache for published sites (round-5: 3–4.5 s TTFB on every reque
     try {
       const first = await get("/p/tutorsphere/tutors");
       expect(first?.headers.get("x-bw-cache")).toBe("MISS");
-      expect(queryCount).toBe(3);
+      expect(queryCount).toBe(1);
       vi.advanceTimersByTime(61_000);
       const second = await get("/p/tutorsphere/tutors");
       expect(second?.headers.get("x-bw-cache")).toBe("MISS");
-      expect(queryCount).toBe(6);
+      expect(queryCount).toBe(2);
     } finally {
       vi.useRealTimers();
     }
@@ -279,7 +281,7 @@ describe("edge cache for published sites (round-5: 3–4.5 s TTFB on every reque
     const gated = await get("/p/secret-site/tutors");
     expect(gated?.status).toBe(401);
     expect(gated?.headers.get("x-bw-cache")).toBeNull();
-    expect(queryCount).toBe(3);
+    expect(queryCount).toBe(1);
     expect(fakeCache.store.size).toBe(0);
 
     // With the gate cookie: the page serves, but is still not stored.
@@ -294,30 +296,30 @@ describe("edge cache for published sites (round-5: 3–4.5 s TTFB on every reque
     // Without the cookie again: still 401 — no cached 200 leaks through.
     const gatedAgain = await get("/p/secret-site/tutors");
     expect(gatedAgain?.status).toBe(401);
-    expect(queryCount).toBe(9);
+    expect(queryCount).toBe(3);
   });
 
   it("POST never touches the edge cache", async () => {
     const first = await get("/p/tutorsphere/tutors", { method: "POST" });
     expect(first?.status).toBe(200);
     expect(first?.headers.get("x-bw-cache")).toBeNull();
-    expect(queryCount).toBe(3);
+    expect(queryCount).toBe(1);
     expect(fakeCache.store.size).toBe(0);
 
     const second = await get("/p/tutorsphere/tutors", { method: "POST" });
     expect(second?.status).toBe(200);
-    expect(queryCount).toBe(6);
+    expect(queryCount).toBe(2);
   });
 
   it("GET /__bw/unlock is never cached", async () => {
     const first = await get("/p/tutorsphere/__bw/unlock");
     expect(first?.status).toBe(405);
     expect(first?.headers.get("x-bw-cache")).toBeNull();
-    expect(queryCount).toBe(3);
+    expect(queryCount).toBe(1);
 
     const second = await get("/p/tutorsphere/__bw/unlock");
     expect(second?.status).toBe(405);
-    expect(queryCount).toBe(6);
+    expect(queryCount).toBe(2);
     expect(fakeCache.store.size).toBe(0);
   });
 
@@ -335,11 +337,11 @@ describe("edge cache for published sites (round-5: 3–4.5 s TTFB on every reque
     expect(first?.status).toBe(200);
     expect(first?.headers.get("cache-control")).toContain("no-store");
     expect(first?.headers.get("x-bw-cache")).toBeNull();
-    expect(queryCount).toBe(3);
+    expect(queryCount).toBe(1);
 
     const second = await get("/p/tutorsphere/does-not-exist");
     expect(second?.status).toBe(200);
-    expect(queryCount).toBe(6);
+    expect(queryCount).toBe(2);
     expect(fakeCache.store.size).toBe(0);
   });
 
@@ -354,10 +356,12 @@ describe("edge cache for published sites (round-5: 3–4.5 s TTFB on every reque
     expect(first?.headers.get("x-bw-cache")).toBe("MISS");
     expect(await first?.text()).toContain("tutors");
     await get("/p/tutorsphere/css/styles.css");
-    expect(queryCount).toBe(6);
+    expect(queryCount).toBe(2);
 
     // Simulate a republish changing the tutors page.
-    const row = FILE_ROWS.find((r) => r.project_id === "proj-1" && r.path === "/tutors.html");
+    const row = FILE_ROWS.find(
+      (r) => r.project_id === "proj-1" && r.path === "/tutors.html",
+    );
     if (row) row.content = "<html><head></head><body>tutors v2</body></html>";
     try {
       // Before the purge the stale copy is still served (TTL window).
@@ -376,7 +380,7 @@ describe("edge cache for published sites (round-5: 3–4.5 s TTFB on every reque
       const fresh = await get("/p/tutorsphere/tutors");
       expect(fresh?.headers.get("x-bw-cache")).toBe("MISS");
       expect(await fresh?.text()).toContain("tutors v2");
-      expect(queryCount).toBe(9);
+      expect(queryCount).toBe(3);
     } finally {
       if (row) row.content = "<html><head></head><body>tutors</body></html>";
     }
@@ -407,11 +411,11 @@ describe("edge cache for published sites (round-5: 3–4.5 s TTFB on every reque
       const first = await get("/p/tutorsphere/tutors");
       expect(first?.status).toBe(200);
       expect(first?.headers.get("x-bw-cache")).toBeNull();
-      expect(queryCount).toBe(3);
+      expect(queryCount).toBe(1);
 
       const second = await get("/p/tutorsphere/tutors");
       expect(second?.status).toBe(200);
-      expect(queryCount).toBe(6);
+      expect(queryCount).toBe(2);
     } finally {
       vi.stubGlobal("caches", fakeCaches);
     }
@@ -434,7 +438,7 @@ describe("edge cache for published sites (round-5: 3–4.5 s TTFB on every reque
 
       const second = await get("/p/tutorsphere/tutors");
       expect(second?.headers.get("x-bw-cache")).toBe("HIT");
-      expect(queryCount).toBe(3);
+      expect(queryCount).toBe(1);
     } finally {
       vi.stubGlobal("caches", fakeCaches);
     }
@@ -450,11 +454,11 @@ describe("edge cache for published sites (round-5: 3–4.5 s TTFB on every reque
       const first = await get("/p/tutorsphere/tutors");
       expect(first?.status).toBe(200);
       expect(first?.headers.get("x-bw-cache")).toBeNull();
-      expect(queryCount).toBe(3);
+      expect(queryCount).toBe(1);
 
       const second = await get("/p/tutorsphere/tutors");
       expect(second?.status).toBe(200);
-      expect(queryCount).toBe(6);
+      expect(queryCount).toBe(2);
     } finally {
       vi.stubGlobal("caches", fakeCaches);
     }
@@ -464,11 +468,64 @@ describe("edge cache for published sites (round-5: 3–4.5 s TTFB on every reque
     const first = await loadSite("proj-1");
     expect(first?.slug).toBe("tutorsphere");
     // Cold path: project row + configs + site_files = 3 queries.
+    // loadSite(projectId) is unchanged by round 7 — its two reads
+    // already run in parallel as one batch; only the slug load in
+    // resolveSite collapsed to a single query.
     expect(queryCount).toBe(3);
 
     const second = await loadSite("proj-1");
     expect(second?.slug).toBe("tutorsphere");
     expect(second).not.toBe(first);
     expect(queryCount).toBe(6);
+  });
+
+  it("round-7: a cold page load costs exactly one DB round-trip", async () => {
+    const res = await get("/p/tutorsphere/tutors");
+    expect(res?.status).toBe(200);
+    expect(res?.headers.get("x-bw-cache")).toBe("MISS");
+    // One embedded select (project + configs + files), not the old
+    // slug lookup followed by configs + file tree.
+    expect(queryCount).toBe(1);
+    expect(selectLog.some((s) => s.includes("project_configs(key, value)"))).toBe(true);
+    expect(selectLog.some((s) => s.includes("site_files(path, content)"))).toBe(true);
+    expect(selectLog.filter((s) => s.includes("project_configs"))).toHaveLength(1);
+  });
+
+  it("round-7: the single-query load still serves every file of the site", async () => {
+    const home = await get("/p/tutorsphere/");
+    expect(home?.status).toBe(200);
+    expect(await home?.text()).toContain("home");
+    expect(queryCount).toBe(1);
+    const tutors = await get("/p/tutorsphere/tutors");
+    expect(tutors?.status).toBe(200);
+    expect(queryCount).toBe(2);
+    const css = await get("/p/tutorsphere/css/styles.css");
+    expect(css?.status).toBe(200);
+    expect(queryCount).toBe(3);
+  });
+
+  it("round-7: x-bw-db-ms reports the database time on a miss", async () => {
+    const res = await get("/p/tutorsphere/tutors");
+    expect(res?.status).toBe(200);
+    expect(res?.headers.get("x-bw-db-ms")).toMatch(/^\d+$/);
+    // A cache hit did no DB work, so it carries no db-ms number.
+    const hit = await get("/p/tutorsphere/tutors");
+    expect(hit?.headers.get("x-bw-cache")).toBe("HIT");
+    expect(hit?.headers.get("x-bw-db-ms")).toBeNull();
+  });
+
+  it("round-7: loadSiteBySlug returns the full record in one query", async () => {
+    const site = await loadSiteBySlug("tutorsphere");
+    expect(site?.slug).toBe("tutorsphere");
+    expect(Object.keys(site?.files ?? {})).toHaveLength(5);
+    expect(site?.files["/tutors.html"]).toContain("tutors");
+    expect(site?.access).toBe("public");
+    expect(queryCount).toBe(1);
+
+    expect(await loadSiteBySlug("no-such-site")).toBeNull();
+    // Unknown slug: the embedded select misses, then the SUBDOMAIN
+    // fallback in resolveSite is not involved here — loadSiteBySlug
+    // itself only runs the one select, so the total is 1 + 1.
+    expect(queryCount).toBe(2);
   });
 });

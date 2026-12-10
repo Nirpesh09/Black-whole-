@@ -186,11 +186,16 @@ export async function handleSiteRequest(request: Request): Promise<Response | nu
     if (cached) return cached;
   }
 
+  // Time the database load: the live TTFB decomposition needs the DB
+  // share on every response (round 7) — see x-bw-db-ms below.
+  let dbMs = 0;
   try {
+    const dbStart = Date.now();
     const site = await resolveSite({
       host: route.kind === "tenant" ? host : null,
       slug: route.kind === "path" ? route.slug : route.slugHint,
     });
+    dbMs = Date.now() - dbStart;
     if (!site) {
       // A tenant host that resolves to nothing is a real 404, not the app.
       if (route.kind === "tenant") {
@@ -339,7 +344,12 @@ export async function handleSiteRequest(request: Request): Promise<Response | nu
           "x-content-type-options": "nosniff",
         },
       });
-      if (site.access !== "password" && (await edgeCachePut(request, response))) {
+      const stored = site.access !== "password" && (await edgeCachePut(request, response));
+      // Set AFTER the put: edgeCachePut stores a copy built from the
+      // response as passed, so this header never leaks into the cached
+      // copy — a hit did no DB work, so it must not carry a stale number.
+      response.headers.set("x-bw-db-ms", String(dbMs));
+      if (stored) {
         return withEdgeCacheHeader(response, false);
       }
       return response;
@@ -377,7 +387,13 @@ export async function handleSiteRequest(request: Request): Promise<Response | nu
     // stored — a POST, or a runtime without the Cache API, gets no
     // header at all rather than a misleading MISS.
     const response = html(prepared, 200, seoHeaders);
-    if (site.access !== "password" && (await edgeCachePut(request, response))) {
+    const stored = site.access !== "password" && (await edgeCachePut(request, response));
+    // x-bw-db-ms: milliseconds the database load (resolveSite) took on
+    // THIS request, so a live curl can split TTFB into DB time vs
+    // everything else (cold isolate, proxy, TLS). Set after the put so
+    // the stored copy never carries a stale number (see asset branch).
+    response.headers.set("x-bw-db-ms", String(dbMs));
+    if (stored) {
       return withEdgeCacheHeader(response, false);
     }
     return response;
