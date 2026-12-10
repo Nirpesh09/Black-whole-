@@ -18,11 +18,7 @@ import {
   resolveSiteFile,
   siteCookieValue,
 } from "./site-platform.server";
-import {
-  edgeCacheMatch,
-  edgeCachePut,
-  withEdgeCacheHeader,
-} from "./site-edge-cache.server";
+import { edgeCacheMatch, edgeCachePut, withEdgeCacheHeader } from "./site-edge-cache.server";
 
 const APP_HOST = "blackwhole.online";
 const SITE_PATH_PREFIX = "/s/";
@@ -314,14 +310,31 @@ export async function handleSiteRequest(request: Request): Promise<Response | nu
     if (content === null) {
       // SPA-style sites (single index.html) still handle unknown routes.
       const index = pickFile(site.files, "/");
-      if (index !== null && /\.html?$/i.test(Object.keys(site.files).find((p) => site.files[p] === index) ?? "")) {
-        const indexPath = Object.keys(site.files).find((p) => site.files[p] === index) ?? "/index.html";
-        const body = prepareHtml(index, { base, slug: site.slug, filePath: indexPath, files: site.files });
+      if (
+        index !== null &&
+        /\.html?$/i.test(Object.keys(site.files).find((p) => site.files[p] === index) ?? "")
+      ) {
+        const indexPath =
+          Object.keys(site.files).find((p) => site.files[p] === index) ?? "/index.html";
+        const body = prepareHtml(index, {
+          base,
+          slug: site.slug,
+          filePath: indexPath,
+          files: site.files,
+        });
         return html(body, 200, { "cache-control": "no-store" });
       }
       const notFound = pickFile(site.files, "/404.html");
       if (notFound) {
-        return html(prepareHtml(notFound, { base, slug: site.slug, filePath: "/404.html", files: site.files }), 404);
+        return html(
+          prepareHtml(notFound, {
+            base,
+            slug: site.slug,
+            filePath: "/404.html",
+            files: site.files,
+          }),
+          404,
+        );
       }
       return html(notFoundHtml(site.name, base), 404, { "cache-control": "no-store" });
     }
