@@ -1,8 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  isEvidenceCompleteRun,
-  mergeSummaryChecksOk,
-} from "../agent-build-completion";
+import { isEvidenceCompleteRun, mergeSummaryChecksOk } from "../agent-build-completion";
 
 // This evaluates the current helper boundary against synthetic server observations.
 // It does not execute the route or claim a production incident.
@@ -50,10 +47,7 @@ const fixtures: ReadonlyArray<{
   },
   {
     name: "verified build then fresh failure",
-    rounds: [
-      verified,
-      { revision: "a", checkedRevision: "a", checks: false, writes: false },
-    ],
+    rounds: [verified, { revision: "a", checkedRevision: "a", checks: false, writes: false }],
     expected: false,
     priorHelper: false,
   },
@@ -98,10 +92,8 @@ function replay(rounds: readonly Round[]) {
   let touchedFiles = false;
   for (const round of rounds) {
     checks = mergeSummaryChecksOk(checks, round.checks);
-    if (typeof round.checks === "boolean")
-      checkedRevision = round.checkedRevision;
-    if (round.previewRevision !== undefined)
-      previewRevision = round.previewRevision;
+    if (typeof round.checks === "boolean") checkedRevision = round.checkedRevision;
+    if (round.previewRevision !== undefined) previewRevision = round.previewRevision;
     touchedFiles ||= round.writes;
   }
   const final = rounds[rounds.length - 1];
@@ -115,9 +107,7 @@ function replay(rounds: readonly Round[]) {
   return {
     priorHelper,
     candidate:
-      priorHelper &&
-      checkedRevision === final.revision &&
-      previewRevision === final.revision,
+      priorHelper && checkedRevision === final.revision && previewRevision === final.revision,
   };
 }
 
