@@ -11,6 +11,7 @@
 
 import { createFileRoute } from "@tanstack/react-router";
 import { createClient } from "@supabase/supabase-js";
+import { configuredSupabasePair } from "@/lib/supabase-endpoint.server";
 import {
   fulfilRazorpayPayment,
   logPaymentEvent,
@@ -40,9 +41,7 @@ export const Route = createFileRoute("/api/razorpay-verify")({
         const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
         if (!token) return json({ ok: false, error: "Sign in first." }, 401);
 
-        const url = process.env["SUPABASE_URL"];
-        const key =
-          process.env["SUPABASE_PUBLISHABLE_KEY"] ?? process.env["SUPABASE_ANON_KEY"];
+        const { url, key } = configuredSupabasePair();
         if (!url || !key) return json({ ok: false, error: "Auth is not configured." }, 500);
         const supabase = createClient(url, key, {
           global: { headers: { Authorization: `Bearer ${token}` } },

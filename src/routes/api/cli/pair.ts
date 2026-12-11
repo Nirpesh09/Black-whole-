@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { createClient } from "@supabase/supabase-js";
+import { configuredServiceRoleKey, configuredSupabasePair } from "@/lib/supabase-endpoint.server";
 
 /**
  * POST /api/cli/pair  { code, cli, token }
@@ -27,8 +28,8 @@ export const Route = createFileRoute("/api/cli/pair")({
           return Response.json({ error: "Unknown CLI." }, { status: 400 });
         }
 
-        const url = process.env.SUPABASE_URL;
-        const key = process.env.SUPABASE_SERVICE_ROLE_KEY ?? process.env.BW_SERVICE_ROLE_KEY;
+        const { url } = configuredSupabasePair();
+        const key = configuredServiceRoleKey();
         if (!url || !key) return Response.json({ error: "Server not configured." }, { status: 500 });
         const db = createClient(url, key, { auth: { persistSession: false } });
 

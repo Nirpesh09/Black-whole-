@@ -1,11 +1,13 @@
 import { createClient } from "@supabase/supabase-js";
+import { configuredSupabasePair } from "@/lib/supabase-endpoint.server";
 import { defineTool, type ToolContext } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import type { Database } from "@/integrations/supabase/types";
 import { assertProjectAccess } from "../project-files";
 
 function supabaseForUser(ctx: ToolContext) {
-  return createClient<Database>(process.env.SUPABASE_URL!, (process.env.SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_ANON_KEY)!, {
+  const { url, key } = configuredSupabasePair();
+  return createClient<Database>(url, key, {
     global: { headers: { Authorization: `Bearer ${ctx.getToken()}` } },
     auth: { persistSession: false, autoRefreshToken: false },
   });

@@ -33,12 +33,17 @@ function createSupabaseFetch(supabaseKey: string): typeof fetch {
 export const requireSupabaseAuth = createMiddleware({ type: 'function' }).server(
   async ({ next }) => {
     
-    const envUrl = process.env.SUPABASE_URL;
-    const envKey = process.env.SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_ANON_KEY;
+    // Fallback pair only; the verified resolution below wins. BW_-aware so a
+    // missing BW_ key surfaces as missing instead of mixing in Lovable's key.
+    const { configuredSupabasePair } = await import("@/lib/supabase-endpoint.server");
+    const envPair = configuredSupabasePair();
+    const envUrl = envPair.url;
+    const envKey = envPair.key;
 
     // ── Pinned live-project fallback (mirrors client.ts / agent-auth.server.ts) ──
     // Single-project rule: this middleware follows the same Supabase project
-    // the browser and the admin client use (Lovable's env). The paused-project
+    // the browser and the admin client use (BW_ own project when configured,
+    // otherwise Lovable's env). The paused-project
     // pin that used to live here split the session across two databases and is
     // gone. NOTE: this file is auto-generated; if Lovable regenerates it, keep
     // it env-only.
@@ -54,7 +59,7 @@ export const requireSupabaseAuth = createMiddleware({ type: 'function' }).server
         ...(!SUPABASE_URL ? ['SUPABASE_URL'] : []),
         ...(!SUPABASE_PUBLISHABLE_KEY ? ['SUPABASE_PUBLISHABLE_KEY'] : []),
       ];
-      const message = `Missing Supabase environment variable(s): ${missing.join(', ')}. Connect Supabase in Lovable Cloud.`;
+      const message = `Missing Supabase environment variable(s): ${missing.join(', ')}. Set BW_SUPABASE_URL / BW_SUPABASE_PUBLISHABLE_KEY (own project) or connect Supabase in Lovable Cloud.`;
       console.error(`[Supabase] ${message}`);
       throw new Error(message);
     }

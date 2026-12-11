@@ -11,6 +11,7 @@
 // Server-only: it touches secrets. Never import this from client code.
 // ---------------------------------------------------------------------------
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { configuredServiceRoleKey } from "@/lib/supabase-endpoint.server";
 import { MAINTENANCE } from "@/lib/maintenance";
 
 /** Emails allowed to mint links. */
@@ -23,10 +24,7 @@ export const ACCESS_DEFAULT_MINUTES = 30;
 /** Secret used to sign links. Falls back to the service role key, which is
  *  already present on the server, so no extra configuration is required. */
 function signingSecret(): string {
-  const secret =
-    process.env["MAINTENANCE_LINK_SECRET"] ||
-    process.env["SUPABASE_SERVICE_ROLE_KEY"] ||
-    process.env["BW_SERVICE_ROLE_KEY"];
+  const secret = process.env["MAINTENANCE_LINK_SECRET"] || configuredServiceRoleKey();
   // Fail closed: never sign with a value published in source.
   if (!secret) throw new Error("Maintenance links are not configured.");
   return secret;

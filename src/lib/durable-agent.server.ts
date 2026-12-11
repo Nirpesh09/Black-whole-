@@ -8,6 +8,7 @@
 // project's own key, real HTTP fetches, real file rows. Every tool call is
 // idempotent by toolCallId, so a retried slice cannot double-execute.
 import { generateText, type ToolSet } from "ai";
+import { configuredServiceRoleKey } from "@/lib/supabase-endpoint.server";
 import { z } from "zod";
 import { agentRunsDb } from "./agent-runs.server";
 import { geminiModel, geminiProvider } from "./agent-ai.server";
@@ -818,7 +819,7 @@ export function chainNext(runId: string, origin?: string): void {
     method: "POST",
     headers: {
       "content-type": "application/json",
-      "x-durable-worker": process.env.SUPABASE_SERVICE_ROLE_KEY ?? process.env.BW_SERVICE_ROLE_KEY ?? "",
+      "x-durable-worker": configuredServiceRoleKey(),
     },
     body: JSON.stringify({ action: "step", runId }),
   }).catch(() => null);

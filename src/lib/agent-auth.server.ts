@@ -2,13 +2,13 @@
 // Used by the streaming chat server route (raw HTTP, no createServerFn middleware).
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
+import { configuredSupabasePair } from "@/lib/supabase-endpoint.server";
 
 export function userClientFromRequest(request: Request) {
   const authorization = request.headers.get("authorization") ?? "";
-  // Same project as the browser client and the admin client: follow the env.
-  const url = process.env.SUPABASE_URL!;
-  const key =
-    process.env.SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_ANON_KEY || "";
+  // Same project as the browser client and the admin client: the BW_ own
+  // project when configured, otherwise Lovable's env.
+  const { url, key } = configuredSupabasePair();
   return createClient<Database>(url, key, {
     auth: { persistSession: false, autoRefreshToken: false },
     global: { headers: { Authorization: authorization } },

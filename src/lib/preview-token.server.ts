@@ -11,6 +11,7 @@
 // ---------------------------------------------------------------------------
 
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
+import { configuredServiceRoleKey } from "@/lib/supabase-endpoint.server";
 
 const TTL_MS = 15 * 60 * 1000;
 
@@ -24,10 +25,7 @@ const TTL_MS = 15 * 60 * 1000;
  * PREVIEW_SIGNING_SECRET in Lovable Build secrets.
  */
 function signingKey(): string {
-  const base =
-    process.env.PREVIEW_SIGNING_SECRET ||
-    process.env.SUPABASE_SERVICE_ROLE_KEY ||
-    process.env.BW_SERVICE_ROLE_KEY;
+  const base = process.env.PREVIEW_SIGNING_SECRET || configuredServiceRoleKey();
   if (!base) {
     throw new Error(
       "Preview signing is not configured: set PREVIEW_SIGNING_SECRET (or a service-role key) in Lovable secrets.",

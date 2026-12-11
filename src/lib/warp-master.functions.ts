@@ -5,6 +5,7 @@ import path from "node:path";
 import { execFile } from "node:child_process";
 import { realpathSync } from "node:fs";
 import { promisify } from "node:util";
+import { configuredServiceRoleKey, configuredSupabasePair } from "@/lib/supabase-endpoint.server";
 
 const execFileAsync = promisify(execFile);
 
@@ -1454,8 +1455,8 @@ export const executeWarpMasterPlan = createServerFn({ method: "POST" })
         } else {
           // DML: execute via supabaseAdmin RPC or REST
           // Try a raw query via the pg-meta endpoint
-          const SUPABASE_URL = process.env.SUPABASE_URL!;
-          const SERVICE_KEY = (process.env.SUPABASE_SERVICE_ROLE_KEY ?? process.env.BW_SERVICE_ROLE_KEY);
+          const SUPABASE_URL = configuredSupabasePair().url;
+          const SERVICE_KEY = configuredServiceRoleKey();
           if (!SERVICE_KEY) {
             throw new Error("SUPABASE_SERVICE_ROLE_KEY not set — cannot execute raw SQL.");
           }

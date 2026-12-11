@@ -39,6 +39,7 @@ import getPreviewUrl from "./tools/get-preview-url";
 // at build time. The fallback only keeps the issuer well-formed during the
 // throwaway manifest-extract eval — a real token never verifies against it.
 const projectRef =
+  process.env.BW_SUPABASE_URL?.match(/https:\/\/([^.]+)\.supabase\.co/)?.[1] ??
   import.meta.env.VITE_SUPABASE_PROJECT_ID ??
   process.env.SUPABASE_URL?.match(/https:\/\/([^.]+)\.supabase\.co/)?.[1] ??
   import.meta.env.VITE_SUPABASE_URL?.match(/https:\/\/([^.]+)\.supabase\.co/)?.[1] ??

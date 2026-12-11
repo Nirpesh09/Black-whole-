@@ -3,7 +3,7 @@
 // Use this for admin operations in server functions and server routes only.
 // For user-authenticated queries (with RLS), use the auth middleware instead.
 import { createClient } from '@supabase/supabase-js';
-import { resolveSupabaseEndpointSync, resolveServiceKeySync, warmServiceKey } from '@/lib/supabase-endpoint.server';
+import { configuredServiceRoleKey, configuredSupabasePair, resolveSupabaseEndpointSync, resolveServiceKeySync, warmServiceKey } from '@/lib/supabase-endpoint.server';
 import type { Database } from './types';
 
 function isNewSupabaseApiKey(value: string): boolean {
@@ -31,23 +31,22 @@ function createSupabaseFetch(supabaseKey: string): typeof fetch {
 }
 
 function createSupabaseAdminClient() {
-  // Follow Lovable's env exactly (same project as the browser client and the
-  // auth middleware). The old paused-project → pinned-project swap is gone:
-  // it left the admin client on a different project than the service key,
-  // so every admin call failed with "unrecognized JWT kid".
+  // Same project as the browser client and the auth middleware: the BW_ own
+  // project when BW_SUPABASE_URL is set, otherwise Lovable's env. The old
+  // paused-project → pinned-project swap is gone: it left the admin client
+  // on a different project than the service key, so every admin call failed
+  // with "unrecognized JWT kid".
   // Verified pair — see supabase-endpoint.server.ts. The URL must be the one
   // the service key belongs to, or every admin call 401s. This client is built
   // behind a synchronous Proxy, so it reads the cached resolution and the
   // module warms that cache below.
-  const SUPABASE_URL = resolveSupabaseEndpointSync().url || process.env.SUPABASE_URL;
-  // BW_SERVICE_ROLE_KEY first: Lovable injects its own managed
-  // SUPABASE_SERVICE_ROLE_KEY, which points at the wrong (paused) project —
-  // the verified BW_ secret must win.
-  // The key that belongs to this URL wins; the other one 401s.
+  const SUPABASE_URL = resolveSupabaseEndpointSync().url || configuredSupabasePair().url;
+  // The key that belongs to this URL wins; the other one 401s. With the own
+  // project configured, only BW_ service keys are candidates — the
+  // Lovable-injected managed key must never pair with the own URL.
   const SUPABASE_SERVICE_ROLE_KEY =
     (SUPABASE_URL ? resolveServiceKeySync(SUPABASE_URL) : "") ||
-    process.env.SUPABASE_SERVICE_ROLE_KEY ||
-    process.env.BW_SERVICE_ROLE_KEY;
+    configuredServiceRoleKey();
   if (SUPABASE_URL) warmServiceKey(SUPABASE_URL);
 
   if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {
@@ -55,7 +54,7 @@ function createSupabaseAdminClient() {
       ...(!SUPABASE_URL ? ['SUPABASE_URL'] : []),
       ...(!SUPABASE_SERVICE_ROLE_KEY ? ['SUPABASE_SERVICE_ROLE_KEY'] : []),
     ];
-    const message = `Missing Supabase environment variable(s): ${missing.join(', ')}. Connect Supabase in Lovable Cloud.`;
+    const message = `Missing Supabase environment variable(s): ${missing.join(', ')}. Set BW_SUPABASE_URL / BW_SUPABASE_SERVICE_ROLE_KEY (own project) or connect Supabase in Lovable Cloud.`;
     console.error(`[Supabase] ${message}`);
     throw new Error(message);
   }

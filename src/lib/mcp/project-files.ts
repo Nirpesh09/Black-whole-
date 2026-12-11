@@ -7,15 +7,17 @@
 // and the newest wins. Ownership is checked explicitly in every entry point
 // (assertProjectAccess) with RLS as the backstop — never RLS alone.
 import { createClient } from "@supabase/supabase-js";
+import { configuredSupabasePair } from "@/lib/supabase-endpoint.server";
 import type { ToolContext } from "@lovable.dev/mcp-js";
 import type { Database } from "@/integrations/supabase/types";
 
 type Part = { project_file?: { file_set_id?: string; path?: string; content?: string } };
 
 export function supabaseForUser(ctx: ToolContext) {
+  const { url, key } = configuredSupabasePair();
   return createClient<Database>(
-    process.env.SUPABASE_URL!,
-    process.env.SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_ANON_KEY!,
+    url,
+    key,
     {
       global: { headers: { Authorization: `Bearer ${ctx.getToken()}` } },
       auth: { persistSession: false, autoRefreshToken: false },

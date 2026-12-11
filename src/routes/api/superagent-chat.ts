@@ -6,6 +6,7 @@ import { keepTrustedAssistantTurns } from "@/lib/trusted-history";
 // whose output drives the split-screen browser panel, real HTTP fetches and
 // real commands inside an isolated disposable sandbox.
 import { createFileRoute } from "@tanstack/react-router";
+import { configuredSupabasePair } from "@/lib/supabase-endpoint.server";
 import {
   convertToModelMessages,
   streamText,
@@ -153,7 +154,8 @@ async function superagentChat(
         // userClientFromRequest throws and the whole request dies as an HTML
         // 500 page, which reads as "the agent is broken" instead of "the
         // deployment is missing its keys". Fail as JSON the clients can show.
-        if (!process.env.SUPABASE_URL || !(process.env.SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_ANON_KEY)) {
+        const configuredPair = configuredSupabasePair();
+        if (!configuredPair.url || !configuredPair.key) {
           return err(
             "auth_unavailable",
             "Sign-in is temporarily unavailable because the database is not configured on this deployment.",

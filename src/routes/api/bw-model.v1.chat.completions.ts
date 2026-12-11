@@ -15,6 +15,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { streamText } from "ai";
 import { createClient } from "@supabase/supabase-js";
+import { configuredSupabasePair } from "@/lib/supabase-endpoint.server";
 import { getModelProvider, getModelProviderOptions } from "@/lib/ai-gateway.server";
 import { resolveRoutedModelId } from "@/lib/ai-router.server";
 import { resolveUserPlan } from "@/lib/credits.server";
@@ -59,8 +60,7 @@ export const Route = createFileRoute("/api/bw-model/v1/chat/completions")({
         const token = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
         if (!token) return err("unauthorized", "Missing bearer token", 401);
 
-        const url = process.env.SUPABASE_URL ?? process.env.VITE_SUPABASE_URL ?? "";
-        const anon = process.env.SUPABASE_PUBLISHABLE_KEY ?? process.env.VITE_SUPABASE_PUBLISHABLE_KEY ?? "";
+        const { url, key: anon } = configuredSupabasePair();
         if (!url || !anon) return err("not_configured", "Model endpoint is not configured", 500);
 
         const supabase = createClient(url, anon, {

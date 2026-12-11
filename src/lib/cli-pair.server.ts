@@ -6,11 +6,12 @@
 // the CLI's own credential file and posts it back. No token is ever copied by
 // hand, and the code alone cannot be reused after it expires.
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { configuredServiceRoleKey } from "@/lib/supabase-endpoint.server";
 
 const TTL_MS = 15 * 60 * 1000;
 
 function secret(): string {
-  const s = process.env.ADMIN_SESSION_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const s = process.env.ADMIN_SESSION_SECRET || configuredServiceRoleKey();
   if (!s) throw new Error("cli-pair: no signing secret configured");
   return s;
 }

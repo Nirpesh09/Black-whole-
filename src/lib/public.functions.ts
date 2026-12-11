@@ -2,11 +2,13 @@ import { createServerFn } from "@tanstack/react-start";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { z } from "zod";
+import { configuredSupabasePair } from "@/lib/supabase-endpoint.server";
 
 function publicClient() {
+  const { url, key } = configuredSupabasePair();
   return createClient<Database>(
-    process.env.SUPABASE_URL!,
-    (process.env.SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_ANON_KEY)!,
+    url,
+    key,
     { auth: { storage: undefined, persistSession: false, autoRefreshToken: false } },
   );
 }

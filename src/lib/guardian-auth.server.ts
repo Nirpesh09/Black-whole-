@@ -5,15 +5,12 @@
 // internal requests prove themselves with a secret nobody outside the app can
 // mint: AGENT_GUARDIAN_SECRET when an external guardian is configured, else a
 // value derived from the service-role key the server already holds.
+import { configuredServiceRoleKey } from "@/lib/supabase-endpoint.server";
 let derivedSecretCache: string | null | undefined;
 
 export async function derivedGuardianSecret(): Promise<string | null> {
   if (derivedSecretCache !== undefined) return derivedSecretCache;
-  const key =
-    process.env.AGENT_GUARDIAN_SECRET ||
-    process.env.SUPABASE_SERVICE_ROLE_KEY ||
-    process.env.SUPABASE_SERVICE_ROLE_KEY ||
-    "";
+  const key = process.env.AGENT_GUARDIAN_SECRET || configuredServiceRoleKey();
   if (!key) {
     derivedSecretCache = null;
     return null;

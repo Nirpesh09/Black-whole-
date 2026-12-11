@@ -1,6 +1,15 @@
 // Server-only: the Supabase project this deployment can actually authenticate
 // against.
 //
+// Own-project rule: when BW_SUPABASE_URL is set (Nirpesh's own Supabase
+// project, entered as Lovable Project Secrets under BW_ names Lovable does
+// not manage), that project is used exactly — the BW_ pair outranks every
+// Lovable-injected SUPABASE_* / VITE_SUPABASE_* value, and the known-project
+// fallback below never runs. Lovable pausing its managed Cloud database
+// (2026-12-11, workspace credits) must not be able to switch this app back
+// to the managed project. When BW_SUPABASE_URL is unset, resolution is
+// exactly the legacy Lovable-env behavior described below.
+//
 // The env pair can drift: the URL and the publishable key are injected from
 // different places, so a key that belongs to project A can end up served with
 // project B's URL. Supabase then answers every auth call with 401 "Invalid API
@@ -43,7 +52,7 @@ async function keyWorks(url: string, key: string): Promise<boolean> {
  * not_configured` on a site whose auth and database were working fine. Read the
  * same three sources the client does, in the same order.
  */
-function envPair(): { url: string; key: string } {
+function legacyEnvPair(): { url: string; key: string } {
   const url =
     process.env["SUPABASE_URL"] ||
     import.meta.env.VITE_SUPABASE_URL ||
@@ -58,11 +67,49 @@ function envPair(): { url: string; key: string } {
 }
 
 /**
+ * The own-project pair, or null when BW_SUPABASE_URL is unset. The key comes
+ * only from the BW_ names: pairing the own URL with a Lovable-injected key
+ * would authenticate against the wrong project, so a missing BW_ key stays
+ * missing and surfaces as not-configured instead of silently mixing halves.
+ */
+function ownPair(): { url: string; key: string } | null {
+  const url = process.env["BW_SUPABASE_URL"]?.trim();
+  if (!url) return null;
+  return {
+    url,
+    key:
+      process.env["BW_SUPABASE_PUBLISHABLE_KEY"] ||
+      process.env["BW_SUPABASE_ANON_KEY"] ||
+      "",
+  };
+}
+
+/**
+ * The configured pair every server path must resolve through: the BW_ own
+ * project when BW_SUPABASE_URL is set, otherwise the legacy Lovable env.
+ * Direct process.env.SUPABASE_* reads bypass the own-project rule — do not
+ * add new ones.
+ */
+export function configuredSupabasePair(): { url: string; key: string; own: boolean } {
+  const own = ownPair();
+  if (own) return { ...own, own: true };
+  return { ...legacyEnvPair(), own: false };
+}
+
+function envPair(): { url: string; key: string } {
+  const { url, key } = configuredSupabasePair();
+  return { url, key };
+}
+
+/**
  * Cached pair, for callers that cannot await (the admin client is built behind a
  * synchronous Proxy). Call `warmSupabaseEndpoint()` once at startup so this is
  * populated before the first request.
  */
 export function resolveSupabaseEndpointSync(): { url: string; key: string } {
+  const own = ownPair();
+  // Own project: never hand out a cached fallback project.
+  if (own) return own;
   const { url: envUrl, key: envKey } = envPair();
   if (cached && Date.now() - cached.at < TTL_MS) return { url: cached.url, key: cached.key };
   return { url: envUrl, key: envKey };
@@ -73,8 +120,25 @@ export function warmSupabaseEndpoint(): void {
   void resolveSupabaseEndpoint().catch(() => undefined);
 }
 
-/** The verified (url, key) pair, falling back to the project the key belongs to. */
+/**
+ * The verified (url, key) pair. With BW_SUPABASE_URL set this is always the
+ * own project — probed for the verified flag, never replaced by a known
+ * Lovable-managed project. Without it, the legacy drift fallback applies:
+ * the project the key belongs to wins over a misconfigured URL.
+ */
 export async function resolveSupabaseEndpoint(): Promise<{ url: string; key: string; verified: boolean }> {
+  const own = ownPair();
+  if (own) {
+    const { url, key } = own;
+    if (!key) return { url, key, verified: false };
+    if (cached && cached.url === url && cached.key === key && Date.now() - cached.at < TTL_MS) {
+      return { url, key, verified: cached.verified };
+    }
+    const verified = await keyWorks(url, key);
+    cached = { url, key, at: Date.now(), verified };
+    return { url, key, verified };
+  }
+
   const { url, key } = envPair();
 
   if (!url || !key) return { url, key, verified: false };
@@ -113,6 +177,11 @@ export async function resolveSupabaseEndpoint(): Promise<{ url: string; key: str
 // belongs to this project. Whichever key does not match the resolved URL makes
 // every admin call answer "Invalid API key" — that is what the GitHub bridge
 // hit when it tried to create a user.
+//
+// With BW_SUPABASE_URL set, only BW_ service keys are candidates
+// (BW_SUPABASE_SERVICE_ROLE_KEY, then the legacy BW_SERVICE_ROLE_KEY alias):
+// the Lovable-injected key belongs to the managed project and must never be
+// paired with the own project's URL.
 // ---------------------------------------------------------------------------
 
 type ResolvedService = { url: string; key: string; at: number };
@@ -130,11 +199,24 @@ async function serviceKeyWorks(url: string, key: string): Promise<boolean> {
   }
 }
 
+function serviceKeyCandidates(): string[] {
+  const names = ownPair()
+    ? ["BW_SUPABASE_SERVICE_ROLE_KEY", "BW_SERVICE_ROLE_KEY"]
+    : ["SUPABASE_SERVICE_ROLE_KEY", "BW_SERVICE_ROLE_KEY"];
+  return names.map((n) => process.env[n]).filter((k): k is string => !!k);
+}
+
+/**
+ * The configured service-role key without probing: BW_ keys only when the
+ * own project is configured, otherwise the legacy managed-first order.
+ */
+export function configuredServiceRoleKey(): string {
+  return serviceKeyCandidates()[0] ?? "";
+}
+
 /** The service-role key that actually belongs to `url`. */
 export async function resolveServiceKey(url: string): Promise<string> {
-  const candidates = [process.env["SUPABASE_SERVICE_ROLE_KEY"], process.env["BW_SERVICE_ROLE_KEY"]].filter(
-    (k): k is string => !!k,
-  );
+  const candidates = serviceKeyCandidates();
   if (candidates.length === 0) return "";
   if (cachedService && cachedService.url === url && Date.now() - cachedService.at < TTL_MS) {
     return cachedService.key;
@@ -153,8 +235,8 @@ export function resolveServiceKeySync(url: string): string {
   if (cachedService && cachedService.url === url && Date.now() - cachedService.at < TTL_MS) {
     return cachedService.key;
   }
-  // Managed key first: it is rebound to this project's backend; BW_ is a stale override.
-  return process.env["SUPABASE_SERVICE_ROLE_KEY"] || process.env["BW_SERVICE_ROLE_KEY"] || "";
+  // Own project: BW_ keys only. Legacy: managed key first, BW_ alias second.
+  return configuredServiceRoleKey();
 }
 
 /** Fire-and-forget warm-up so the sync accessor has a verified key. */

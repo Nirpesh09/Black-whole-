@@ -8,6 +8,7 @@ import { keepTrustedAssistantTurns } from "@/lib/trusted-history";
 import { relayAgentStream } from "@/lib/relay-agent-stream";
 import { compactAgentHistory } from "@/lib/history-compact";
 import { createFileRoute } from "@tanstack/react-router";
+import { configuredSupabasePair } from "@/lib/supabase-endpoint.server";
 import { detectGameDimension, THREE_VENDOR_PATH } from "@/lib/game-mode";
 import { detectOsKind, isOsBuild } from "@/lib/os-mode";
 import { OS_CONVERSATION_CONTEXT, OS_SYSTEM_PROMPT } from "@/lib/os-builder.server";
@@ -590,7 +591,8 @@ export const Route = createFileRoute("/api/build-chat")({
         // userClientFromRequest throws and the whole request dies as an HTML
         // 500 page, which reads as "the agent is broken" instead of "the
         // deployment is missing its keys". Fail as JSON the clients can show.
-        if (!process.env.SUPABASE_URL || !(process.env.SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_ANON_KEY)) {
+        const configuredPair = configuredSupabasePair();
+        if (!configuredPair.url || !configuredPair.key) {
           return err(
             "auth_unavailable",
             "Sign-in is temporarily unavailable because the database is not configured on this deployment.",

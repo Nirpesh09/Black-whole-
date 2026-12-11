@@ -18,6 +18,7 @@ import { createHmac } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/integrations/supabase/types";
 import { injectNavShim } from "./site-nav-shim";
+import { configuredServiceRoleKey } from "@/lib/supabase-endpoint.server";
 
 // Typed against the generated schema so every query is checked.
 type Admin = SupabaseClient<Database>;
@@ -683,10 +684,7 @@ function gateToken(slug: string, hash: string): string {
   // Keyed HMAC: the cookie cannot be computed without a server-only secret.
   // Derived from the stored password hash, so changing the password
   // invalidates old cookies.
-  const secret =
-    process.env["SITE_GATE_SECRET"] ||
-    process.env["SUPABASE_SERVICE_ROLE_KEY"] ||
-    process.env["BW_SERVICE_ROLE_KEY"];
+  const secret = process.env["SITE_GATE_SECRET"] || configuredServiceRoleKey();
   if (!secret) throw new Error("Site access is not configured.");
   return createHmac("sha256", secret).update(`site-gate::${slug}::${hash}`).digest("base64url");
 }

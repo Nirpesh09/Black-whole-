@@ -4,6 +4,7 @@
 
 import { createHash } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { configuredServiceRoleKey, configuredSupabasePair } from "@/lib/supabase-endpoint.server";
 
 const RESEND_GATEWAY = "https://connector-gateway.lovable.dev/resend/emails";
 const FROM_ALERTS = "Black Whole <alerts@error.blackwhole.online>";
@@ -14,9 +15,9 @@ let _db: SupabaseClient | null = null;
 /** Service-role DB client for Watcher tables (bypasses RLS; server-only). */
 export function watcherDb(): SupabaseClient {
   if (_db) return _db;
-  const url = process.env.SUPABASE_URL;
-  const key = (process.env.SUPABASE_SERVICE_ROLE_KEY ?? process.env.BW_SERVICE_ROLE_KEY);
-  if (!url || !key) throw new Error("Watcher: SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY not configured");
+  const { url } = configuredSupabasePair();
+  const key = configuredServiceRoleKey();
+  if (!url || !key) throw new Error("Watcher: Supabase URL / service-role key not configured");
   _db = createClient(url, key);
   return _db;
 }

@@ -4,6 +4,7 @@
 // x-durable-worker, which never leaves the server). Everything else is the
 // signed-in owner acting on their own runs.
 import { createFileRoute } from "@tanstack/react-router";
+import { configuredServiceRoleKey } from "@/lib/supabase-endpoint.server";
 import { readJsonBody } from "@/lib/api";
 import { checkRateLimitShared } from "@/lib/rate-limit-shared.server";
 import { rateLimited, sweepRateLimitBuckets } from "@/lib/rate-limit";
@@ -28,7 +29,7 @@ function json(body: unknown, status = 200): Response {
 }
 
 function workerToken(): string {
-  return process.env.SUPABASE_SERVICE_ROLE_KEY ?? process.env.BW_SERVICE_ROLE_KEY ?? "";
+  return configuredServiceRoleKey();
 }
 
 function isWorker(request: Request): boolean {
