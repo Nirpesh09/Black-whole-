@@ -10,6 +10,9 @@ const fixture = vi.hoisted(() => ({
   service: "local-service-fixture",
   enqueue: vi.fn(),
   reserve: vi.fn(),
+  settle: vi.fn(async () => {}),
+  queued: null as unknown,
+  token: "local-authorized-worker-fixture",
 }));
 
 // Keep both real Supabase clients and the route's normal auth/ownership checks.
@@ -31,27 +34,99 @@ vi.mock("../../integrations/supabase/client.server", async () => {
 vi.mock("../rate-limit-shared.server", () => ({
   checkRateLimitShared: async () => ({ ok: true }),
 }));
-vi.mock("../guardian-auth.server", () => ({ guardianSecretOk: async () => false }));
-vi.mock("../background-agent-jobs.server", () => ({ enqueueAgentJob: fixture.enqueue }));
-vi.mock("../credits.server", () => ({ reserveRunCredits: fixture.reserve }));
-vi.mock("../ai-router.server", () => ({}));
+vi.mock("../guardian-auth.server", () => ({
+  guardianSecretOk: async () => false,
+  drainGuardianSecret: async () => "fixture-guardian",
+  derivedGuardianSecret: async () => null,
+}));
+vi.mock("../background-agent-jobs.server", () => ({
+  enqueueAgentJob: fixture.enqueue,
+  readWorkerJob: async (request: Request, kind: string) =>
+    request.headers.get("x-agent-job-token") === fixture.token && kind === "build"
+      ? fixture.queued
+      : null,
+  holdAgentWorker: (work: () => Promise<Response>) => work(),
+}));
+vi.mock("../credits.server", () => ({
+  reserveRunCredits: fixture.reserve,
+  settleRunCredits: fixture.settle,
+}));
+vi.mock("../ai-router.server", () => ({ ROUTE_PRICES: { build: 2 } }));
 vi.mock("../best-provider.server", () => ({
   NO_HEALTHY_PROVIDER_MESSAGE: "Fixture did no inference",
 }));
-vi.mock("../usage-meter.server", () => ({}));
+vi.mock("../usage-meter.server", () => ({ meterRunUsage: async () => {} }));
 
-it("resumes the same stored Normal Agent run through the real POST handler", async () => {
+it("keeps the resume receipt and completes a queued build from scripted local evidence", async () => {
   const projectId = "local-qa-build";
   const userId = "cf4ba42f-576a-46ec-a858-516f4acd5eb4";
   const runId = "550e8400-e29b-41d4-a716-446655440000";
   const token = "local-test-user-token";
-  let state = "running";
+  const run = {
+    id: runId,
+    user_id: userId,
+    project_id: projectId,
+    status: "running",
+    route_class: "build",
+    updated_at: "2026-01-01T00:00:00.000Z",
+    progress: {} as Record<string, unknown>,
+    timeline: [] as string[],
+  };
+  let buildRequests = 0;
   const seen: string[] = [];
 
-  const server = createServer((req, res) => {
+  const server = createServer(async (req, res) => {
     const url = new URL(req.url ?? "/", "http://127.0.0.1");
     seen.push(url.pathname);
     res.setHeader("Content-Type", "application/json");
+    if (req.method === "POST" && url.pathname === "/api/build-chat") {
+      buildRequests++;
+      if (
+        req.headers["x-guardian-run-id"] !== runId ||
+        req.headers["x-guardian-secret"] !== "fixture-guardian"
+      ) {
+        res.writeHead(400).end("{}");
+        return;
+      }
+      const evidence = {
+        type: "data-summary",
+        data: {
+          added: 1,
+          commandsRun: 1,
+          checksOk: true,
+          filesChanged: [{ path: "index.html" }],
+          projectFiles: [{ path: "index.html" }],
+          preview: { ready: true },
+        },
+      };
+      res.setHeader("Content-Type", "text/event-stream");
+      res.end("data: " + JSON.stringify(evidence) + "\n\ndata: [DONE]\n\n");
+      return;
+    }
+    if (
+      req.method === "PATCH" &&
+      url.pathname === "/rest/v1/agent_runs" &&
+      req.headers.apikey === fixture.service &&
+      url.searchParams.get("id") === "eq." + runId
+    ) {
+      const matchesStatus =
+        !url.searchParams.has("status") || url.searchParams.get("status") === "eq." + run.status;
+      const matchesDate =
+        !url.searchParams.has("updated_at") ||
+        url.searchParams.get("updated_at") === "eq." + run.updated_at;
+      const matchesDrain =
+        !url.searchParams.has("progress->>drainId") ||
+        url.searchParams.get("progress->>drainId") === "eq." + String(run.progress.drainId);
+      if (!(matchesStatus && matchesDate && matchesDrain)) {
+        res.end("[]");
+        return;
+      }
+      let raw = "";
+      for await (const data of req) raw += String(data);
+      Object.assign(run, JSON.parse(raw));
+      res.end(JSON.stringify([{ id: runId }]));
+      return;
+    }
     if (req.method !== "GET") {
       res.writeHead(405).end("{}");
       return;
@@ -84,9 +159,7 @@ it("resumes the same stored Normal Agent run through the real POST handler", asy
       req.headers.apikey === fixture.service &&
       url.searchParams.get("id") === "eq." + runId
     ) {
-      res.end(
-        JSON.stringify([{ id: runId, user_id: userId, project_id: projectId, status: state }]),
-      );
+      res.end(JSON.stringify([run]));
       return;
     }
     res.writeHead(400).end("{}");
@@ -119,6 +192,15 @@ it("resumes the same stored Normal Agent run through the real POST handler", asy
 
   try {
     vi.stubGlobal("fetch", strictFetch);
+    // Supabase initializes Realtime on CI Node 20, but this fixture is HTTP-only.
+    vi.stubGlobal(
+      "WebSocket",
+      class {
+        constructor() {
+          throw new Error("Realtime is not allowed in this HTTP-only fixture");
+        }
+      },
+    );
     vi.stubEnv("NORMAL_AGENT_INFERENCE", "omniroute");
     const response = await resume();
     expect(response.status).toBe(200);
@@ -129,10 +211,37 @@ it("resumes the same stored Normal Agent run through the real POST handler", asy
     const route = ["/auth/v1/user", "/rest/v1/projects", "/rest/v1/games", "/rest/v1/agent_runs"];
     expect(seen).toEqual(route);
 
-    state = "completed";
+    run.status = "completed";
     expect((await resume()).status).toBe(409);
     expect(seen).toEqual([...route, ...route]);
     expect(fixture.enqueue).not.toHaveBeenCalled();
+    expect(fixture.reserve).not.toHaveBeenCalled();
+
+    run.status = "running";
+    fixture.queued = {
+      id: runId,
+      user_id: userId,
+      kind: "build",
+      worker_origin: fixture.origin,
+      request_body: {
+        projectId,
+        normalBuilder: true,
+        messages: [{ role: "user", content: "Build a fixture" }],
+      },
+    };
+    const result = await post({
+      request: new Request(fixture.origin + "/api/agent-background", {
+        method: "POST",
+        headers: { "x-agent-job-token": fixture.token },
+      }),
+    });
+    expect(result.status).toBe(200);
+    expect(await result.json()).toEqual({ ok: true });
+    expect(run.status).toBe("completed");
+    expect(run.timeline).toContain("✓ Run complete");
+    expect(buildRequests).toBe(1);
+    expect(fixture.settle).toHaveBeenCalledTimes(1);
+    expect(fixture.settle).toHaveBeenCalledWith(runId);
     expect(fixture.reserve).not.toHaveBeenCalled();
   } finally {
     vi.unstubAllGlobals();
@@ -140,4 +249,4 @@ it("resumes the same stored Normal Agent run through the real POST handler", asy
     server.closeAllConnections();
     await new Promise<void>((done) => server.close(() => done()));
   }
-});
+}, 10_000);
