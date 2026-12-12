@@ -1,3 +1,5 @@
+import { EffectsSwitch } from "@/components/global/Effects";
+import { useQuietEffects } from "@/components/global/useQuietEffects";
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { ArrowDown, FileText, Info, LayoutGrid, Newspaper, User } from "lucide-react";
@@ -191,13 +193,7 @@ const BUILT_WITH: BuiltWithBrand[] = [
  *  their internal ids never collide across the two loop copies. */
 function BrandMark({ brand }: { brand: BuiltWithBrand }) {
   return (
-    <img
-      src={brand.src}
-      alt={`${brand.name} logo`}
-      height={28}
-      loading="lazy"
-      draggable={false}
-    />
+    <img src={brand.src} alt={`${brand.name} logo`} height={28} loading="lazy" draggable={false} />
   );
 }
 
@@ -214,10 +210,14 @@ const TYPE_LINES = [
 ];
 
 function useTypewriterHeadline() {
+  const quiet = useQuietEffects();
   const [text, setText] = useState(TYPE_LINES[0]);
   useEffect(() => {
     if (typeof window === "undefined") return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (quiet) {
+      setText(TYPE_LINES[0]);
+      return;
+    }
     let line = 0;
     let len = TYPE_LINES[0].length;
     let deleting = true;
@@ -251,7 +251,7 @@ function useTypewriterHeadline() {
       alive = false;
       window.clearTimeout(timer);
     };
-  }, []);
+  }, [quiet]);
   return text;
 }
 
@@ -261,6 +261,34 @@ export function Hero() {
     <section className="bwh" aria-label="Black Whole">
       <style>{CSS}</style>
       <div className="bwh-sky" aria-hidden="true" />
+      <div className="bwh-sky-art" aria-hidden="true">
+        <svg viewBox="0 0 1200 640" preserveAspectRatio="none" fill="none">
+          <path
+            className="bwh-trail"
+            d="M-20 188 Q110 254 118 360 T320 548 T786 502 T1070 333 Q1120 90 1260 172"
+          />
+          <path
+            className="bwh-streak"
+            pathLength="100"
+            d="M-20 188 Q110 254 118 360 T320 548 T786 502 T1070 333 Q1120 90 1260 172"
+          />
+        </svg>
+        {[
+          [8, 31, 24],
+          [15, 70, 12],
+          [88, 57, 25],
+          [93, 26, 15],
+          [6, 57, 9],
+          [81, 75, 11],
+          [25, 19, 12],
+          [73, 16, 16],
+        ].map(([x, y, size], i) => (
+          <i
+            key={i}
+            style={{ left: x + "%", top: y + "%", width: size, animationDelay: -i * 0.58 + "s" }}
+          />
+        ))}
+      </div>
       <div className="bwh-grass" aria-hidden="true" />
       <div className="bwh-inner">
         <header className="bwh-nav">
@@ -297,6 +325,7 @@ export function Hero() {
             <Link to="/auth" className="user" aria-label="Sign in" title="Sign in">
               <User />
             </Link>
+            <EffectsSwitch />
           </nav>
           <Link to="/auth" className="bwh-getstarted">
             Get started
@@ -308,9 +337,14 @@ export function Hero() {
           <span className="bwh-caret" aria-hidden="true" />
         </h1>
 
-        <Link to="/auth" className="bwh-cta">
-          Start building
-        </Link>
+        <div className="bwh-actions">
+          <Link to="/auth" className="bwh-cta">
+            Start building
+          </Link>
+          <a href="#watch-build" className="bwh-watch">
+            Watch it build <ArrowDown size={15} />
+          </a>
+        </div>
 
         <a className="bwh-studio" href="#live-studio" aria-label="Try the live studio below">
           <div className="bwh-studio-head">

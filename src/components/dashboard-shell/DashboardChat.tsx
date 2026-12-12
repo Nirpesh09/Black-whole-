@@ -1,3 +1,5 @@
+import { DashboardOrbit } from "@/components/dashboard-shell/DashboardOrbit";
+import { EffectsSwitch } from "@/components/global/Effects";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useChat } from "@ai-sdk/react";
 import { type UIMessage } from "ai";
@@ -606,7 +608,8 @@ function ChatInner({
             <p className="text-sm text-muted-foreground">Loading conversation…</p>
           </div>
         ) : messages.length === 0 ? (
-          <div className="mx-auto flex min-h-full max-w-3xl flex-col items-center justify-center px-6 py-16 text-center">
+          <div className="bw-launch mx-auto flex min-h-full max-w-3xl flex-col items-center justify-center px-6 py-12 text-center">
+            <DashboardOrbit />
             <h1 className="text-4xl font-semibold tracking-tight text-foreground sm:text-5xl">
               How can I help?
             </h1>
@@ -614,7 +617,7 @@ function ChatInner({
               Ask anything — plan an idea, research a topic, or get a plain-language answer.
               The agent picks the model for you.
             </p>
-            <div className="mt-8 w-full">
+            <div className="bw-composer mt-8 w-full">
               <ChatPromptBar
                 prompt={prompt}
                 setPrompt={setPrompt}
@@ -626,7 +629,7 @@ function ChatInner({
                 onStop={stopRun}
               />
             </div>
-            <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
+            <div className="bw-deal mt-5 flex flex-wrap items-center justify-center gap-2">
               {CHAT_STARTERS.map((s) => (
                 <button
                   key={s.label}
@@ -641,6 +644,7 @@ function ChatInner({
                 </button>
               ))}
             </div>
+            <div className="bw-dashboard-options mt-3"><EffectsSwitch label /></div>
           </div>
         ) : (
           <div className="mx-auto max-w-3xl space-y-6 px-6 py-8">

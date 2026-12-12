@@ -1,3 +1,4 @@
+import { useQuietEffects } from "@/components/global/useQuietEffects";
 import { useEffect, useState } from "react";
 
 /**
@@ -79,16 +80,19 @@ const CSS = `
 `;
 
 export function WatchItBuild() {
+  const quiet = useQuietEffects();
   const [phase, setPhase] = useState(0);
   const [promptLen, setPromptLen] = useState(0);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (quiet) {
       setPhase(5);
       setPromptLen(PROMPT.length);
       return;
     }
+    setPhase(0);
+    setPromptLen(0);
     let alive = true;
     let timer = 0;
     let len = 0;
@@ -122,17 +126,16 @@ export function WatchItBuild() {
       alive = false;
       window.clearTimeout(timer);
     };
-  }, []);
+  }, [quiet]);
 
   return (
-    <section className="wib" aria-label="Watch it build">
+    <section id="watch-build" className="wib" aria-label="Watch it build">
       <style>{CSS}</style>
       <div className="wib-inner">
         <p className="wib-eyebrow">Watch it build</p>
         <h2>Type a sentence. Watch a website appear.</h2>
         <p className="wib-sub">
-          No mockups, no waiting room — the agent builds the real thing while
-          you watch every step.
+          No mockups, no waiting room — the agent builds the real thing while you watch every step.
         </p>
 
         <div className="wib-prompt" aria-label={`Sample prompt: ${PROMPT}`}>

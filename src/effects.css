@@ -1,0 +1,428 @@
+/* Native feedback never changes the geometry or stacking context of a control. */
+.bw-effects {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+}
+.bwh .bw-effects {
+  width: 40px;
+  background: #eff4f9;
+  color: #202932;
+}
+.bwh .bw-effects:hover {
+  background: #dbe6ef;
+}
+.bwh .bwh-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin: 32px 0 20px;
+}
+.bwh .bwh-actions .bwh-cta {
+  margin-top: 0;
+  position: relative;
+  overflow: hidden;
+  box-shadow: 0 6px 15px -8px #1c253eaa;
+}
+.bwh .bwh-watch {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  background: #ffffff77;
+  border: 1px solid #ffffffb3;
+  border-radius: 9px;
+  color: #152332;
+  font-size: 15px;
+  text-decoration: none;
+  height: 56px;
+  padding: 0 24px;
+  backdrop-filter: blur(10px);
+  transition: background 0.2s;
+}
+.bwh .bwh-watch:hover {
+  background: #ffffffca;
+}
+.bwh-sky-art {
+  position: absolute;
+  inset: 0 0 22%;
+  pointer-events: none;
+  overflow: hidden;
+}
+.bwh-sky-art svg {
+  width: 100%;
+  height: 100%;
+}
+.bwh-trail {
+  stroke: #ffffff8c;
+  stroke-dasharray: 2 8;
+  stroke-linecap: round;
+  stroke-width: 1.8;
+}
+.bwh-streak {
+  stroke: white;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-dasharray: 3 97;
+}
+.bwh-sky-art i {
+  position: absolute;
+  aspect-ratio: 1;
+  clip-path: polygon(50% 0, 60% 39%, 100% 50%, 60% 61%, 50% 100%, 40% 61%, 0 50%, 40% 39%);
+  background: white;
+}
+.bwh .bwh-h1 {
+  max-width: 980px;
+  text-wrap: pretty;
+}
+.bwh .bwh-pill a {
+  transition:
+    background 0.24s,
+    translate 0.24s;
+}
+.bwh .bwh-studio {
+  margin-top: 28px;
+}
+.bwx .final {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+.bwx .final::before,
+.bwx .final::after {
+  position: absolute;
+  content: "";
+  border: 1px solid #ffffffb0;
+  inset: 15% -12%;
+  border-radius: 50%;
+  z-index: -1;
+  pointer-events: none;
+  rotate: -12deg;
+}
+.bwx .final::after {
+  rotate: 10deg;
+  inset: 3% -8%;
+}
+.bw-dashboard {
+  --orbit: #98a0ff;
+}
+.bw-planet {
+  position: relative;
+  width: clamp(112px, 18vw, 158px);
+  margin-bottom: 20px;
+  pointer-events: none;
+}
+.bw-planet svg {
+  position: relative;
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+.bw-planet::before {
+  content: "";
+  position: absolute;
+  inset: -60% -50%;
+  background: radial-gradient(
+    ellipse,
+    color-mix(in srgb, var(--orbit) 26%, transparent),
+    transparent 66%
+  );
+}
+.bw-dashboard-options {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.bw-dashboard-options button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 12px;
+  background: color-mix(in srgb, var(--background) 70%, transparent);
+  border: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--foreground);
+}
+.bw-dashboard-options button[aria-pressed="true"] {
+  background: var(--foreground);
+  color: var(--background);
+  border-color: var(--orbit);
+}
+.bw-dashboard-options button:not([aria-pressed="true"]):hover {
+  background: var(--accent);
+}
+.bw-launch .bw-composer {
+  border-radius: 22px;
+  transition: box-shadow 0.42s ease;
+}
+.bw-launch .bw-composer:focus-within {
+  box-shadow: 0 0 42px -12px color-mix(in srgb, var(--orbit) 65%, transparent);
+}
+@media (max-width: 640px) {
+  .bwh .bwh-studio {
+    margin-top: auto;
+  }
+  .bwh .bwh-actions {
+    gap: 8px;
+    margin: 20px 0 38px;
+  }
+  .bwh .bwh-actions :is(.bwh-cta, .bwh-watch) {
+    font-size: 13px;
+    padding: 0 15px;
+    height: 48px;
+  }
+  .bwh .bwh-sky-art {
+    inset: 0 -8% 24%;
+    opacity: 0.8;
+  }
+  .bwh .bwh-pill {
+    gap: 3px;
+  }
+  .bwh .bwh-pill a,
+  .bwh .bw-effects {
+    width: clamp(34px, 11vw, 42px);
+  }
+  .bwh .bwh-h1 {
+    font-size: clamp(33px, 10.5vw, 44px);
+    margin-top: clamp(38px, 7vh, 64px);
+    min-height: 4.3em;
+  }
+  .bw-dashboard-options button {
+    padding: 0 10px;
+  }
+}
+@keyframes bw-flight {
+  to {
+    stroke-dashoffset: -100;
+  }
+}
+@keyframes bw-glint {
+  0%,
+  100% {
+    scale: 0.48;
+    opacity: 0.36;
+    rotate: 0deg;
+  }
+  50% {
+    scale: 1.12;
+    opacity: 1;
+    rotate: 42deg;
+  }
+}
+@keyframes bw-air {
+  0%,
+  100% {
+    transform: scale(1.06) translateX(-1%);
+  }
+  50% {
+    transform: scale(1.12) translateX(1.5%);
+  }
+}
+@keyframes bw-rise-in {
+  from {
+    opacity: 0;
+    translate: 0 13px;
+  }
+}
+@keyframes bw-panel-in {
+  from {
+    opacity: 0.5;
+    translate: 14px 0;
+  }
+}
+@keyframes bw-sheen-pass {
+  0%,
+  55% {
+    translate: -150% 0;
+  }
+  95%,
+  100% {
+    translate: 150% 0;
+  }
+}
+@keyframes bw-welcome {
+  0% {
+    opacity: 0.4;
+    translate: 0 24px;
+    rotate: -12deg;
+  }
+  100% {
+    opacity: 1;
+    translate: 0;
+    rotate: 0deg;
+  }
+}
+@keyframes bw-sky-float {
+  50% {
+    translate: 0 -6px;
+  }
+}
+@keyframes bw-planet-pulse {
+  50% {
+    opacity: 0.6;
+    scale: 0.83;
+  }
+}
+@keyframes bw-hover-icon {
+  50% {
+    translate: 0 -2px;
+    rotate: -6deg;
+  }
+}
+@keyframes bw-orb-sway {
+  50% {
+    rotate: 0deg;
+    scale: 1.06;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-bw-quiet])
+    :is(
+      button,
+      [role="button"],
+      input[type="submit"],
+      input[type="button"],
+      input[type="reset"]
+    ):not(:disabled, [aria-disabled="true"]):focus-visible {
+    outline-offset: 4px;
+  }
+  .bwh-sky {
+    animation: bw-air 32s ease-in-out infinite;
+  }
+  .bwh-streak {
+    animation: bw-flight 12s linear infinite;
+  }
+  .bwh-sky-art i {
+    animation: bw-glint 4s ease-in-out infinite;
+  }
+  .bwh-nav,
+  .bwh-h1,
+  .bwh-actions,
+  .bwh-studio,
+  .bw-launch > h1,
+  .bw-launch > p,
+  .bw-composer,
+  .bw-deal > button,
+  .bw-dashboard-options {
+    animation: bw-rise-in 0.58s cubic-bezier(0.22, 0.78, 0.24, 1) backwards;
+  }
+  .bwh-h1,
+  .bw-launch > h1 {
+    animation-delay: 0.08s;
+  }
+  .bw-launch > p {
+    animation-delay: 0.14s;
+  }
+  .bwh-actions,
+  .bw-composer {
+    animation-delay: 0.22s;
+  }
+  .bwh-studio,
+  .bw-dashboard-options {
+    animation-delay: 0.34s;
+  }
+  .bw-deal > button:nth-child(2) {
+    animation-delay: 0.07s;
+  }
+  .bw-deal > button:nth-child(3) {
+    animation-delay: 0.14s;
+  }
+  .bw-deal > button:nth-child(n + 4) {
+    animation-delay: 0.21s;
+  }
+  .bwh-cta::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(112deg, transparent 32%, #fff3 50%, transparent 68%);
+    animation: bw-sheen-pass 4.8s ease-in-out infinite;
+  }
+  .bwh .bwh-watch svg {
+    animation: bw-sky-float 2.5s ease-in-out infinite;
+  }
+  .bwh .bwh-logo .tile {
+    animation: bw-welcome 0.8s ease-out backwards;
+  }
+  .bwx .final::before,
+  .bwx .final::after {
+    animation: bw-orb-sway 15s ease-in-out infinite;
+  }
+  .bwx .final::after {
+    animation-delay: -4s;
+  }
+  .bw-dashboard aside,
+  .bw-dashboard header {
+    animation: bw-panel-in 0.25s ease-out backwards;
+  }
+  .bw-dashboard .bw-planet {
+    animation: bw-welcome 0.7s ease-out backwards;
+  }
+  .bw-planet::before {
+    animation: bw-planet-pulse 4s ease-in-out infinite;
+  }
+  .bw-planet svg {
+    animation: bw-sky-float 5s ease-in-out infinite;
+  }
+  .bw-planet .bw-satellite {
+    animation: bw-flight 6s linear infinite;
+  }
+  .bw-planet .bw-comet {
+    animation: bw-flight 3s ease-in-out infinite;
+  }
+  .bw-planet .bw-spark {
+    transform-origin: center;
+    animation: bw-planet-pulse 2s ease-in-out infinite;
+  }
+  @supports (animation-timeline: view()) {
+    .bw-template,
+    .wib-card,
+    .wib-browser {
+      animation: bw-rise-in ease-out backwards;
+      animation-timeline: view();
+      animation-range: entry 0% entry 65%;
+    }
+  }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  html:not([data-bw-quiet])
+    :where(button, [role="button"], [role="tab"]):not(:disabled, [aria-disabled="true"]):hover
+    > svg:where(.lucide):not([class*="animate-"]) {
+    animation: bw-hover-icon 0.38s ease-out;
+  }
+  .bwh .bwh-pill a:hover {
+    translate: 0 -3px;
+  }
+  .bwx .step h3,
+  .wib-card {
+    transition: translate 0.32s ease;
+  }
+  .bwx .step:hover h3,
+  .wib-card:hover {
+    translate: 0 -5px;
+  }
+}
+html[data-bw-quiet] :is(.bwh, .bws, .bwx, .wib, .bw-dashboard, .nr-run),
+html[data-bw-quiet] :is(.bwh, .bws, .bwx, .wib, .bw-dashboard, .nr-run) * {
+  animation: none !important;
+  transition: none !important;
+}
+html[data-bw-quiet] :is(.bwh, .bws, .bwx, .wib, .bw-dashboard, .nr-run) *::before,
+html[data-bw-quiet] :is(.bwh, .bws, .bwx, .wib, .bw-dashboard, .nr-run) *::after {
+  animation: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .bws .bws-track,
+  .bws .bws-logo,
+  .bwh .bwh-live i,
+  .bwx details p,
+  .nr-run * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

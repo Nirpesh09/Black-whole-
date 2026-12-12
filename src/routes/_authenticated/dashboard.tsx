@@ -1,3 +1,6 @@
+import { DashboardOrbit } from "@/components/dashboard-shell/DashboardOrbit";
+import { EffectsSwitch } from "@/components/global/Effects";
+import { useQuietEffects } from "@/components/global/useQuietEffects";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useRef, useState } from "react";
@@ -12,6 +15,7 @@ import {
   FolderKanban,
   LayoutDashboard,
   LayoutTemplate,
+  ListChecks,
   LogOut,
   Rocket,
   Search,
@@ -483,7 +487,7 @@ function TemplateCard({
       }}
       tabIndex={0}
       aria-label={`Use template ${template.name}`}
-      className="group w-[240px] shrink-0 cursor-pointer snap-start overflow-hidden rounded-xl border border-border bg-card text-left transition-colors hover:border-foreground/40"
+      className="bw-template group w-[240px] shrink-0 cursor-pointer snap-start overflow-hidden rounded-xl border border-border bg-card text-left transition-colors hover:border-foreground/40"
     >
       {/* Real generated preview thumbnail (graceful gradient fallback until JPGs are uploaded) */}
       <div className="relative aspect-square overflow-hidden rounded-none bg-muted">
@@ -518,6 +522,7 @@ function DashboardHome() {
   const reduceMotion = useReducedMotion();
   const [prompt, setPrompt] = useState("");
   const [starting, setStarting] = useState(false);
+  const quiet = useQuietEffects();
   const [shownSuggestions, setShownSuggestions] = useState(() => pickSuggestions());
   const shuffleSuggestions = () => setShownSuggestions(pickSuggestions());
   const promptRef = useRef<HTMLTextAreaElement>(null);
@@ -784,7 +789,7 @@ function DashboardHome() {
       : "Free";
 
   const scrollCarousel = (dir: 1 | -1) => {
-    carouselRef.current?.scrollBy({ left: dir * 560, behavior: "smooth" });
+    carouselRef.current?.scrollBy({ left: dir * 560, behavior: reduceMotion || quiet ? "auto" : "smooth" });
   };
 
   // Game mode = full-site takeover: the whole page becomes the Game Builder
@@ -850,7 +855,7 @@ function DashboardHome() {
       {/* Full-page shader layer behind the main column only (absolute, so
           it never paints over the icon rail or sidebar). */}
       <div className="pointer-events-none absolute inset-0 z-0" aria-hidden="true">
-        <ShaderBackground className="h-full w-full opacity-95" />
+        {!quiet && <ShaderBackground className="h-full w-full opacity-95" />}
       </div>
       <main className="relative z-10 mx-auto max-w-6xl px-6">
         {/* ── Hero: prompt-first ── */}
@@ -858,8 +863,9 @@ function DashboardHome() {
           initial={false}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5, ease: "easeOut" }}
-          className="mx-auto flex min-h-[calc(100vh-3rem)] max-w-3xl flex-col items-center justify-center px-6 py-16 text-center"
+          className="bw-launch mx-auto flex min-h-[calc(100vh-3rem)] max-w-3xl flex-col items-center justify-center sm:px-6 py-12 text-center"
         >
+          <DashboardOrbit />
           <h1 className="bw-hero-heading text-center text-4xl font-semibold tracking-tight text-foreground sm:text-5xl md:text-6xl">
             {mode === "code" ? "What can I help build?" : "How can I help?"}
           </h1>
@@ -869,7 +875,7 @@ function DashboardHome() {
               : "Ask anything — plan an idea, fix a bug, or change a project you already started."}
           </p>
 
-          <div className="relative mt-8 w-full">
+          <div className="bw-composer relative mt-8 w-full">
             {slash.menuOpen && (
               <SlashMenu
                 commands={slash.commands}
@@ -960,7 +966,7 @@ function DashboardHome() {
                 <Shuffle className="h-3.5 w-3.5" />
               </button>
             </div>
-            <div className="flex flex-wrap items-center justify-center gap-2">
+            <div className="bw-deal flex flex-wrap items-center justify-center gap-2">
               {shownSuggestions.map((s) => (
                 <motion.button
                   key={s.label}
@@ -977,6 +983,20 @@ function DashboardHome() {
                   {s.label}
                 </motion.button>
               ))}
+            </div>
+            <div className="bw-dashboard-options">
+              <button
+                type="button"
+                aria-pressed={slash.chips.plan}
+                title="Ask for a plan before changing files"
+                onClick={() => slash.setChips((chips) => ({ ...chips, plan: !chips.plan }))}
+              >
+                <ListChecks size={14} /> Plan first
+              </button>
+              <button type="button" onClick={() => openCommandPalette()}>
+                <Search size={14} /> Quick actions
+              </button>
+              <EffectsSwitch label />
             </div>
           </div>
         </motion.section>

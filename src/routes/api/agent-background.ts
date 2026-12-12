@@ -1,3 +1,4 @@
+import { PHASE_LABEL, type AgentPhase } from "@/lib/agent-phase";
 import { hasSavedQueuedUserTurn } from "@/lib/background-run-recovery";
 // Build and game runs are queued in Postgres and executed through server-owned requests.
 // The browser submits, observes the stored timeline, or explicitly stops a run.
@@ -315,14 +316,28 @@ function mapStreamEvent(
     type?: string;
     data?: unknown;
     toolName?: string;
+    toolCallId?: string;
+    output?: { ok?: boolean; error?: unknown; exitCode?: number; exit_code?: number };
     input?: unknown;
   },
   toolCallNames: Map<string, string>,
+  normalBuilder: boolean,
 ): string | null {
   const t = evt?.type;
   if (!t) return null;
   const d = (evt.data ?? {}) as Record<string, unknown>;
   switch (t) {
+    case "data-phase":
+      if (!normalBuilder) return null;
+      // Only publish the known phase label, never the provider's reasoning.
+      return typeof d.phase === "string" && Object.hasOwn(PHASE_LABEL, d.phase)
+        ? `→ ${PHASE_LABEL[d.phase as AgentPhase]}…`
+        : null;
+    case "data-skill":
+      if (!normalBuilder) return null;
+      return typeof d.name === "string" && d.name.trim()
+        ? `✓ Skill loaded — ${sanitizeUserText(d.name, 80)}`
+        : null;
     case "data-classify":
       return `✓ Understood: ${String(d.label ?? d.intent ?? "working")}`;
     case "data-summary": {
@@ -375,10 +390,32 @@ function mapStreamEvent(
       const raw = retryRawSuffix((d as { failDetail?: string }).failDetail);
       return `↻ ${sanitizeUserText(String((d as { message?: string }).message ?? "The AI service is busy"), 120)}${raw} — retrying from where it stopped`;
     }
-    case "tool-input-available":
+    case "tool-input-available": {
+      if (normalBuilder) {
+        const files = (evt.input as { files?: unknown })?.files;
+        if (Array.isArray(files) && files.length > 1 &&
+            ["build_website", "write_file", "apply_patch"].includes(evt.toolName ?? ""))
+          return `→ Writing ${files.length} files…`;
+        if (evt.toolName === "diagnose") return "→ Tracing the issue…";
+        if (evt.toolName === "remember") return "→ Saving your preference…";
+        if (evt.toolName === "recall_memory") return "→ Reading saved context…";
+        if (evt.toolName === "use_skills") return "→ Loading skills…";
+        if (evt.toolName === "verify_preview") return "→ Checking the preview…";
+        if (evt.toolName === "run_checks") return "→ Running checks…";
+        if (evt.toolName === "run_command") return "→ Running a command…";
+      }
       return `→ ${formatTool(String(evt.toolName ?? "tool"), evt.input)}`;
-    case "tool-output-available":
-      return formatToolDone(String(evt.toolName ?? "tool"));
+    }
+    case "tool-output-available": {
+      if (!normalBuilder) return formatToolDone(String(evt.toolName ?? "tool"));
+      const name = evt.toolName ?? toolCallNames.get(evt.toolCallId ?? "") ?? "tool";
+      const exit = evt.output?.exitCode ?? evt.output?.exit_code;
+      if (typeof exit === "number" && exit !== 0)
+        return `⚠ ${name.replace(/_/g, " ")} failed — exit ${exit}`;
+      if (evt.output?.ok === false || evt.output?.error)
+        return `⚠ ${name.replace(/_/g, " ")} reported an error`;
+      return formatToolDone(name);
+    }
     case "tool-output-error": {
       const e = (evt as { toolCallId?: string; errorText?: string }) ?? {};
       const name = (e.toolCallId ? toolCallNames.get(e.toolCallId) : null) ?? "Tool";
@@ -1260,7 +1297,7 @@ The previous attempt failed because every AI provider was temporarily out of cap
           if (evt?.type === "data-research") {
             progress.research = evt.data ?? null;
           }
-          const mapped = mapStreamEvent(evt, toolCallNames);
+          const mapped = mapStreamEvent(evt, toolCallNames, normalBuilder);
           if (mapped) pushLine(mapped);
           await flush();
         }

@@ -118,7 +118,7 @@ export function DashboardShell({
   }, []);
 
   return (
-    <div className="flex h-screen w-full overflow-hidden bg-background text-foreground">
+    <div className="bw-dashboard flex h-screen w-full overflow-hidden bg-background text-foreground">
       <IconRail avatar={avatar} />
       {!sidebarCollapsed && renderSidebar({ onCollapse: () => setSidebarCollapsed(true) })}
 

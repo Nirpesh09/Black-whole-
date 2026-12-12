@@ -1,45 +1,50 @@
 import { useEffect } from "react";
+import { useQuietEffects } from "./useQuietEffects";
 
-/**
- * ClickFX — 21st.dev-style ripple on EVERY clickable surface, site-wide.
- *
- * One global pointerdown listener spawns a soft expanding ripple inside the
- * closest button / link / [role=button] — no per-component wiring needed, so
- * every button on every page (login, dashboard, chat, master) animates on
- * click. Zero-cost when nothing is clicked; ripples self-remove on
- * animationend. Disabled under prefers-reduced-motion via CSS.
- */
+const controls =
+  'button,[role="button"],[role="tab"],input[type="button"],input[type="submit"],input[type="reset"],summary,a[data-ripple],a.bwh-cta,a.bwh-watch,a.bwh-getstarted,.bwh-pill a,.bwx a.btn';
+
+/** One delegated effect for pointer, keyboard and assistive activation.
+ * No injected children or changes to layout, overflow or positioning. */
 export function ClickFX() {
+  const quiet = useQuietEffects();
   useEffect(() => {
-    const onDown = (e: PointerEvent) => {
-      const target = e.target as HTMLElement | null;
-      // OPT-IN only. This used to attach to every button and link on the site,
-      // injecting a span plus `position/overflow` styles on each click — which
-      // visibly stretched and shifted controls. A control now ripples only
-      // when it explicitly asks for it with data-ripple.
-      const el = target?.closest?.("[data-ripple]") as HTMLElement | null;
-      if (!el || el.hasAttribute("disabled") || el.getAttribute("aria-disabled") === "true") return;
-
-      const rect = el.getBoundingClientRect();
-      // Cap the ripple inside the control so it can never paint outside it.
-      const size = Math.min(Math.max(rect.width, rect.height) * 2.1, 340);
-      const ripple = document.createElement("span");
-      ripple.className = "bw-click-ripple";
-      ripple.style.width = `${size}px`;
-      ripple.style.height = `${size}px`;
-      ripple.style.left = `${e.clientX - rect.left - size / 2}px`;
-      ripple.style.top = `${e.clientY - rect.top - size / 2}px`;
-      if (getComputedStyle(el).position === "static") {
-        el.style.position = "relative";
-      }
-      if (el.tagName !== "BUTTON") el.style.overflow = "hidden";
-      el.appendChild(ripple);
-      ripple.addEventListener("animationend", () => ripple.remove());
+    document.documentElement.toggleAttribute("data-bw-quiet", quiet);
+    if (quiet) return;
+    const active = new Map<HTMLElement, Animation>();
+    function flash(e: Event) {
+      const el = e.target instanceof Element ? e.target.closest<HTMLElement>(controls) : null;
+      if (!el || el.matches(':disabled,[aria-disabled="true"],[data-disabled]') || !el.animate)
+        return;
+      active.get(el)?.cancel();
+      const shadow = getComputedStyle(el).boxShadow;
+      const base = shadow === "none" ? "" : shadow + ", ";
+      const pulse = el.animate(
+        [
+          { boxShadow: base + "inset 0 0 0 1px #9083ff95,0 0 0 0 #968aff60" },
+          { boxShadow: base + "inset 0 0 0 1px #9083ff00,0 0 0 7px #968aff00" },
+        ],
+        { duration: 420, easing: "cubic-bezier(.18,.7,.2,1)" },
+      );
+      active.set(el, pulse);
+      pulse.onfinish = pulse.oncancel = () => {
+        if (active.get(el) === pulse) active.delete(el);
+      };
+    }
+    const down = (e: PointerEvent) => {
+      if (e.isPrimary && e.button === 0) flash(e);
     };
-
-    document.addEventListener("pointerdown", onDown);
-    return () => document.removeEventListener("pointerdown", onDown);
-  }, []);
-
+    const click = (e: MouseEvent) => {
+      if (e.detail === 0) flash(e);
+    };
+    document.addEventListener("pointerdown", down, true);
+    document.addEventListener("click", click, true);
+    return () => {
+      document.removeEventListener("pointerdown", down, true);
+      document.removeEventListener("click", click, true);
+      active.forEach((pulse) => pulse.cancel());
+      active.clear();
+    };
+  }, [quiet]);
   return null;
 }

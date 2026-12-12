@@ -25,9 +25,9 @@ export function BuildRunIntro({ parts }: { parts: AnyPart[] }) {
   return <AgentMarkdown text={intro} />;
 }
 
-export function BuildRunSummary({ parts }: { parts: AnyPart[] }) {
+export function BuildRunSummary({ parts, showHeadline = true }: { parts: AnyPart[]; showHeadline?: boolean }) {
   const { answer } = useMemo(() => splitAnswer(parts), [parts]);
-  const headline = useMemo(() => runHeadline(parts), [parts]);
+  const headline = useMemo(() => showHeadline ? runHeadline(parts) : null, [parts, showHeadline]);
   if (!answer && !headline) return null;
 
   return (

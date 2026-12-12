@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import "./normal-agent-motion.css";
-import { NormalRunTimeline } from "./NormalRunTimeline";
+import { NormalRunTimeline, StartingRun } from "./NormalRunTimeline";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { useNavigate } from "@tanstack/react-router";
 import { WEBSITE_TEMPLATES } from "@/lib/website-templates/catalog";
@@ -9,7 +9,6 @@ import { useBackgroundChat } from "./use-background-chat";
 import { ChevronDown, ChevronUp, Globe, Paperclip, X, Gamepad2 } from "lucide-react";
 import { BotAvatar, BOT_AVATAR_TYPES } from "@/components/brand/BotAvatar";
 import { ThinkingIndicator } from "@/components/agent/ThinkingIndicator";
-import { WorkingSessionLine } from "@/components/agent/anim/AgentAnimation";
 import { useLiveScroll } from "@/components/agent/anim/AgentMotion";
 import { AgentBot, avatarForProject } from "@/components/agent/AgentBot";
 import { ComposerPlusMenu, UrlHighlightOverlay, detectUrls } from "@/components/agent/ComposerPlus";
@@ -302,7 +301,7 @@ function Bubble({
                 {ownModelLabel}
               </div>
             )}
-            <BuildRunSummary parts={parts} />
+            <BuildRunSummary parts={parts} showHeadline={!normalMotion} />
             {message.id.startsWith("__bg") ? (
               <div className="flex items-center gap-1.5 pt-0.5">
                 <CopyMessageButton text={plainText} />
@@ -1046,7 +1045,7 @@ export function BuildChat({
           ) && (
             <div className="flex items-center gap-2.5 py-1 pl-8">
               {!isGame && !isOs ? (
-                <WorkingSessionLine startedAt={runStart} />
+                <StartingRun startedAt={runStart} />
               ) : <ThinkingIndicator />}
             </div>
           )}
