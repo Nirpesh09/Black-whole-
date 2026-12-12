@@ -24,5 +24,5 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts
       - run: npx --no-install playwright-core install --with-deps --only-shell chromium
-      - run: node --test scripts/harness2-browser-inspector.check.mjs scripts/harness2-paired-controller.test.mjs scripts/harness2-paired-score.test.mjs scripts/harness2-local-profile.test.mjs scripts/harness2-offline-artifact.test.mjs scripts/harness2-candidate-policy.test.mjs
+      - run: node --test scripts/harness2-browser-inspector.check.mjs scripts/harness2-paired-controller.test.mjs scripts/harness2-paired-score.test.mjs scripts/harness2-local-profile.test.mjs scripts/harness2-offline-artifact.test.mjs scripts/harness2-candidate-policy.test.mjs scripts/harness2-offline-propose.test.mjs
       - run: node scripts/harness2-shadow-demo.mjs
