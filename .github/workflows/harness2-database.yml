@@ -35,7 +35,7 @@ jobs:
           node_image=$(docker image inspect --format '{{.Id}}' node:22.22.0-bookworm-slim@sha256:dd9d21971ec4395903fa6143c2b9267d048ae01ca6d3ea96f16cb30df6187d94)
           export POSTGRES_PASSWORD="$(openssl rand -hex 24)"
           docker run -d --pull=never --name "$db" --network none --memory 1g --cpus 2 \
-            --pids-limit 128 --security-opt no-new-privileges -e POSTGRES_PASSWORD \
+            --pids-limit 128 --security-opt no-new-privileges -e POSTGRES_USER=supabase_admin -e POSTGRES_PASSWORD \
             "$pg_image" postgres -c config_file=/etc/postgresql/postgresql.conf \
             -c listen_addresses=127.0.0.1 -c cron.database_name=postgres -c pg_net.database_name=postgres
           unset POSTGRES_PASSWORD
@@ -47,25 +47,12 @@ jobs:
             sleep 1
           done
           pg() {
-            docker exec -i "$db" sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" exec psql -h 127.0.0.1 -Xq -v ON_ERROR_STOP=1 -U postgres -d postgres "$@"' sh "$@"
+            docker exec -i "$db" sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" exec psql -h 127.0.0.1 -Xq -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d postgres "$@"' sh "$@"
           }
-          # Minimal schema prerequisites, no app DB restoration or linked project.
-          pg <<'SQL'
-          create schema if not exists auth;
-          create schema if not exists extensions;
-          create table if not exists auth.users (id uuid primary key);
-          create table public.agent_threads (id uuid primary key);
-          do $fixture$
-          declare role_name text;
-          begin
-            foreach role_name in array array['anon','authenticated','service_role'] loop
-              if not exists (select 1 from pg_roles where rolname = role_name) then
-                execute format('create role %I nologin', role_name);
-              end if;
-            end loop;
-          end
-          $fixture$;
-          SQL
+          # Use the pinned image's real Auth schema, not replacement tables.
+          # Its default bootstrap role is scoped to this disposable DB only.
+          test "$(pg -Atc "select to_regclass('auth.users') is not null")" = t
+          pg -c 'create table public.agent_threads (id uuid primary key)'
           pg < supabase/migrations/20261201150000_background_agent_jobs.sql
           test "$(pg -Atc "select count(*) from cron.job where jobname = 'black-whole-background-agent-jobs'")" = 1
           # The receiver joins the database's isolated namespace. No DNS lookup,
