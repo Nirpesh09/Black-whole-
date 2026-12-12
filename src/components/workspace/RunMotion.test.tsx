@@ -59,6 +59,27 @@ describe("Normal Agent motion and recaps", () => {
     expect(html).toContain("Skipped");
   });
 
+  it("counts completed activities separately from plan outcomes", () => {
+    const html = render(
+      [
+        { type: "data-timeline", entries: ["✓ Brief reviewed"] },
+        {
+          type: "data-tasks",
+          data: {
+            tasks: [
+              { title: "Review", status: "done" },
+              { title: "Deploy", status: "failed" },
+            ],
+          },
+        },
+      ],
+      false,
+    );
+    expect(html).toContain("1 event completed");
+    expect(html).not.toContain("2 events completed");
+    expect(html).toContain("1/2 done · 1 failed");
+  });
+
   it("retains failed evidence when only the server summary survives", () => {
     const html = render(
       [

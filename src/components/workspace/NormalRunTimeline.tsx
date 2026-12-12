@@ -317,9 +317,8 @@ export function rowsFromParts(parts: AnyPart[], live: boolean, activity: Activit
   // Background polling carries recorded lines and tasks, not tool parts.
   // Prefer detailed operation parts when present so they never render twice.
   if (!rows.some((r) => r.kind === "tool")) {
-    const steps = activity.steps.filter(
-      (step) => step.kind !== "tool" || !parts.some((p) => p?.type === "tool-update_tasks"),
-    );
+    const hasTaskUpdate = parts.some((p) => p?.type === "tool-update_tasks");
+    const steps = activity.steps.filter((step) => step.kind !== "tool" || !hasTaskUpdate);
     for (const step of steps) {
       put({
         id: step.key,
@@ -721,6 +720,8 @@ export function NormalRunTimeline({
   const open = expanded ?? live;
   const tasks = rows.filter((r) => r.id.startsWith("task-"));
   const finished = tasks.filter((t) => t.status === "done").length;
+  const blocked = tasks.filter((t) => t.status === "error").length;
+  const skipped = tasks.filter((t) => t.status === "cancelled").length;
   const events = rows.filter((r) => !r.id.startsWith("task-"));
   const active = events.filter((r) => r.status === "running");
   const current = active.at(-1) ?? tasks.find((t) => t.status === "running");
@@ -730,7 +731,7 @@ export function NormalRunTimeline({
     summary?.checksOk === false ||
     !!summary?.commandsFailed ||
     summary?.preview?.ready === false ||
-    tasks.some((t) => t.status === "error") ||
+    blocked > 0 ||
     last?.status === "error";
   const thinking = parts.some((p) => p?.type === "reasoning" && p.state === "streaming");
   const headline = live
@@ -821,6 +822,8 @@ export function NormalRunTimeline({
                 Plan{" "}
                 <span>
                   {finished}/{tasks.length} done
+                  {blocked > 0 && ` · ${blocked} failed`}
+                  {skipped > 0 && ` · ${skipped} stopped or skipped`}
                 </span>
                 <span className="nr-track" aria-hidden="true">
                   <i style={{ transform: `scaleX(${finished / tasks.length})` }} />
@@ -844,7 +847,11 @@ export function NormalRunTimeline({
               </div>
             </div>
           )}
-          {live ? checkpoint(events) : <Report summary={summary} rows={rows} activity={activity} />}
+          {live ? (
+            checkpoint(events)
+          ) : (
+            <Report summary={summary} rows={events} activity={activity} />
+          )}
         </section>
       )}
     </div>
