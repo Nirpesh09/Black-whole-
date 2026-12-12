@@ -1,0 +1,128 @@
+name: Harness² isolated database dispatch
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/harness2-database.yml"
+      - "supabase/migrations/20261201150000_background_agent_jobs.sql"
+
+permissions:
+  contents: read
+
+jobs:
+  database-dispatch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Acquire bounded test dependencies
+        run: |
+          docker pull supabase/postgres:17.6.1.136@sha256:f371b5f3f2ac0a05703f33d6e6134515fb2498cab708fb948a0aeb7481467c00
+          docker pull node:22.22.0-bookworm-slim@sha256:dd9d21971ec4395903fa6143c2b9267d048ae01ca6d3ea96f16cb30df6187d94
+      - name: Check real migration dispatch against a loopback receiver
+        shell: bash
+        run: |
+          set -euo pipefail
+          db="harness2-db-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          receiver="${db}-receiver"
+          cleanup() {
+            docker rm -fv "$receiver" "$db" >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+          pg_image=$(docker image inspect --format '{{.Id}}' supabase/postgres:17.6.1.136@sha256:f371b5f3f2ac0a05703f33d6e6134515fb2498cab708fb948a0aeb7481467c00)
+          node_image=$(docker image inspect --format '{{.Id}}' node:22.22.0-bookworm-slim@sha256:dd9d21971ec4395903fa6143c2b9267d048ae01ca6d3ea96f16cb30df6187d94)
+          export POSTGRES_PASSWORD="$(openssl rand -hex 24)"
+          docker run -d --pull=never --name "$db" --network none --memory 1g --cpus 2 \
+            --pids-limit 128 --security-opt no-new-privileges -e POSTGRES_PASSWORD \
+            "$pg_image" postgres -c config_file=/etc/postgresql/postgresql.conf \
+            -c listen_addresses=127.0.0.1 -c cron.database_name=postgres -c pg_net.database_name=postgres
+          unset POSTGRES_PASSWORD
+          # Do not run migrations until the final TCP server, not the image's
+          # transient socket-only bootstrap process, is accepting connections.
+          deadline=$((SECONDS + 90))
+          until docker exec "$db" pg_isready -h 127.0.0.1 -U postgres -d postgres >/dev/null 2>&1; do
+            test "$SECONDS" -lt "$deadline"
+            sleep 1
+          done
+          pg() {
+            docker exec -i "$db" sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" exec psql -h 127.0.0.1 -Xq -v ON_ERROR_STOP=1 -U postgres -d postgres "$@"' sh "$@"
+          }
+          # Minimal schema prerequisites, no app DB restoration or linked project.
+          pg <<'SQL'
+          create schema if not exists auth;
+          create schema if not exists extensions;
+          create table if not exists auth.users (id uuid primary key);
+          create table public.agent_threads (id uuid primary key);
+          do $fixture$
+          declare role_name text;
+          begin
+            foreach role_name in array array['anon','authenticated','service_role'] loop
+              if not exists (select 1 from pg_roles where rolname = role_name) then
+                execute format('create role %I nologin', role_name);
+              end if;
+            end loop;
+          end
+          $fixture$;
+          SQL
+          pg < supabase/migrations/20261201150000_background_agent_jobs.sql
+          test "$(pg -Atc "select count(*) from cron.job where jobname = 'black-whole-background-agent-jobs'")" = 1
+          # The receiver joins the database's isolated namespace. No DNS lookup,
+          # external network, host ports, credentials, or model is involved.
+          docker run -d --pull=never --name "$receiver" --network "container:$db" \
+            --read-only --cap-drop ALL --security-opt no-new-privileges --memory 128m \
+            --cpus 1 --pids-limit 32 --user 1000:1000 "$node_image" node -e '
+            const { createServer } = require("node:http");
+            const assert = require("node:assert/strict");
+            const id = "00000000-0000-4000-8000-000000000015";
+            let received = 0;
+            createServer((req, res) => {
+              if (req.method === "GET" && req.url === "/ready") {
+                res.end(String(received));
+                return;
+              }
+              let body = "";
+              req.on("data", (chunk) => { body += chunk; if (body.length > 512) req.destroy(); });
+              req.on("end", () => {
+                assert.equal(req.method, "POST");
+                assert.equal(req.url, "/api/agent-background");
+                assert.match(req.headers["x-agent-job-token"], /^[0-9a-f-]{36}$/);
+                assert.deepEqual(JSON.parse(body), { jobId: id });
+                received++;
+                res.writeHead(204).end();
+              });
+            }).listen(19865, "127.0.0.1");
+            '
+          receipt() {
+            docker exec "$receiver" node -e '
+              fetch("http://127.0.0.1:19865/ready", { signal: AbortSignal.timeout(1500) })
+                .then(async (res) => { if (!res.ok) process.exit(1); console.log(await res.text()); })
+                .catch(() => process.exit(1));
+            '
+          }
+          deadline=$((SECONDS + 20))
+          until test "$(receipt 2>/dev/null)" = 0; do
+            test "$SECONDS" -lt "$deadline"
+            sleep 1
+          done
+          # Test dispatch directly; the full scheduler depends on other app migrations.
+          # Unschedule in this disposable DB before inserting any rows so the timer
+          # cannot race the explicit dispatch or invoke missing fixture tables.
+          pg <<'SQL'
+          select cron.unschedule('black-whole-background-agent-jobs');
+          insert into auth.users (id) values ('00000000-0000-4000-8000-000000000010');
+          insert into public.background_agent_jobs (id, kind, user_id, request_body, worker_origin)
+          values ('00000000-0000-4000-8000-000000000015', 'build',
+            '00000000-0000-4000-8000-000000000010', '{"projectId":"offline-fixture"}',
+            'http://127.0.0.1:19865');
+          select public.dispatch_background_agent_job(j)
+          from public.background_agent_jobs j where j.id = '00000000-0000-4000-8000-000000000015';
+          SQL
+          deadline=$((SECONDS + 25))
+          until test "$(receipt 2>/dev/null)" = 1; do
+            test "$SECONDS" -lt "$deadline"
+            sleep 1
+          done
+          test "$(pg -Atc "select count(*) from public.background_agent_jobs where next_dispatch_at > now()")" = 1
+          echo "Actual repository migration sent one dispatch via pg_net over loopback."
