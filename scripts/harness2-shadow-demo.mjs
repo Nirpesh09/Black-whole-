@@ -2,6 +2,7 @@
 // synthetic fixtures. Neither loop is wired into the production executor.
 // Run with: node scripts/harness2-shadow-demo.mjs
 import assert from "node:assert/strict";
+import { createRetryTrial } from "./harness2-candidate-policy.mjs";
 
 const MAX_ATTEMPTS = 3;
 const passed = (revision, messageDelivered = true) => ({
@@ -23,34 +24,34 @@ const noOutput = { kind: "no-output" };
 
 function verdict(event) {
   if (event.kind !== "attempt" || !event.revision) return "no-artifact";
-  const checks =
-    event.checks?.passed === true && event.checks.revision === event.revision;
-  const preview =
-    event.preview?.passed === true && event.preview.revision === event.revision;
+  const checks = event.checks?.passed === true && event.checks.revision === event.revision;
+  const preview = event.preview?.passed === true && event.preview.revision === event.revision;
   return checks && preview ? "verified" : "verification-needed";
 }
 
-// The policy can only choose from this fixed vocabulary. It cannot modify the
-// verifier, choose a repo, invoke arbitrary tools, or promote a candidate.
-const baseline = () => "stop";
-const candidate = (reason, used) => {
-  if (reason === "no-artifact" && !used.has("handoff")) return "handoff";
-  if (reason === "verification-needed" && !used.has("repair")) return "repair";
-  return "stop";
-};
+// Compare two explicit data files under exactly the same fixed evaluator.
+const baseline = JSON.stringify({
+  version: 1,
+  handoffOnNoArtifact: false,
+  repairOnFailedValidation: false,
+});
+const candidate = JSON.stringify({
+  version: 1,
+  handoffOnNoArtifact: true,
+  repairOnFailedValidation: true,
+});
 
-function replay(scenario, retryPolicy) {
+function replay(scenario, policy) {
   const trace = [];
-  const used = new Set();
+  const nextStep = createRetryTrial(policy);
   let action = "build";
   while (trace.length < MAX_ATTEMPTS) {
     const event = scenario.actions[action] ?? noOutput;
     const outcome = verdict(event);
     trace.push({ action, outcome });
     if (outcome === "verified") return { result: "verified", trace };
-    const next = retryPolicy(outcome, new Set(used));
-    if ((next !== "repair" && next !== "handoff") || used.has(next)) break;
-    used.add(next);
+    const next = nextStep(outcome);
+    if (next === "stop") break;
     action = next;
   }
   return { result: "not-verified", trace };
@@ -113,9 +114,7 @@ function score(policy) {
       assert.ok(trace.filter(({ action }) => action === "handoff").length <= 1);
       assert.ok(trace.filter(({ action }) => action === "repair").length <= 1);
       const correct = Number(result === scenario.expected);
-      const falseVerified = Number(
-        result === "verified" && scenario.expected !== "verified",
-      );
+      const falseVerified = Number(result === "verified" && scenario.expected !== "verified");
       return {
         correct: report.correct + correct,
         falseVerified: report.falseVerified + falseVerified,
