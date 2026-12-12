@@ -4,6 +4,7 @@ import { createServer } from "node:http";
 import { test } from "node:test";
 import { chromium } from "playwright-core";
 import { createPilotBrowserInspector } from "./harness2-browser-inspector.mjs";
+import { createOfflineArtifactAuthority } from "./harness2-offline-artifact.mjs";
 
 const pageHtml = (body) => "<!doctype html><meta charset=utf-8><title>Pilot fixture</title>" + body;
 const form = `<form novalidate><input data-testid="email-input" type="email">
@@ -106,4 +107,75 @@ test("external artifact origin rejects before opening a browser", async () => {
     inspect({ artifactRef: "bad", workloadId: "local-form", environment: "isolated-qa" }),
     /loopback/,
   );
+});
+
+test("Chromium preview evidence cannot verify a newer immutable build", async () => {
+  const authority = createOfflineArtifactAuthority();
+  const capturedForm = (label) =>
+    authority.capture([
+      [
+        "index.html",
+        Buffer.from(
+          pageHtml(form.replace("MUST_TRY_REQUEST", "false") + `<footer>${label}</footer>`),
+        ),
+      ],
+    ]);
+  const earlier = capturedForm("First build");
+  const current = capturedForm("Rebuilt");
+  assert.notEqual(earlier.revision, current.revision);
+
+  const servers = new Map();
+  let browser;
+  try {
+    for (const snapshot of [earlier, current]) {
+      const server = createServer((req, res) => {
+        if (req.method !== "GET" || req.url !== "/") {
+          res.writeHead(404).end();
+          return;
+        }
+        res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+        res.end(snapshot.read("index.html"));
+      });
+      servers.set(snapshot.revision, server);
+      server.listen(0, "127.0.0.1");
+      await once(server, "listening");
+    }
+    browser = await chromium.launch({
+      headless: true,
+      ...(process.env.PILOT_CHROMIUM_PATH
+        ? { executablePath: process.env.PILOT_CHROMIUM_PATH }
+        : {}),
+    });
+    const inspect = createPilotBrowserInspector({
+      browser,
+      resolvePrivateArtifact: async (artifactRef) => ({
+        origin: "http://127.0.0.1:" + servers.get(artifactRef).address().port,
+        claimedVerified: false,
+      }),
+    });
+    const previewReceipt = async (snapshot) => {
+      const result = await inspect({
+        artifactRef: snapshot.revision,
+        workloadId: "local-form",
+        environment: "isolated-qa",
+      });
+      assert.equal(result.claimedVerified, false);
+      assert.equal(result.checks["valid-confirmed"], true);
+      assert.equal(result.checks["no-network-submit"], true);
+      return authority.issue(snapshot, "preview", Object.values(result.checks).every(Boolean));
+    };
+    // The static check is separate from preview and evaluates captured bytes.
+    const file = current.read("index.html").toString("utf8");
+    const check = authority.issue(current, "checks", file.includes("<footer>Rebuilt</footer>"));
+    assert.equal(authority.verify(current, check, await previewReceipt(earlier)), false);
+    assert.equal(authority.verify(current, check, await previewReceipt(current)), true);
+  } finally {
+    try {
+      await browser?.close();
+    } finally {
+      await Promise.all(
+        [...servers.values()].map((server) => new Promise((done) => server.close(done))),
+      );
+    }
+  }
 });
