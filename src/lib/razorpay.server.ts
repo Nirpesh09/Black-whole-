@@ -29,6 +29,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { CREDIT_PACKS, type CreditPackId } from "@/lib/credit-packs";
+import { checkoutPlanAmount } from "@/lib/razorpay-pricing.server";
 
 declare const process: { env: Record<string, string | undefined> };
 
@@ -50,9 +51,10 @@ interface UntypedQueryBuilder {
   limit(n: number): UntypedQueryBuilder;
   maybeSingle(): Promise<{ data: unknown; error: { message: string } | null }>;
   then<TResult1 = { data: unknown; error: { message: string } | null }>(
-    onfulfilled: (
-      value: { data: unknown; error: { message: string } | null },
-    ) => TResult1 | PromiseLike<TResult1>,
+    onfulfilled: (value: {
+      data: unknown;
+      error: { message: string } | null;
+    }) => TResult1 | PromiseLike<TResult1>,
   ): Promise<TResult1>;
 }
 interface UntypedTable {
@@ -90,14 +92,14 @@ export const RAZORPAY_CATALOGUE: Record<
 > = {
   pro: {
     label: "Black Whole Pro",
-    amount: Number(process.env["RAZORPAY_PRICE_PRO"] ?? 79_900), // ₹799
+    amount: checkoutPlanAmount("pro"), // ₹799
     months: 1,
     credits: 300,
     kind: "plan",
   },
   premium: {
     label: "Black Whole Premium",
-    amount: Number(process.env["RAZORPAY_PRICE_PREMIUM"] ?? 149_900), // ₹1,499
+    amount: checkoutPlanAmount("premium"), // ₹1,499
     months: 1,
     credits: 1_000,
     kind: "plan",
@@ -159,8 +161,7 @@ export const RAZORPAY_CATALOGUE: Record<
 /** True when the value is a catalogue target (never trust a client string). */
 export function isCheckoutTarget(value: unknown): value is CheckoutTarget {
   return (
-    typeof value === "string" &&
-    Object.prototype.hasOwnProperty.call(RAZORPAY_CATALOGUE, value)
+    typeof value === "string" && Object.prototype.hasOwnProperty.call(RAZORPAY_CATALOGUE, value)
   );
 }
 
@@ -190,9 +191,7 @@ export function razorpayKeyMode(): "live" | "test" | "unknown" {
  */
 export function razorpayRefusesTestKeys(): boolean {
   const mode = razorpayKeyMode();
-  return (
-    (mode === "test" || mode === "unknown") && process.env.NODE_ENV === "production"
-  );
+  return (mode === "test" || mode === "unknown") && process.env.NODE_ENV === "production";
 }
 
 export function razorpayKeyId(): string | null {
@@ -319,9 +318,7 @@ async function razorpayGet<T>(path: string): Promise<T | null> {
 }
 
 /** Fetch a Razorpay order by id, server-side. Null on any failure. */
-export async function fetchRazorpayOrder(
-  orderId: string,
-): Promise<RazorpayOrderEntity | null> {
+export async function fetchRazorpayOrder(orderId: string): Promise<RazorpayOrderEntity | null> {
   return razorpayGet<RazorpayOrderEntity>(`/orders/${encodeURIComponent(orderId)}`);
 }
 
@@ -333,8 +330,7 @@ export async function fetchRazorpayPayment(
 }
 
 export type VerifiedPayment =
-  | { ok: true; target: CheckoutTarget; amount: number }
-  | { ok: false; reason: string };
+  { ok: true; target: CheckoutTarget; amount: number } | { ok: false; reason: string };
 
 /**
  * Confirm a checkout callback against Razorpay itself: the order must
@@ -588,11 +584,7 @@ export async function fulfilRazorpayPayment(args: {
   return {
     granted: true,
     reason:
-      kind === "normal"
-        ? "credit-pack"
-        : kind === "fable"
-          ? "fable-credit"
-          : `plan:${args.target}`,
+      kind === "normal" ? "credit-pack" : kind === "fable" ? "fable-credit" : `plan:${args.target}`,
   };
 }
 
@@ -627,9 +619,7 @@ export async function retryFailedRazorpayFulfilments(): Promise<{
     }[];
     for (const row of rows) {
       result.retried += 1;
-      const entry = isCheckoutTarget(row.target)
-        ? RAZORPAY_CATALOGUE[row.target]
-        : undefined;
+      const entry = isCheckoutTarget(row.target) ? RAZORPAY_CATALOGUE[row.target] : undefined;
       if (!entry || row.amount_paise !== entry.amount) {
         await adminTables
           .from("payment_reconciliation")

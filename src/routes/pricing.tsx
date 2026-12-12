@@ -10,12 +10,12 @@ const summary =
 const getPublicPrices = createServerFn({ method: "GET" }).handler(async () => {
   try {
     // Return the same two public prices as checkout, never server credentials or payment data.
-    const { RAZORPAY_CATALOGUE } = await import("@/lib/razorpay.server");
+    const { checkoutPlanAmount } = await import("@/lib/razorpay-pricing.server");
     const publicAmount = (amount: number) =>
       Number.isSafeInteger(amount) && amount > 0 ? amount : null;
     return {
-      pro: publicAmount(RAZORPAY_CATALOGUE.pro.amount),
-      premium: publicAmount(RAZORPAY_CATALOGUE.premium.amount),
+      pro: publicAmount(checkoutPlanAmount("pro")),
+      premium: publicAmount(checkoutPlanAmount("premium")),
     };
   } catch {
     return { pro: null, premium: null };
