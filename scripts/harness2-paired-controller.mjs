@@ -25,7 +25,14 @@ function fixedInputs(workload) {
   return Object.freeze({ id, prompt, seedManifest, toolsetManifest, providerManifest });
 }
 
-export async function runPairedPilot({ workloads, limits, executor, inspectArtifact }) {
+// A trusted fixture may supply a deterministic clock. Never expose it to an arm.
+export async function runPairedPilot({
+  workloads,
+  limits,
+  executor,
+  inspectArtifact,
+  now = () => performance.now(),
+}) {
   const cap = validateLimits(limits);
   const expected = new Set(PAIRED_PILOT_WORKLOAD_IDS);
   if (
@@ -51,11 +58,11 @@ export async function runPairedPilot({ workloads, limits, executor, inspectArtif
     // Alternate order to reduce first-run effects in the small pilot.
     const order = index % 2 === 0 ? labels : [...labels].reverse();
     for (const variant of order) {
-      const runStarted = performance.now();
+      const runStarted = now();
       const result = await executor(
         Object.freeze({ variant, workload: input, budget: cap, environment: "isolated-qa" }),
       );
-      const elapsedMs = Math.ceil(performance.now() - runStarted);
+      const elapsedMs = Math.ceil(now() - runStarted);
       const { artifactRef } = result;
       if (
         typeof artifactRef !== "string" ||
@@ -72,6 +79,8 @@ export async function runPairedPilot({ workloads, limits, executor, inspectArtif
         !Number.isSafeInteger(result.totalTokens) ||
         result.totalTokens < 0 ||
         result.totalTokens > cap.totalTokens ||
+        !Number.isSafeInteger(elapsedMs) ||
+        elapsedMs < 0 ||
         elapsedMs > cap.elapsedMs
       ) {
         throw new Error("Executor reported missing usage or exceeded pilot limits");
