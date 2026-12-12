@@ -5,7 +5,17 @@ import { PolicyLayout, Section } from "@/components/global/PolicyLayout";
 export const Route = createFileRoute("/terms")({
   component: TermsPage,
   head: () => ({
-    meta: [{ title: "Terms of Service — Black Whole" }],
+    meta: [
+      { title: "Terms of Service — Black Whole" },
+      {
+        name: "description",
+        content:
+          "The terms for using Black Whole: your account, acceptable use, ownership of AI-generated sites, Free, Pro and Premium plans, one-time billing, and refunds.",
+      },
+      { property: "og:title", content: "Terms of Service — Black Whole" },
+      { property: "og:url", content: "https://blackwhole.online/terms" },
+      { name: "robots", content: "index, follow" },
+    ],
     links: [{ rel: "canonical", href: "https://blackwhole.online/terms" }],
   }),
 });

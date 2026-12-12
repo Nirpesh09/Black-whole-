@@ -29,6 +29,9 @@ function isReservedHost(host: string): boolean {
   return (
     h === APP_HOST ||
     h === `www.${APP_HOST}` ||
+    // The app host is Black Whole itself, never a tenant site: without this
+    // it routed as a tenant and resolved (or 404'd) as a published site.
+    h === `app.${APP_HOST}` ||
     h === "localhost" ||
     h.endsWith(".base44.com") ||
     h.endsWith(".lovable.app") ||
@@ -139,11 +142,110 @@ function json(body: unknown, status = 200): Response {
   });
 }
 
+// ---------------------------------------------------------------------------
+// User-generated sites stay out of the reviewed/indexed corpus (AdSense
+// "Low value content", 2026-12-12 report A1). Every response this handler
+// produces — subdomain, /p/ and /s/ serving, HTML, assets, redirects, the
+// password gate, form endpoints and handler 404s — carries
+// `X-Robots-Tag: noindex, follow`, stamped centrally in handleSiteRequest
+// below so no branch (including an edge-cache hit stored before this
+// header existed) can leak an indexable copy. HTML additionally carries a
+// canonical Link to the site's single subdomain address.
+// ---------------------------------------------------------------------------
+
+export const TENANT_ROBOTS_TAG = "noindex, follow";
+
+/** robots.txt served on tenant hosts: nothing here is crawlable inventory. */
+export const TENANT_ROBOTS_TXT = "User-agent: *\nDisallow: /\n";
+
+/**
+ * The one canonical address for a published site: its claimed subdomain, or
+ * its slug when no subdomain was explicitly claimed. Always the subdomain
+ * form — including for sites with a custom domain, per the product rule
+ * that every published site lives at <name>.blackwhole.online. The inner
+ * path is preserved; the query string is not part of a canonical.
+ */
+export function tenantCanonicalUrl(
+  site: { slug: string; subdomain: string | null },
+  innerPath: string,
+): string {
+  const label = (site.subdomain ?? site.slug).toLowerCase().replace(/[^a-z0-9-]/g, "");
+  const path = innerPath.startsWith("/") ? innerPath : `/${innerPath}`;
+  return `https://${label}.${APP_HOST}${path}`;
+}
+
+/** Inner (site-relative) path of a routed request, for the canonical. */
+export function tenantInnerPath(route: Route, url: URL): string {
+  if (route.kind === "tenant") return route.path;
+  return url.pathname.slice(route.base.length - 1) || "/";
+}
+
+/** Canonical Link header value for tenant HTML serving. */
+export function tenantCanonicalLink(
+  site: { slug: string; subdomain: string | null },
+  route: Route,
+  url: URL,
+): string {
+  return `<${tenantCanonicalUrl(site, tenantInnerPath(route, url))}>; rel="canonical"`;
+}
+
+/**
+ * Tenant hosts must not serve the apex robots.txt/ads.txt (every user
+ * subdomain otherwise claims the apex crawl rules and ad-seller identity),
+ * and a user site file with either name must not win either. Returns the
+ * interception response, or null when this is not a tenant meta file.
+ * Apex/app hosts are unaffected: route is null or a /p//s/ path there.
+ */
+export function tenantMetaFileResponse(route: Route, method: string): Response | null {
+  if (route.kind !== "tenant") return null;
+  if (method !== "GET" && method !== "HEAD") return null;
+  if (route.path === "/robots.txt") {
+    return new Response(TENANT_ROBOTS_TXT, {
+      status: 200,
+      headers: {
+        "content-type": "text/plain; charset=utf-8",
+        "cache-control": "public, max-age=3600",
+      },
+    });
+  }
+  if (route.path === "/ads.txt") {
+    // No ad-seller declaration on a tenant host: empty, not the apex record.
+    return new Response("", {
+      status: 200,
+      headers: {
+        "content-type": "text/plain; charset=utf-8",
+        "cache-control": "public, max-age=3600",
+      },
+    });
+  }
+  return null;
+}
+
 /**
  * Returns a Response when this request is a published site, or null when the
  * app should handle it. Never throws: a broken site must not break the app.
+ *
+ * Every non-null response is stamped `X-Robots-Tag: noindex, follow` here,
+ * after the inner handler returns. Stamping centrally (rather than per
+ * branch) covers redirects, gates, 404s and assets, and re-stamps
+ * edge-cache hits — the cache key is the full request URL including host,
+ * so a stored copy can never be served under a different host, but a copy
+ * stored before this header existed would otherwise stay indexable for
+ * its TTL (60 s HTML, 3600 s assets).
  */
 export async function handleSiteRequest(request: Request): Promise<Response | null> {
+  const response = await handleSiteRequestInner(request);
+  if (!response) return null;
+  const headers = new Headers(response.headers);
+  headers.set("x-robots-tag", TENANT_ROBOTS_TAG);
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+}
+
+async function handleSiteRequestInner(request: Request): Promise<Response | null> {
   const url = new URL(request.url);
   const host = (
     request.headers.get("x-bw-site-host") ??
@@ -152,6 +254,13 @@ export async function handleSiteRequest(request: Request): Promise<Response | nu
   ).toLowerCase();
   const route = routeFor(url, host);
   if (!route) return null;
+
+  // Tenant robots.txt/ads.txt interception, before the edge cache and the
+  // database: it must win over a user site file with either name, over a
+  // cached copy of one, and over the apex static files, and it holds even
+  // for a tenant host that resolves to no site.
+  const metaFile = tenantMetaFileResponse(route, request.method);
+  if (metaFile) return metaFile;
 
   // Bare slug root without a trailing slash — no site data is needed to
   // answer this, so redirect BEFORE the database lookup. The old code did
@@ -322,7 +431,10 @@ export async function handleSiteRequest(request: Request): Promise<Response | nu
           filePath: indexPath,
           files: site.files,
         });
-        return html(body, 200, { "cache-control": "no-store" });
+        return html(body, 200, {
+          "cache-control": "no-store",
+          link: tenantCanonicalLink(site, route, url),
+        });
       }
       const notFound = pickFile(site.files, "/404.html");
       if (notFound) {
@@ -377,15 +489,18 @@ export async function handleSiteRequest(request: Request): Promise<Response | nu
 
     const seoHeaders: Record<string, string> = {
       "cache-control": site.access === "password" ? "no-store" : "public, max-age=60",
+      // Canonical to the single subdomain address, always — claimed
+      // subdomain or slug fallback, tenant host, /p/ and /s/ alike — so
+      // the three addresses never read as three indexable copies. The
+      // noindex X-Robots-Tag is stamped centrally in handleSiteRequest.
+      // This header is baked into the edge-cached copy, which is safe:
+      // the cache key is the full request URL including host, and the
+      // canonical depends only on the site + inner path, not the host
+      // the request arrived on.
+      link: tenantCanonicalLink(site, route, url),
     };
-    if (site.access === "unlisted") seoHeaders["x-robots-tag"] = "noindex, follow";
-
-    // Real addresses get a canonical so search engines never credit the /s/ copy.
     if (route.kind === "tenant") {
       seoHeaders["x-bw-address"] = "subdomain";
-    } else if (site.subdomain) {
-      seoHeaders["link"] =
-        `<https://${site.subdomain}.${APP_HOST}${url.pathname.slice(base.length - 1)}>; rel="canonical"`;
     }
 
     // A missing extension on an asset path is a 404, not the homepage.

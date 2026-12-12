@@ -57,8 +57,9 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
       { title: "Dashboard — Black Whole" },
       { name: "description", content: "What do you want to build?" },
       { property: "og:title", content: "Dashboard — Black Whole" },
-      { name: "robots", content: "noindex" },
+      { name: "robots", content: "noindex, follow" },
     ],
+    links: [{ rel: "canonical", href: "https://blackwhole.online/dashboard" }],
   }),
   component: DashboardHome,
 });

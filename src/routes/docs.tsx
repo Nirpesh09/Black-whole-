@@ -11,6 +11,7 @@ export const Route = createFileRoute("/docs")({
         name: "description",
         content: "Product guides for building, reviewing, securing, and publishing with Black Whole.",
       },
+      { name: "robots", content: "index, follow" },
     ],
     // No canonical here: this is the layout for all /docs/* routes, so a
     // canonical on it would be emitted on every child page and tell Google that

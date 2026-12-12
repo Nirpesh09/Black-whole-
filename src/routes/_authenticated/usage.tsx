@@ -11,6 +11,10 @@ import { useAuth } from "@/hooks/use-auth";
 import { useMe } from "@/hooks/use-me";
 
 export const Route = createFileRoute("/_authenticated/usage")({
+  head: () => ({
+    meta: [{ title: "Usage — Black Whole" }, { name: "robots", content: "noindex, follow" },],
+    links: [{ rel: "canonical", href: "https://blackwhole.online/usage" }],
+  }),
   component: UsagePage,
 });
 

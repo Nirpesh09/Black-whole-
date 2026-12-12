@@ -188,6 +188,16 @@ function AboutPage() {
             We aim to reply to every message within two business days.
           </p>
         </Section>
+        <nav aria-label="Site" className="mt-12 flex flex-wrap gap-x-5 gap-y-2 border-t border-[#F0EDE8] pt-6 text-sm">
+          <Link to="/pricing" className="text-[#78716C] hover:text-[#1C1917]">Pricing</Link>
+          <Link to="/features" className="text-[#78716C] hover:text-[#1C1917]">Features</Link>
+          <Link to="/how-it-works" className="text-[#78716C] hover:text-[#1C1917]">How it works</Link>
+          <Link to="/use-cases" className="text-[#78716C] hover:text-[#1C1917]">Use cases</Link>
+          <Link to="/faq" className="text-[#78716C] hover:text-[#1C1917]">FAQ</Link>
+          <Link to="/docs" className="text-[#78716C] hover:text-[#1C1917]">Docs</Link>
+          <Link to="/blog" className="text-[#78716C] hover:text-[#1C1917]">Blog</Link>
+          <Link to="/contact" className="text-[#78716C] hover:text-[#1C1917]">Contact</Link>
+        </nav>
       </main>
     </div>
   );

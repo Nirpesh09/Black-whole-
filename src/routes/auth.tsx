@@ -31,8 +31,9 @@ export const Route = createFileRoute("/auth")({
         property: "og:description",
         content: "Describe an idea. Watch it become a real, published website.",
       },
+      { name: "robots", content: "noindex, follow" },
     ],
-    links: [{ rel: "canonical", href: "https://app.blackwhole.online/auth" }],
+    links: [{ rel: "canonical", href: "https://blackwhole.online/auth" }],
   }),
   component: AuthPage,
 });

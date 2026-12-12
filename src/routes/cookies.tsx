@@ -6,7 +6,17 @@ import { openCookieSettings } from "@/components/ads/CookieBanner";
 export const Route = createFileRoute("/cookies")({
   component: CookiesPage,
   head: () => ({
-    meta: [{ title: "Cookie Policy — Black Whole" }],
+    meta: [
+      { title: "Cookie Policy — Black Whole" },
+      {
+        name: "description",
+        content:
+          "Which cookies and local storage Black Whole uses — necessary, analytics and advertising — what each one does, and how to change or withdraw your consent.",
+      },
+      { property: "og:title", content: "Cookie Policy — Black Whole" },
+      { property: "og:url", content: "https://blackwhole.online/cookies" },
+      { name: "robots", content: "index, follow" },
+    ],
     links: [{ rel: "canonical", href: "https://blackwhole.online/cookies" }],
   }),
 });

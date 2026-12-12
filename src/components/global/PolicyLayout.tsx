@@ -27,6 +27,16 @@ export function PolicyLayout({
         <p className="mt-2 text-xs text-zinc-500">Last updated: {LAST_UPDATED}</p>
         <article className="mt-10 space-y-8 text-sm leading-relaxed">{children}</article>
         <footer className="mt-16 border-t border-white/10 pt-6 text-xs text-zinc-500">
+          <nav aria-label="Site" className="mb-4 flex flex-wrap gap-x-5 gap-y-2 text-sm">
+            <a href="/pricing" className="text-zinc-400 transition hover:text-zinc-200">Pricing</a>
+            <a href="/features" className="text-zinc-400 transition hover:text-zinc-200">Features</a>
+            <a href="/how-it-works" className="text-zinc-400 transition hover:text-zinc-200">How it works</a>
+            <a href="/use-cases" className="text-zinc-400 transition hover:text-zinc-200">Use cases</a>
+            <a href="/faq" className="text-zinc-400 transition hover:text-zinc-200">FAQ</a>
+            <a href="/privacy" className="text-zinc-400 transition hover:text-zinc-200">Privacy</a>
+            <a href="/terms" className="text-zinc-400 transition hover:text-zinc-200">Terms</a>
+            <a href="/cookies" className="text-zinc-400 transition hover:text-zinc-200">Cookies</a>
+          </nav>
           Questions about this page? Contact us at{" "}
           <a
             href="mailto:hello@blackwhole.online"

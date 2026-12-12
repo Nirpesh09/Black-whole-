@@ -4,6 +4,8 @@ import { ArrowLeft, ArrowRight, Clock } from "lucide-react";
 import { PageShell, Section, P } from "@/components/site/PageShell";
 import { getPost, getAdjacent, isIndexablePost } from "@/lib/blog-posts";
 import { AdUnit } from "@/components/ads/AdUnit";
+import { adSenseLoaderHeadScripts } from "@/lib/adsense";
+import { AD_PROVIDER } from "@/lib/ad-network";
 
 export const Route = createFileRoute("/blog/$slug")({
   loader: ({ params }) => {
@@ -41,6 +43,12 @@ export const Route = createFileRoute("/blog/$slug")({
         { name: "robots", content: isIndexablePost(loaderData) ? "index, follow" : "noindex, follow" },
       ],
       links: [{ rel: "canonical", href: url }],
+      // AdSense loader in SSR HTML on monetised posts only (same
+      // isIndexablePost gate as the AdUnit below), regardless of consent,
+      // so a reviewer can see ad code without granting consent. Units and
+      // adsbygoogle.push() stay consent-gated in AdUnit; thin/noindexed
+      // posts and non-AdSense providers get no loader.
+      scripts: adSenseLoaderHeadScripts(isIndexablePost(loaderData) && AD_PROVIDER === "adsense"),
     };
   },
   notFoundComponent: PostNotFound,

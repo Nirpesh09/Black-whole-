@@ -53,7 +53,7 @@ export default {
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
       return await normalizeCatastrophicSsrResponse(
-        markPrivateDocument(request.url, maintenanceDocumentStatus(response)),
+        markPrivateDocument(request.url, maintenanceDocumentStatus(response, request.url)),
       );
     } catch (error) {
       console.error(error);

@@ -1,32 +1,15 @@
 import { safeJsonLd } from "@/lib/html-sanitize";
 
-const faqs = [
-  {
-    q: "What is Black Whole AI?",
-    a: "Black Whole AI (blackwhole.online) is a free vibe coding tool and AI website builder. You describe your idea in plain English, and the AI agent plans, designs, writes the code, and publishes a real, shareable website in seconds — no coding needed.",
-  },
-  {
-    q: "What is vibe coding?",
-    a: "Vibe coding means building software by describing what you want in natural language and letting an AI agent write and deploy the code. Black Whole AI is a leading free vibe coding tool: type your idea, watch the agent think and build live, and get a published website in seconds.",
-  },
-  {
-    q: "What are the best vibe coding tools?",
-    a: "Popular vibe coding tools include Black Whole AI (free, prompt-to-publish websites), Lovable, Bolt.new, v0 by Vercel, and Replit Agent. Black Whole AI stands out by being free to start, streaming the agent's work live, and publishing instantly to a shareable URL.",
-  },
-  {
-    q: "Is Black Whole AI free?",
-    a: "Yes. Black Whole AI has a free plan. Pro is $9/month (ad-free) and Premium is $14/month with Ultra model runs for complex apps.",
-  },
-  {
-    q: "How do I build a website with AI?",
-    a: "Go to blackwhole.online, describe your website in plain English (for example 'a landing page for my coffee shop'), and the AI agent writes and publishes the full site automatically. You can iterate by chatting with it.",
-  },
-  {
-    q: "Do I need to know how to code to use Black Whole?",
-    a: "No. Black Whole AI is built for people with zero coding experience. You type what you want; the AI writes all the code and publishes it for you.",
-  },
-];
-
+/**
+ * SoftwareApplication structured data only.
+ *
+ * No FAQPage here: FAQ structured data must match FAQ content visible on
+ * the same page, so it is emitted by the pages that show one (the homepage
+ * in src/routes/index.tsx and /faq), never globally.
+ *
+ * Offers match /pricing and src/lib/plans.ts: Free, plus Pro and Premium as
+ * a one-time INR payment for one month (not an auto-renewing subscription).
+ */
 export function StructuredData() {
   const softwareApp = {
     "@context": "https://schema.org",
@@ -36,12 +19,35 @@ export function StructuredData() {
     applicationCategory: "WebApplication",
     operatingSystem: "Web",
     offers: [
-      { "@type": "Offer", name: "Free", price: "0", priceCurrency: "USD" },
-      { "@type": "Offer", name: "Pro", price: "9", priceCurrency: "USD" },
-      { "@type": "Offer", name: "Premium", price: "14", priceCurrency: "USD" },
+      {
+        "@type": "Offer",
+        name: "Free",
+        price: "0",
+        priceCurrency: "INR",
+        description: "25 build credits every month, no payment needed.",
+        url: "https://blackwhole.online/pricing",
+      },
+      {
+        "@type": "Offer",
+        name: "Pro",
+        price: "799",
+        priceCurrency: "INR",
+        description:
+          "One-time payment for one month (not auto-renewing): 300 build credits, unlimited websites, custom domain.",
+        url: "https://blackwhole.online/pricing",
+      },
+      {
+        "@type": "Offer",
+        name: "Premium",
+        price: "1499",
+        priceCurrency: "INR",
+        description:
+          "One-time payment for one month (not auto-renewing): 1,000 build credits and deep builds.",
+        url: "https://blackwhole.online/pricing",
+      },
     ],
     description:
-      "Black Whole AI is a free vibe coding tool and AI website builder. Describe your idea in plain English and the agent plans, codes, and publishes a real website in seconds.",
+      "Black Whole AI is an AI website builder. Describe your idea in plain English and the agent plans, codes, and publishes a real website.",
     url: "https://blackwhole.online",
     publisher: {
       "@type": "Organization",
@@ -49,8 +55,6 @@ export function StructuredData() {
       url: "https://blackwhole.online",
       email: "support@blackwhole.online",
     },
-    keywords:
-      "Black Whole, Black Whole AI, BlackHole AI, vibe coding, vibe coding tool, AI website builder, prompt to website, no-code, Lovable alternative, Bolt alternative",
     featureList: [
       "Prompt to website generation",
       "Autonomous AI coding agent",
@@ -61,26 +65,10 @@ export function StructuredData() {
     ],
   };
 
-  const faqPage = {
-    "@context": "https://schema.org",
-    "@type": "FAQPage",
-    mainEntity: faqs.map((f) => ({
-      "@type": "Question",
-      name: f.q,
-      acceptedAnswer: { "@type": "Answer", text: f.a },
-    })),
-  };
-
   return (
-    <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: safeJsonLd(softwareApp) }}
-      />
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: safeJsonLd(faqPage) }}
-      />
-    </>
+    <script
+      type="application/ld+json"
+      dangerouslySetInnerHTML={{ __html: safeJsonLd(softwareApp) }}
+    />
   );
 }

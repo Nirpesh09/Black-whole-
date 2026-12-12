@@ -21,6 +21,7 @@ export const Route = createFileRoute("/faq")({
       { property: "og:url", content: "https://blackwhole.online/faq" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
+      { name: "robots", content: "index, follow" },
     ],
     links: [{ rel: "canonical", href: "https://blackwhole.online/faq" }],
     scripts: [

@@ -19,6 +19,7 @@ export const Route = createFileRoute("/animations")({
         content: `Browse ${ANIMATION_COUNT}+ ready-to-use CSS animation templates: entrances, hovers, loaders, text effects and more. Copy a class, paste it anywhere.`,
       },
       { property: "og:title", content: "Animation Templates — Black Whole" },
+      { name: "robots", content: "noindex, follow" },
     ],
     links: [{ rel: "canonical", href: "https://blackwhole.online/animations" }],
   }),

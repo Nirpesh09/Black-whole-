@@ -29,12 +29,19 @@ export const Route = createFileRoute("/p/$slug")({
   // Slice 3 — serve the site's OWN title/description/og:image to
   // crawlers and link previews. The generic Black Whole text is only
   // a fallback when the site itself has no head of its own.
-  head: ({ loaderData }) => {
+  head: ({ loaderData, params }) => {
     const seo = loaderData?.seo;
     const title = seo?.title ?? (loaderData?.name ? `${loaderData.name} — Black Whole` : "Black Whole Site");
     const description =
       seo?.description ?? `${loaderData?.name ?? "A site"} built and published with Black Whole.`;
+    // The site's one canonical address is its subdomain; this /p/ wrapper
+    // is never the indexable copy (user-generated content stays out of the
+    // reviewed corpus — AdSense report 2026-12-12, A1).
+    const canonicalSlug = (params?.slug ?? "").toLowerCase().replace(/[^a-z0-9-]/g, "");
     return {
+      links: canonicalSlug
+        ? [{ rel: "canonical", href: `https://${canonicalSlug}.blackwhole.online/` }]
+        : [],
       meta: [
         { title },
         { name: "description", content: description },
@@ -42,10 +49,10 @@ export const Route = createFileRoute("/p/$slug")({
         { property: "og:description", content: description },
         { property: "og:type", content: "website" },
         // A published site is rendered inside a sandboxed iframe, so this URL is
-        // only a wrapper with no indexable text. Missing slugs used to answer 200
-        // with a "site not found" shell, which is a soft 404 and reads as thin
-        // content. Index real sites, keep the empty shells out of the index.
-        { name: "robots", content: loaderData ? "index, follow" : "noindex, follow" },
+        // only a wrapper with no indexable text, and the site behind it is
+        // user-generated content. Always noindex (real site or empty shell);
+        // the canonical above points at the subdomain address.
+        { name: "robots", content: "noindex, follow" },
         ...(seo?.ogImage
           ? [
               { property: "og:image", content: seo.ogImage },

@@ -29,7 +29,10 @@ export const Route = createFileRoute("/_authenticated/settings")({
           : undefined,
     };
   },
-  head: () => ({ meta: [{ title: "Settings — Black Whole" }] }),
+  head: () => ({
+    meta: [{ title: "Settings — Black Whole" }, { name: "robots", content: "noindex, follow" },],
+    links: [{ rel: "canonical", href: "https://blackwhole.online/settings" }],
+  }),
   component: SettingsPage,
 });
 

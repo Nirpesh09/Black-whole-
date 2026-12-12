@@ -1,4 +1,3 @@
-import { StructuredData } from "@/components/StructuredData";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outlet,
@@ -33,6 +32,7 @@ import {
   acceptBypassFromUrl,
   hasMaintenanceBypass,
   isMaintenanceActive,
+  isMaintenanceExemptPath,
 } from "@/lib/maintenance";
 import { LoadingScreen } from "@/components/brand/LoadingScreen";
 import { RouteLoadingOverlay } from "@/components/brand/RouteLoadingOverlay";
@@ -82,25 +82,79 @@ function ErrorComponent({ error, reset }: { error: unknown; reset: () => void })
   );
 }
 
+
+// Public editorial/marketing routes that may carry the AdSense ownership
+// meta. Everything else (app, auth, utility, user content, errors, 404)
+// must not: AdSense reviews the whole site, and login/app/error screens
+// are not publisher content. Root head() receives the full match list
+// (AssetFnContextOptions.matches), so this is decided from the deepest
+// matched route id — an unmatched URL matches only the root, which is
+// deliberately absent from this set, so 404s get no AdSense meta either.
+const PUBLIC_CONTENT_ROUTE_IDS = new Set([
+  "/",
+  "/about",
+  "/adsense-policy",
+  "/blog/",
+  "/blog/$slug",
+  "/contact",
+  "/cookies",
+  "/docs",
+  "/docs/",
+  "/editorial",
+  "/examples",
+  "/faq",
+  "/features",
+  "/guides/",
+  "/guides/how-to-build-a-website-with-ai",
+  "/guides/vibe-coding-tools",
+  "/how-it-works",
+  "/models",
+  "/os",
+  "/pricing",
+  "/privacy",
+  "/refunds",
+  "/terms",
+  "/use-cases",
+]);
+
+function isPublicContentRoute(routeId: string): boolean {
+  // Docs children are public content except the /docs/api-keys redirect stub.
+  if (routeId.startsWith("/docs/")) return routeId !== "/docs/api-keys";
+  return PUBLIC_CONTENT_ROUTE_IDS.has(routeId);
+}
+
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   headers: () => maintenanceDocumentHeaders(),
-  head: () => ({
+  head: ({ matches }) => {
+    const deepest = matches[matches.length - 1];
+    const isNotFound =
+      matches.length <= 1 || matches.some((m) => m._notFound || m.status === "notFound");
+    const isError = matches.some((m) => m.status === "error");
+    const showAdsenseMeta =
+      !isNotFound && !isError && !!deepest && isPublicContentRoute(deepest.routeId);
+    return {
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Black Whole AI — Superagent with a Real Computer" },
+      {
+        title: isNotFound
+          ? "Page not found — Black Whole"
+          : isError
+            ? "Something went wrong — Black Whole"
+            : "Black Whole AI — Superagent with a Real Computer",
+      },
       {
         name: "description",
         content:
           "Beyond vibe coding: one superagent, a real computer, anything you describe. Black Whole builds websites, games and apps from plain words — free to start.",
       },
-      {
-        name: "keywords",
-        content:
-          "Black Whole, Black Whole AI, AI superagent, superagent with real computer, AI computer agent, beyond vibe coding, AI website builder, build website with AI, AI game builder, AI game creator, make games with AI, AI app builder, prompt to website, no-code website builder, Lovable alternative, Bolt alternative, v0 alternative",
-      },
       { name: "author", content: "Black Whole" },
-      { name: "robots", content: "index, follow" },
+      // Default is noindex: app/auth/utility/user routes inherit this and
+      // stay out of the index. Public content routes opt in explicitly
+      // with their own "index, follow" (deepest match wins in head
+      // de-duplication), so a new route can never become indexable by
+      // forgetting to set robots.
+      { name: "robots", content: "noindex, follow" },
       { name: "theme-color", content: "#000000" },
       { httpEquiv: "X-Content-Type-Options", content: "nosniff" },
       { httpEquiv: "Referrer-Policy", content: "strict-origin-when-cross-origin" },
@@ -118,7 +172,6 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { property: "og:locale", content: "en_US" },
       // Twitter / X
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:site", content: "@warpai" },
       { name: "twitter:title", content: "Black Whole AI — Superagent with a Real Computer" },
       { name: "twitter:description", content: "One superagent with a real computer — websites, games and apps from plain words." },
       // Mobile / PWA
@@ -132,10 +185,16 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       // server-rendered HTML (not injected after hydration), otherwise the
       // AdSense crawler cannot see the tag and reports "We couldn't verify
       // your site" / "AdSense code not found" on every check. It is now
-      // the only AdSense tag on the page before consent: the loader script
-      // itself loads only after ad consent (see the AdSense effect below),
-      // so no ad request is made to Google before the visitor chooses.
-      { name: "google-adsense-account", content: "ca-pub-3649936420461243" },
+      // the AdSense tag on public content pages before consent. On
+      // monetised blog posts the loader script is also in the served HTML
+      // (blog.$slug head) so a reviewer can see ad code without consenting;
+      // ad units and the adsbygoogle push remain consent-gated. Consent
+      // Mode defaults stay DENIED until the banner choice.
+      // Only on public content routes (see PUBLIC_CONTENT_ROUTE_IDS):
+      // never on app, login, utility, user-content or error/404 pages.
+      ...(showAdsenseMeta
+        ? [{ name: "google-adsense-account", content: "ca-pub-3649936420461243" }]
+        : []),
     ],
     links: [
       { rel: "stylesheet", href: appCss },
@@ -161,15 +220,13 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         // before; behaviour is unchanged.
         children: `try{var v=null;try{v=localStorage.getItem('bw.theme')}catch(e){}var w=v==='white';if(location.pathname.indexOf('/agent')!==0){var d=document.documentElement;d.dataset.bwTheme=w?'white':'black';d.classList.toggle('dark',!w);d.style.colorScheme=w?'light':'dark';}}catch(e){};window.dataLayer=window.dataLayer||[];window.gtag=window.gtag||function(){window.dataLayer.push(arguments)};window.gtag('consent','default',{ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied',analytics_storage:'denied'});`,
       },
-      // NOTE: the AdSense loader script is deliberately NOT in this head
-      // list anymore. It used to load unconditionally on every page view,
-      // which sent a request to Google before the visitor had consented
-      // to advertising. It now loads only after ad consent, from the
-      // consent-gated effect below; Consent Mode v2 defaults (above) stay
-      // DENIED until the banner choice, and the google-adsense-account
-      // meta tag above remains as the crawler-visible verification signal.
-      // If AdSense ever reports "code not found" again, re-check that the
-      // meta tag is present rather than re-adding the unconditional script.
+      // NOTE: the AdSense loader script is deliberately NOT in this root
+      // head list. It used to load unconditionally on every page view.
+      // Now it is in served HTML only on monetised (indexable) blog posts
+      // via blog.$slug head scripts, so an AdSense reviewer can see ad
+      // code without granting consent; units/push stay consent-gated and
+      // Consent Mode v2 defaults (above) stay DENIED until banner choice.
+      // Do not re-add the unconditional script here.
       {
         type: "application/ld+json",
         children: JSON.stringify({
@@ -203,10 +260,35 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
                 "Live preview and one-click publishing",
                 "Bring your own AI model or use the free tier",
               ],
+              // Matches /pricing and src/lib/plans.ts: paid plans are a
+              // one-time INR payment for one month, not a subscription.
               offers: [
-                { "@type": "Offer", name: "Free", price: "0", priceCurrency: "USD" },
-                { "@type": "Offer", name: "Pro", price: "9", priceCurrency: "USD" },
-                { "@type": "Offer", name: "Premium", price: "14", priceCurrency: "USD" },
+                {
+                  "@type": "Offer",
+                  name: "Free",
+                  price: "0",
+                  priceCurrency: "INR",
+                  description: "25 build credits every month, no payment needed.",
+                  url: "https://blackwhole.online/pricing",
+                },
+                {
+                  "@type": "Offer",
+                  name: "Pro",
+                  price: "799",
+                  priceCurrency: "INR",
+                  description:
+                    "One-time payment for one month (not auto-renewing): 300 build credits, unlimited websites, custom domain.",
+                  url: "https://blackwhole.online/pricing",
+                },
+                {
+                  "@type": "Offer",
+                  name: "Premium",
+                  price: "1499",
+                  priceCurrency: "INR",
+                  description:
+                    "One-time payment for one month (not auto-renewing): 1,000 build credits and deep builds.",
+                  url: "https://blackwhole.online/pricing",
+                },
               ],
               // NOTE: no aggregateRating. The previous fabricated 4.8/247
               // rating violates Google's structured-data guidelines
@@ -234,7 +316,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         }).replace(/</g, "\\u003c"),
       },
     ],
-  }),
+    };
+  },
   shellComponent: RootShell,
   component: RootComponent,
   notFoundComponent: NotFoundComponent,
@@ -381,7 +464,11 @@ function RootComponent() {
   // verified by the server (/api/maintenance/verify), never in the browser, so
   // a link cannot be forged or extended by editing the URL.
   const accessGranted = useMaintenanceAccess();
-  const gated = isMaintenanceActive() && !hasMaintenanceBypass() && !accessGranted;
+  const gated =
+    isMaintenanceActive() &&
+    !isMaintenanceExemptPath(pathname) &&
+    !hasMaintenanceBypass() &&
+    !accessGranted;
   if (gated) {
     return <ShutdownPage />;
   }

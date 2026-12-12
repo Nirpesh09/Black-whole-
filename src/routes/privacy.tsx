@@ -5,7 +5,17 @@ import { PolicyLayout, Section } from "@/components/global/PolicyLayout";
 export const Route = createFileRoute("/privacy")({
   component: PrivacyPage,
   head: () => ({
-    meta: [{ title: "Privacy Policy — Black Whole" }],
+    meta: [
+      { title: "Privacy Policy — Black Whole" },
+      {
+        name: "description",
+        content:
+          "How Black Whole collects, uses and shares personal data: account, content, usage and payment data, AI processing, cookies, and the rights you have over your information.",
+      },
+      { property: "og:title", content: "Privacy Policy — Black Whole" },
+      { property: "og:url", content: "https://blackwhole.online/privacy" },
+      { name: "robots", content: "index, follow" },
+    ],
     links: [{ rel: "canonical", href: "https://blackwhole.online/privacy" }],
   }),
 });

@@ -177,6 +177,85 @@ export function isMaintenanceActive(): boolean {
   return isMaintenanceActiveAt(Date.now());
 }
 
+// ---------------------------------------------------------------------------
+// Public content routes are exempt from the maintenance 503.
+//
+// The weekly window (Wed 00:00–06:00 IST) lands in prime review hours, and
+// a crawler/reviewer hitting a 503 on the homepage, blog or docs reads the
+// site as "not ready" (AdSense report 2026-12-12, A3/C2). Marketing,
+// editorial, docs and trust pages therefore serve normally during the
+// window; the app, auth, API and tenant/user-site paths keep the gate.
+//
+// This predicate is the seam: callers that know the pathname pass it in —
+// the root route's gate check, maintenanceDocumentHeaders and
+// maintenanceDocumentStatus (src/lib/maintenance-response.ts, wired from
+// src/server.ts with request.url). Exact matches only, plus the blog/docs/
+// guides children, so lookalikes such as /models/dashboard (an app page)
+// stay gated.
+// ---------------------------------------------------------------------------
+
+const MAINTENANCE_EXEMPT_EXACT = new Set([
+  "/",
+  "/pricing",
+  "/features",
+  "/how-it-works",
+  "/use-cases",
+  "/about",
+  "/blog",
+  "/docs",
+  "/guides",
+  "/faq",
+  "/examples",
+  "/contact",
+  "/editorial",
+  "/privacy",
+  "/terms",
+  "/refunds",
+  "/cookies",
+  "/adsense-policy",
+  "/templates",
+  "/models",
+  "/os",
+  "/changelog",
+  "/help",
+  "/animations",
+  "/sitemap.xml",
+  "/robots.txt",
+  "/ads.txt",
+]);
+
+const MAINTENANCE_EXEMPT_PREFIXES = ["/blog/", "/docs/", "/guides/"];
+
+/**
+ * True when a public content path serves normally during a maintenance
+ * window. Accepts a pathname or a full URL; query/hash and a trailing
+ * slash do not change the answer.
+ */
+export function isMaintenanceExemptPath(pathnameOrUrl: string): boolean {
+  let path = pathnameOrUrl;
+  if (/^https?:\/\//i.test(path)) {
+    try {
+      path = new URL(path).pathname;
+    } catch {
+      return false;
+    }
+  } else {
+    path = path.split(/[?#]/)[0];
+  }
+  path = path.toLowerCase();
+  if (path.length > 1 && path.endsWith("/")) path = path.slice(0, -1);
+  if (MAINTENANCE_EXEMPT_EXACT.has(path)) return true;
+  return MAINTENANCE_EXEMPT_PREFIXES.some((prefix) => path.startsWith(prefix));
+}
+
+/** Gate test for one path: active window and not a public content route. */
+export function isMaintenanceActiveForPath(
+  pathnameOrUrl: string,
+  nowMs: number = Date.now(),
+): boolean {
+  return isMaintenanceActiveAt(nowMs) && !isMaintenanceExemptPath(pathnameOrUrl);
+}
+
 /** Milliseconds left in the active window (0 when none is running). */
 export function maintenanceRemainingMs(nowMs: number = Date.now()): number {
   const active = activeWindowAt(nowMs);

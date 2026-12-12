@@ -32,6 +32,7 @@ export const Route = createFileRoute("/pricing")({
       { property: "og:description", content: summary },
       { property: "og:type", content: "website" },
       { property: "og:url", content: PAGE_URL },
+      { name: "robots", content: "index, follow" },
     ],
     links: [{ rel: "canonical", href: PAGE_URL }],
   }),

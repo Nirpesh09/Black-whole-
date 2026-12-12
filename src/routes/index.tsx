@@ -13,7 +13,16 @@ export const Route = createFileRoute("/")({
   component: HomePage,
   head: () => ({
     links: [{ rel: "canonical", href: `${SITE_URL}/` }],
-    meta: [{ property: "og:url", content: `${SITE_URL}/` }],
+    meta: [
+      { title: "Black Whole AI — Superagent with a Real Computer" },
+      {
+        name: "description",
+        content:
+          "Describe a website, game or app in plain words and Black Whole's agent plans, builds, verifies and publishes it for you. Free to start, no coding needed, and the files are yours.",
+      },
+      { property: "og:url", content: `${SITE_URL}/` },
+      { name: "robots", content: "index, follow" },
+    ],
     scripts: [
       {
         // FAQPage structured data: the homepage FAQ is real visible content,
@@ -205,6 +214,11 @@ function HomePage() {
         <footer>
           <span>© {new Date().getFullYear()} Black Whole · support@blackwhole.online</span>
           <nav aria-label="Resources" style={{ display: "flex", gap: 24, flexWrap: "wrap" }}>
+            <Link to="/pricing">Pricing</Link>
+            <Link to="/features">Features</Link>
+            <Link to="/how-it-works">How it works</Link>
+            <Link to="/use-cases">Use cases</Link>
+            <Link to="/faq">FAQ</Link>
             <Link to="/examples">Worked examples</Link>
             <Link to="/guides">Guides</Link>
             <Link to="/docs">Docs</Link>

@@ -17,6 +17,7 @@ export const Route = createFileRoute("/adsense-policy")({
       },
       { property: "og:type", content: "article" },
       { name: "twitter:card", content: "summary_large_image" },
+      { name: "robots", content: "index, follow" },
     ],
     links: [{ rel: "canonical", href: "https://blackwhole.online/adsense-policy" }],
   }),
@@ -153,6 +154,11 @@ function AdsensePolicy() {
       </div>
 
       <div className="mt-12 flex flex-wrap gap-4 text-sm">
+        <Link to="/pricing" className="text-primary hover:underline">Pricing</Link>
+        <Link to="/features" className="text-primary hover:underline">Features</Link>
+        <Link to="/how-it-works" className="text-primary hover:underline">How it works</Link>
+        <Link to="/use-cases" className="text-primary hover:underline">Use cases</Link>
+        <Link to="/faq" className="text-primary hover:underline">FAQ</Link>
         <Link to="/privacy" className="text-primary hover:underline">
           Privacy Policy
         </Link>

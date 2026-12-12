@@ -14,6 +14,7 @@ export const Route = createFileRoute("/forgot-password")({
     meta: [
       { title: "Reset password — Black Whole" },
       { name: "description", content: "Reset your Black Whole account password." },
+      { name: "robots", content: "noindex, follow" },
     ],
     links: [{ rel: "canonical", href: "https://blackwhole.online/forgot-password" }],
   }),

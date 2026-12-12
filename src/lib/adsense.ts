@@ -25,3 +25,28 @@ export function adSenseScriptSrc(): string {
     ADSENSE_PUBLISHER_ID,
   )}`;
 }
+
+/**
+ * Head-script descriptor for the AdSense loader, for a route's TanStack
+ * `head()` `scripts` list (rendered into SSR HTML by <HeadContent />).
+ *
+ * Only monetised (indexable) blog posts pass `enabled: true`; thin/noindexed
+ * posts and every non-content route get no loader. The loader tag is present
+ * in served HTML regardless of cookie consent so an AdSense reviewer who
+ * never grants consent can still see the ad code on the page. No ad unit is
+ * rendered and no `adsbygoogle.push()` happens until ad consent is granted
+ * (see AdUnit), and Google Consent Mode defaults stay denied until then
+ * (see __root.tsx), so no personalised ad request is made pre-consent.
+ * Tradeoff: fetching the loader itself is still a request to Google before
+ * consent — that is the deliberate cost of reviewer-visible ad code.
+ *
+ * Dedupe: AdUnit's consent-time injection checks for an existing
+ * `script[src*="adsbygoogle.js"]` before appending one, so this SSR tag is
+ * never loaded twice.
+ */
+export function adSenseLoaderHeadScripts(
+  enabled: boolean,
+): Array<{ src: string; async: true; crossOrigin: "anonymous" }> {
+  if (!enabled || !isAdSenseConfigured()) return [];
+  return [{ src: adSenseScriptSrc(), async: true, crossOrigin: "anonymous" }];
+}

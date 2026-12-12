@@ -16,9 +16,10 @@ export const Route = createFileRoute("/showcase")({
       { name: "description", content: "Explore real websites built and published with Black Whole." },
       { property: "og:title", content: "Showcase — Black Whole" },
       { property: "og:description", content: "Explore real websites built and published with Black Whole." },
-      { property: "og:url", content: "https://blackwhole.online/showcase" },
+      { property: "og:url", content: "https://blackwhole.online/examples" },
+      { name: "robots", content: "noindex, follow" },
     ],
-    links: [{ rel: "canonical", href: "https://blackwhole.online/showcase" }],
+    links: [{ rel: "canonical", href: "https://blackwhole.online/examples" }],
   }),
   component: ShowcasePage,
 });

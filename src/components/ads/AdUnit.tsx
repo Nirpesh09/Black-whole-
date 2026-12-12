@@ -20,7 +20,7 @@
 import { useEffect, useRef, useState } from "react";
 import { hasAdConsent, getConsentLevel } from "@/components/ads/CookieBanner";
 import { useAdVisibility } from "@/hooks/use-ad-visibility";
-import { adSenseScriptSrc } from "@/lib/adsense";
+import { ADSENSE_PUBLISHER_ID, adSenseScriptSrc } from "@/lib/adsense";
 import {
   AD_PROVIDER,
   CUSTOM_AD_GLOBAL,
@@ -28,8 +28,6 @@ import {
   isCustomAdConfigured,
   loadCustomAdScript,
 } from "@/lib/ad-network";
-
-const PUBLISHER_ID = "ca-pub-3649936420461243";
 
 type AdFormat = "auto" | "rectangle" | "horizontal" | "leaderboard" | "in-article" | "fluid";
 
@@ -210,7 +208,7 @@ export function AdUnit({
       <ins
         className="adsbygoogle"
         style={{ ...formatStyle, overflow: "hidden" }}
-        data-ad-client={PUBLISHER_ID}
+        data-ad-client={ADSENSE_PUBLISHER_ID}
         data-ad-slot={slot}
         {...formatAttrs}
       />

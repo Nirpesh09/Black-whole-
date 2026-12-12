@@ -17,6 +17,7 @@ export const Route = createFileRoute("/changelog")({
       },
       { property: "og:type", content: "article" },
       { name: "twitter:card", content: "summary_large_image" },
+      { name: "robots", content: "noindex, follow" },
     ],
     links: [{ rel: "canonical", href: "https://blackwhole.online/changelog" }],
   }),

@@ -1,7 +1,9 @@
-User-agent: Mediapartners-Google
-Allow: /
+# User-published sites (/p/, /s/, tenant subdomains) are user-generated
+# content and stay out of the index: they are noindexed at serving time and
+# disallowed here for every crawler, including the AdSense crawler.
+# Mediapartners-Google mirrors the * rules exactly — it is not unrestricted.
 
-User-agent: *
+User-agent: Mediapartners-Google
 Allow: /
 Allow: /pricing
 Allow: /about
@@ -11,16 +13,12 @@ Allow: /contact
 Allow: /adsense-policy
 Allow: /privacy
 Allow: /terms
-Allow: /p/
 Allow: /guides
 Allow: /examples
 Allow: /features
 Allow: /how-it-works
 Allow: /refunds
 Allow: /blog
-
-# Keep authenticated areas, login forms, and internal APIs out of search
-# results. The legacy showcase address redirects to the public examples page.
 Disallow: /api/
 Disallow: /agent/api/
 Disallow: /.mcp/
@@ -33,9 +31,45 @@ Disallow: /agent/
 Disallow: /auth
 Disallow: /forgot-password
 Disallow: /reset-password
+Disallow: /dashboard
+Disallow: /p/
+Disallow: /s/
+
+User-agent: *
+Allow: /
+Allow: /pricing
+Allow: /about
+Allow: /docs
+Allow: /faq
+Allow: /contact
+Allow: /adsense-policy
+Allow: /privacy
+Allow: /terms
+Allow: /guides
+Allow: /examples
+Allow: /features
+Allow: /how-it-works
+Allow: /refunds
+Allow: /blog
+# Keep authenticated areas, login forms, internal APIs and user-published
+# sites out of search results.
+Disallow: /api/
+Disallow: /agent/api/
+Disallow: /.mcp/
+Disallow: /workspace/
+Disallow: /settings
+Disallow: /owner
+Disallow: /admin
+Disallow: /usage
+Disallow: /agent/
+Disallow: /auth
+Disallow: /forgot-password
+Disallow: /reset-password
+Disallow: /dashboard
+Disallow: /p/
+Disallow: /s/
 
 # Crawl-delay hint for polite bots
 Crawl-delay: 2
 
 Sitemap: https://blackwhole.online/sitemap.xml
-

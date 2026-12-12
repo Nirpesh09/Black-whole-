@@ -22,6 +22,7 @@ export const Route = createFileRoute("/templates")({
         content: `Pick from ${WEBSITE_COUNT}+ ready-made website templates — SaaS, portfolios, stores, restaurants and more. One click starts the build.`,
       },
       { property: "og:title", content: "Website Templates — Black Whole" },
+      { name: "robots", content: "noindex, follow" },
     ],
     links: [{ rel: "canonical", href: "https://blackwhole.online/templates" }],
   }),

@@ -18,8 +18,9 @@ export const Route = createFileRoute("/help")({
       },
       { property: "og:type", content: "article" },
       { name: "twitter:card", content: "summary_large_image" },
+      { name: "robots", content: "noindex, follow" },
     ],
-    links: [{ rel: "canonical", href: "https://blackwhole.online/help" }],
+    links: [{ rel: "canonical", href: "https://blackwhole.online/faq" }],
   }),
   component: Help,
 });
