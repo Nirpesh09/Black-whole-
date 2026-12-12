@@ -1,6 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { PageShell, Section } from "@/components/site/PageShell";
+import { PricingShowcase } from "@/components/pricing/PricingShowcase";
+import { PriceComparisonCharts } from "@/components/pricing/PriceComparisonCharts";
 import { WARP_PLANS } from "@/lib/plans";
 
 const PAGE_URL = "https://blackwhole.online/pricing";
@@ -50,43 +52,10 @@ export default function PricingSection() {
       intro="Start on Free or choose more build capacity. Paid plans are a one-time INR payment for one month, not an auto-renewing subscription."
     >
       <Section title="Compare the plans">
-        <div className="grid gap-4 sm:grid-cols-3">
-          {WARP_PLANS.map((plan) => {
-            const paid = plan.id === "pro" || plan.id === "premium";
-            const amount =
-              plan.id === "pro" ? prices.pro : plan.id === "premium" ? prices.premium : null;
-            return (
-              <article
-                key={plan.id}
-                className="flex flex-col rounded-xl border border-stone-200 bg-white p-5"
-              >
-                <h3 className="text-xl font-semibold">{plan.name}</h3>
-                <p className="mt-2 text-lg font-semibold">
-                  {!paid
-                    ? "₹0"
-                    : amount === null
-                      ? "Price at checkout"
-                      : rupees.format(amount / 100)}
-                </p>
-                <p className="mt-1 text-sm">
-                  {paid ? "One payment for one month" : "No payment needed"}
-                </p>
-                <ul className="my-5 list-disc space-y-2 pl-5 text-sm">
-                  {plan.features.map((feature) => (
-                    <li key={feature}>{feature}</li>
-                  ))}
-                </ul>
-                <Link
-                  to="/auth"
-                  search={{ redirect: paid ? "/settings?section=billing" : undefined }}
-                  className="mt-auto self-start font-semibold underline"
-                >
-                  {paid ? `See ${plan.name} in billing` : "Start on Free"}
-                </Link>
-              </article>
-            );
-          })}
-        </div>
+        <PricingShowcase />
+      </Section>
+      <Section title="How the price compares">
+        <PriceComparisonCharts />
       </Section>
       <Section title="What to try before you pay">
         <p>
