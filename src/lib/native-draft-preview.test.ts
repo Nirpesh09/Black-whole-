@@ -13,14 +13,25 @@ describe("native Superagent draft preview", () => {
     expect(canUseNativeDraftFiles(null, false)).toBe(false);
   });
 
-  it("adds a sandbox without changing the signed preview's framing and cache headers", () => {
+  it("does not stack a second sandbox on preview headers that already carry one", () => {
+    // previewResponseHeaders sandboxes every preview response since the
+    // 2026-12-13 stored-XSS fix; the native-draft guard is now idempotent.
     const original = previewResponseHeaders("text/html; charset=utf-8");
     const headers = isolateNativeDraftHeaders(original);
     expect(headers["content-security-policy"]).toBe(
       "frame-ancestors 'self'; sandbox allow-scripts allow-forms allow-modals",
     );
+    expect(headers["content-security-policy"].match(/sandbox/g)).toHaveLength(1);
     expect(headers["cache-control"]).toBe("no-store");
     expect(headers["access-control-allow-origin"]).toBe("null");
-    expect(original["content-security-policy"]).toBe("frame-ancestors 'self'");
+  });
+
+  it("still adds the sandbox to headers built without one", () => {
+    const headers = isolateNativeDraftHeaders({
+      "content-security-policy": "frame-ancestors 'self'",
+    });
+    expect(headers["content-security-policy"]).toBe(
+      "frame-ancestors 'self'; sandbox allow-scripts allow-forms allow-modals",
+    );
   });
 });

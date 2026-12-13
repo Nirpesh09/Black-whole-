@@ -92,10 +92,27 @@ describe("tenant robots.txt / ads.txt interception", () => {
     }
   });
 
-  it("leaves apex robots.txt/ads.txt to the app/static files", async () => {
+  it("leaves apex/app robots.txt/ads.txt to the app server routes", async () => {
     expect(await handleSiteRequest(new Request("https://blackwhole.online/robots.txt"))).toBeNull();
     expect(await handleSiteRequest(new Request("https://blackwhole.online/ads.txt"))).toBeNull();
     expect(await handleSiteRequest(new Request("https://app.blackwhole.online/robots.txt"))).toBeNull();
+    expect(await handleSiteRequest(new Request("https://app.blackwhole.online/ads.txt"))).toBeNull();
+  });
+
+  it("intercepts meta files under /p/ and /s/ site addresses too", async () => {
+    for (const prefix of ["/p/tutorsphere", "/s/tutorsphere"]) {
+      const robots = await handleSiteRequest(
+        new Request(`https://blackwhole.online${prefix}/robots.txt`),
+      );
+      expect(robots?.status, prefix).toBe(200);
+      expect(await robots?.text(), prefix).toBe("User-agent: *\nDisallow: /\n");
+      expect(robots?.headers.get("x-robots-tag"), prefix).toBe("noindex, follow");
+      const ads = await handleSiteRequest(
+        new Request(`https://blackwhole.online${prefix}/ads.txt`),
+      );
+      expect(ads?.status, prefix).toBe(200);
+      expect(await ads?.text(), prefix).toBe("");
+    }
   });
 
   it("does not intercept non-GET or non-meta tenant paths", () => {
@@ -113,16 +130,18 @@ describe("tenant robots.txt / ads.txt interception", () => {
 });
 
 describe("X-Robots-Tag noindex on tenant serving responses", () => {
-  it("stamps the early bare-slug redirect (no DB lookup needed)", async () => {
-    const res = await handleSiteRequest(new Request("https://blackwhole.online/p/tutorsphere"));
-    expect(res?.status).toBe(301);
-    expect(res?.headers.get("location")).toBe("/p/tutorsphere/");
-    expect(res?.headers.get("x-robots-tag")).toBe("noindex, follow");
-  });
-
-  it("stamps the /s/ bare-slug redirect too", async () => {
-    const res = await handleSiteRequest(new Request("https://blackwhole.online/s/tutorsphere"));
-    expect(res?.status).toBe(301);
+  // The bare-slug redirect changed with the 2026-12-13 origin-isolation
+  // fix: /p/<slug> now resolves the site and 301s straight to its
+  // subdomain (no more no-DB slash hop), so its noindex stamp is pinned
+  // where the database is mocked — site-platform-request.test.ts. The
+  // stamp itself is central in handleSiteRequest; the meta-file
+  // interception above proves it on a response this file can produce
+  // without a database.
+  it("stamps the tenant meta-file interception", async () => {
+    const res = await handleSiteRequest(
+      new Request("https://tutorsphere.blackwhole.online/robots.txt"),
+    );
+    expect(res?.status).toBe(200);
     expect(res?.headers.get("x-robots-tag")).toBe("noindex, follow");
   });
 });

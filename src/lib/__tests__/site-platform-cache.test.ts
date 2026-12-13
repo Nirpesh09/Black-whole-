@@ -202,9 +202,24 @@ import { EDGE_CACHE_NAME, purgeSiteEdgeCache, siteEdgeCacheUrls } from "../site-
 import { loadSite, loadSiteBySlug, siteCookieValue } from "../site-platform.server";
 
 const APP = "https://blackwhole.online";
+// Origin isolation (2026-12-13 stored-XSS fix): site files are served
+// only on the site's own host now — /p/<slug>/ on the app origin 301s to
+// the subdomain and never touches the edge cache. The serving/cache
+// behaviour below is therefore exercised on the tenant hosts; the apex
+// helper remains for the redirect and fall-through cases.
+const TENANT = "https://tutorsphere.blackwhole.online";
+const SECRET_TENANT = "https://secret-site.blackwhole.online";
 
 async function get(path: string, init?: RequestInit): Promise<Response | null> {
   return handleSiteRequest(new Request(`${APP}${path}`, init));
+}
+
+async function getTenant(path: string, init?: RequestInit): Promise<Response | null> {
+  return handleSiteRequest(new Request(`${TENANT}${path}`, init));
+}
+
+async function getSecret(path: string, init?: RequestInit): Promise<Response | null> {
+  return handleSiteRequest(new Request(`${SECRET_TENANT}${path}`, init));
 }
 
 describe("edge cache for published sites (round-5: 3–4.5 s TTFB on every request)", () => {
@@ -220,7 +235,7 @@ describe("edge cache for published sites (round-5: 3–4.5 s TTFB on every reque
   });
 
   it("first GET misses and runs the DB queries; second GET hits with zero new queries", async () => {
-    const first = await get("/p/tutorsphere/tutors");
+    const first = await getTenant("/tutors");
     expect(first?.status).toBe(200);
     expect(first?.headers.get("x-bw-cache")).toBe("MISS");
     const firstText = await first?.text();
@@ -229,7 +244,7 @@ describe("edge cache for published sites (round-5: 3–4.5 s TTFB on every reque
     // files in a single round-trip.
     expect(queryCount).toBe(1);
 
-    const second = await get("/p/tutorsphere/tutors");
+    const second = await getTenant("/tutors");
     expect(second?.status).toBe(200);
     expect(second?.headers.get("x-bw-cache")).toBe("HIT");
     expect(await second?.text()).toBe(firstText);
@@ -237,50 +252,60 @@ describe("edge cache for published sites (round-5: 3–4.5 s TTFB on every reque
   });
 
   it("assets are edge-cached the same way", async () => {
-    const first = await get("/p/tutorsphere/css/styles.css");
+    const first = await getTenant("/css/styles.css");
     expect(first?.status).toBe(200);
     expect(first?.headers.get("content-type")).toContain("text/css");
     expect(first?.headers.get("x-bw-cache")).toBe("MISS");
     expect(queryCount).toBe(1);
 
-    const second = await get("/p/tutorsphere/css/styles.css");
+    const second = await getTenant("/css/styles.css");
     expect(second?.headers.get("x-bw-cache")).toBe("HIT");
     expect(queryCount).toBe(1);
   });
 
   it("a different query string is a different cache entry", async () => {
-    const plain = await get("/p/tutorsphere/tutors");
+    const plain = await getTenant("/tutors");
     expect(plain?.headers.get("x-bw-cache")).toBe("MISS");
     expect(queryCount).toBe(1);
 
-    const filtered = await get("/p/tutorsphere/tutors?subject=Mathematics");
+    const filtered = await getTenant("/tutors?subject=Mathematics");
     expect(filtered?.headers.get("x-bw-cache")).toBe("MISS");
     expect(queryCount).toBe(2);
 
-    const filteredAgain = await get("/p/tutorsphere/tutors?subject=Mathematics");
+    const filteredAgain = await getTenant("/tutors?subject=Mathematics");
     expect(filteredAgain?.headers.get("x-bw-cache")).toBe("HIT");
     expect(queryCount).toBe(2);
 
-    const plainAgain = await get("/p/tutorsphere/tutors");
+    const plainAgain = await getTenant("/tutors");
     expect(plainAgain?.headers.get("x-bw-cache")).toBe("HIT");
     expect(queryCount).toBe(2);
   });
 
-  it("bare /p/<slug> redirects without any DB query", async () => {
+  it("bare /p/<slug> 301s straight to the subdomain and is never cached", async () => {
+    // Origin isolation: the redirect needs the claimed subdomain, so it
+    // resolves the site (one query) instead of the old no-DB slash hop —
+    // and a path-alias response must never enter or leave the edge cache,
+    // where a pre-fix entry would be user HTML on the app origin.
     const res = await get("/p/tutorsphere");
     expect(res?.status).toBe(301);
-    expect(res?.headers.get("location")).toBe("/p/tutorsphere/");
-    expect(queryCount).toBe(0);
+    expect(res?.headers.get("location")).toBe("https://tutorsphere.blackwhole.online/");
+    expect(queryCount).toBe(1);
+    expect(fakeCache.store.size).toBe(0);
+
+    const inner = await get("/p/tutorsphere/tutors");
+    expect(inner?.status).toBe(301);
+    expect(inner?.headers.get("location")).toBe("https://tutorsphere.blackwhole.online/tutors");
+    expect(fakeCache.store.size).toBe(0);
   });
 
   it("the entry expires after the TTL and the next GET re-queries", async () => {
     vi.useFakeTimers();
     try {
-      const first = await get("/p/tutorsphere/tutors");
+      const first = await getTenant("/tutors");
       expect(first?.headers.get("x-bw-cache")).toBe("MISS");
       expect(queryCount).toBe(1);
       vi.advanceTimersByTime(61_000);
-      const second = await get("/p/tutorsphere/tutors");
+      const second = await getTenant("/tutors");
       expect(second?.headers.get("x-bw-cache")).toBe("MISS");
       expect(queryCount).toBe(2);
     } finally {
@@ -290,7 +315,7 @@ describe("edge cache for published sites (round-5: 3–4.5 s TTFB on every reque
 
   it("password-gated sites are never served from the edge cache", async () => {
     // No cookie: the gate answers 401 and stores nothing.
-    const gated = await get("/p/secret-site/tutors");
+    const gated = await getSecret("/tutors");
     expect(gated?.status).toBe(401);
     expect(gated?.headers.get("x-bw-cache")).toBeNull();
     expect(queryCount).toBe(1);
@@ -298,7 +323,7 @@ describe("edge cache for published sites (round-5: 3–4.5 s TTFB on every reque
 
     // With the gate cookie: the page serves, but is still not stored.
     const cookie = siteCookieValue("secret-site", "v1:testsalt:testhash");
-    const authed = await get("/p/secret-site/tutors", {
+    const authed = await getSecret("/tutors", {
       headers: { cookie: `bw_site_secret-site=${cookie}` },
     });
     expect(authed?.status).toBe(200);
@@ -306,30 +331,30 @@ describe("edge cache for published sites (round-5: 3–4.5 s TTFB on every reque
     expect(fakeCache.store.size).toBe(0);
 
     // Without the cookie again: still 401 — no cached 200 leaks through.
-    const gatedAgain = await get("/p/secret-site/tutors");
+    const gatedAgain = await getSecret("/tutors");
     expect(gatedAgain?.status).toBe(401);
     expect(queryCount).toBe(3);
   });
 
   it("POST never touches the edge cache", async () => {
-    const first = await get("/p/tutorsphere/tutors", { method: "POST" });
+    const first = await getTenant("/tutors", { method: "POST" });
     expect(first?.status).toBe(200);
     expect(first?.headers.get("x-bw-cache")).toBeNull();
     expect(queryCount).toBe(1);
     expect(fakeCache.store.size).toBe(0);
 
-    const second = await get("/p/tutorsphere/tutors", { method: "POST" });
+    const second = await getTenant("/tutors", { method: "POST" });
     expect(second?.status).toBe(200);
     expect(queryCount).toBe(2);
   });
 
   it("GET /__bw/unlock is never cached", async () => {
-    const first = await get("/p/tutorsphere/__bw/unlock");
+    const first = await getTenant("/__bw/unlock");
     expect(first?.status).toBe(405);
     expect(first?.headers.get("x-bw-cache")).toBeNull();
     expect(queryCount).toBe(1);
 
-    const second = await get("/p/tutorsphere/__bw/unlock");
+    const second = await getTenant("/__bw/unlock");
     expect(second?.status).toBe(405);
     expect(queryCount).toBe(2);
     expect(fakeCache.store.size).toBe(0);
@@ -345,13 +370,13 @@ describe("edge cache for published sites (round-5: 3–4.5 s TTFB on every reque
   });
 
   it("the SPA fallback for an unknown route is not edge-cached", async () => {
-    const first = await get("/p/tutorsphere/does-not-exist");
+    const first = await getTenant("/does-not-exist");
     expect(first?.status).toBe(200);
     expect(first?.headers.get("cache-control")).toContain("no-store");
     expect(first?.headers.get("x-bw-cache")).toBeNull();
     expect(queryCount).toBe(1);
 
-    const second = await get("/p/tutorsphere/does-not-exist");
+    const second = await getTenant("/does-not-exist");
     expect(second?.status).toBe(200);
     expect(queryCount).toBe(2);
     expect(fakeCache.store.size).toBe(0);
@@ -364,10 +389,10 @@ describe("edge cache for published sites (round-5: 3–4.5 s TTFB on every reque
   });
 
   it("purge drops the entries; the next GET misses and serves fresh content", async () => {
-    const first = await get("/p/tutorsphere/tutors");
+    const first = await getTenant("/tutors");
     expect(first?.headers.get("x-bw-cache")).toBe("MISS");
     expect(await first?.text()).toContain("tutors");
-    await get("/p/tutorsphere/css/styles.css");
+    await getTenant("/css/styles.css");
     expect(queryCount).toBe(2);
 
     // Simulate a republish changing the tutors page.
@@ -375,7 +400,7 @@ describe("edge cache for published sites (round-5: 3–4.5 s TTFB on every reque
     if (row) row.content = "<html><head></head><body>tutors v2</body></html>";
     try {
       // Before the purge the stale copy is still served (TTL window).
-      const stale = await get("/p/tutorsphere/tutors");
+      const stale = await getTenant("/tutors");
       expect(stale?.headers.get("x-bw-cache")).toBe("HIT");
       const staleText = await stale?.text();
       expect(staleText).toContain("tutors");
@@ -387,7 +412,7 @@ describe("edge cache for published sites (round-5: 3–4.5 s TTFB on every reque
       });
       expect(deleted).toBeGreaterThanOrEqual(2);
 
-      const fresh = await get("/p/tutorsphere/tutors");
+      const fresh = await getTenant("/tutors");
       expect(fresh?.headers.get("x-bw-cache")).toBe("MISS");
       expect(await fresh?.text()).toContain("tutors v2");
       expect(queryCount).toBe(3);
@@ -418,12 +443,12 @@ describe("edge cache for published sites (round-5: 3–4.5 s TTFB on every reque
   it("without a caches global the handler still works (graceful degradation)", async () => {
     vi.unstubAllGlobals();
     try {
-      const first = await get("/p/tutorsphere/tutors");
+      const first = await getTenant("/tutors");
       expect(first?.status).toBe(200);
       expect(first?.headers.get("x-bw-cache")).toBeNull();
       expect(queryCount).toBe(1);
 
-      const second = await get("/p/tutorsphere/tutors");
+      const second = await getTenant("/tutors");
       expect(second?.status).toBe(200);
       expect(queryCount).toBe(2);
     } finally {
@@ -441,12 +466,12 @@ describe("edge cache for published sites (round-5: 3–4.5 s TTFB on every reque
     });
     vi.stubGlobal("caches", { default: undefined, open: openSpy });
     try {
-      const first = await get("/p/tutorsphere/tutors");
+      const first = await getTenant("/tutors");
       expect(first?.status).toBe(200);
       expect(first?.headers.get("x-bw-cache")).toBe("MISS");
       expect(openSpy).toHaveBeenCalled();
 
-      const second = await get("/p/tutorsphere/tutors");
+      const second = await getTenant("/tutors");
       expect(second?.headers.get("x-bw-cache")).toBe("HIT");
       expect(queryCount).toBe(1);
     } finally {
@@ -461,12 +486,12 @@ describe("edge cache for published sites (round-5: 3–4.5 s TTFB on every reque
       },
     });
     try {
-      const first = await get("/p/tutorsphere/tutors");
+      const first = await getTenant("/tutors");
       expect(first?.status).toBe(200);
       expect(first?.headers.get("x-bw-cache")).toBeNull();
       expect(queryCount).toBe(1);
 
-      const second = await get("/p/tutorsphere/tutors");
+      const second = await getTenant("/tutors");
       expect(second?.status).toBe(200);
       expect(queryCount).toBe(2);
     } finally {
@@ -490,7 +515,7 @@ describe("edge cache for published sites (round-5: 3–4.5 s TTFB on every reque
   });
 
   it("round-7: a cold page load costs exactly one DB round-trip", async () => {
-    const res = await get("/p/tutorsphere/tutors");
+    const res = await getTenant("/tutors");
     expect(res?.status).toBe(200);
     expect(res?.headers.get("x-bw-cache")).toBe("MISS");
     // One embedded select (project + configs + files), not the old
@@ -502,24 +527,24 @@ describe("edge cache for published sites (round-5: 3–4.5 s TTFB on every reque
   });
 
   it("round-7: the single-query load still serves every file of the site", async () => {
-    const home = await get("/p/tutorsphere/");
+    const home = await getTenant("/");
     expect(home?.status).toBe(200);
     expect(await home?.text()).toContain("home");
     expect(queryCount).toBe(1);
-    const tutors = await get("/p/tutorsphere/tutors");
+    const tutors = await getTenant("/tutors");
     expect(tutors?.status).toBe(200);
     expect(queryCount).toBe(2);
-    const css = await get("/p/tutorsphere/css/styles.css");
+    const css = await getTenant("/css/styles.css");
     expect(css?.status).toBe(200);
     expect(queryCount).toBe(3);
   });
 
   it("round-7: x-bw-db-ms reports the database time on a miss", async () => {
-    const res = await get("/p/tutorsphere/tutors");
+    const res = await getTenant("/tutors");
     expect(res?.status).toBe(200);
     expect(res?.headers.get("x-bw-db-ms")).toMatch(/^\d+$/);
     // A cache hit did no DB work, so it carries no db-ms number.
-    const hit = await get("/p/tutorsphere/tutors");
+    const hit = await getTenant("/tutors");
     expect(hit?.headers.get("x-bw-cache")).toBe("HIT");
     expect(hit?.headers.get("x-bw-db-ms")).toBeNull();
   });

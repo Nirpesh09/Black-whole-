@@ -6,7 +6,7 @@
 // broken/invalid ad requests ever leave the page.
 // ---------------------------------------------------------------------------
 
-// Found in the repo's public/ads.txt (2026-10-09): pub-3649936420461243.
+// Served from /ads.txt (src/lib/apex-meta-files.ts): pub-3649936420461243.
 // This is a public identifier (also served from /ads.txt), not a secret.
 export const ADSENSE_PUBLISHER_ID = "ca-pub-3649936420461243";
 

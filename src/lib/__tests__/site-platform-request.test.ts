@@ -1,5 +1,13 @@
-import { describe, expect, it } from "vitest";
-import { htmlRedirectFor, routeFor, slashRedirectFor } from "../site-platform.request.server";
+import { createHash } from "node:crypto";
+import { describe, expect, it, vi } from "vitest";
+import {
+  APP_ORIGIN_SANDBOX_CSP,
+  handleSiteRequest,
+  htmlRedirectFor,
+  isScriptableContentType,
+  routeFor,
+  slashRedirectFor,
+} from "../site-platform.request.server";
 import {
   canonicalRouteFor,
   contentTypeFor,
@@ -13,6 +21,152 @@ import {
 // CSS/JS never loaded (unstyled page, no tutor cards) and every inner link
 // landed on "Site not found". The fix serves /p/ through the same file-tree
 // handler as /s/, so pages, assets and extensionless URLs resolve there.
+
+
+// ---------------------------------------------------------------------------
+// Origin isolation (stored-XSS critical, traced 2026-12-13): user site files
+// must never be served on the app origin. The handler tests at the bottom
+// of this file run handleSiteRequest against this fake database — "evil"
+// claimed the subdomain evil-claimed, "plain-site" never claimed one, and
+// "secret-site" is password-gated. File bodies carry markers so a test can
+// prove no user bytes leak into an app-origin response.
+// ---------------------------------------------------------------------------
+
+type Row = Record<string, unknown>;
+
+const EVIL_MARKER = "EVIL_USER_SCRIPT_MARKER";
+const SECRET_MARKER = "SECRET_USER_PAGE_MARKER";
+const UNLOCK_PASSWORD = "open-sesame";
+const PASSWORD_HASH = `v1:testsalt:${createHash("sha256")
+  .update(`testsalt:${UNLOCK_PASSWORD}`)
+  .digest("hex")}`;
+
+const PROJECT_ROWS: Row[] = [
+  { id: "proj-evil", name: "Evil", slug: "evil", user_id: "u1", published: true },
+  { id: "proj-plain", name: "Plain Site", slug: "plain-site", user_id: "u1", published: true },
+  { id: "proj-secret", name: "Secret Site", slug: "secret-site", user_id: "u1", published: true },
+];
+
+const CONFIG_ROWS: Row[] = [
+  { key: "ACCESS", value: "public", project_id: "proj-evil" },
+  { key: "SUBDOMAIN", value: "evil-claimed", project_id: "proj-evil" },
+  { key: "ACCESS", value: "public", project_id: "proj-plain" },
+  { key: "ACCESS", value: "password", project_id: "proj-secret" },
+  { key: "PASSWORD_HASH", value: PASSWORD_HASH, project_id: "proj-secret" },
+];
+
+const FILE_ROWS: Row[] = [
+  {
+    path: "/index.html",
+    content: `<html><head></head><body><script>/* ${EVIL_MARKER} */</script>evil home</body></html>`,
+    project_id: "proj-evil",
+  },
+  {
+    path: "/page.html",
+    content: `<html><head></head><body>${EVIL_MARKER} page</body></html>`,
+    project_id: "proj-evil",
+  },
+  {
+    path: "/logo.svg",
+    content: `<svg xmlns="http://www.w3.org/2000/svg"><script>/* ${EVIL_MARKER} */</script></svg>`,
+    project_id: "proj-evil",
+  },
+  {
+    path: "/feed.xml",
+    content: `<?xml version="1.0"?><feed><!-- ${EVIL_MARKER} --></feed>`,
+    project_id: "proj-evil",
+  },
+  {
+    path: "/index.html",
+    content: "<html><head></head><body>plain home</body></html>",
+    project_id: "proj-plain",
+  },
+  {
+    path: "/page.html",
+    content: "<html><head></head><body>plain page</body></html>",
+    project_id: "proj-plain",
+  },
+  {
+    path: "/index.html",
+    content: `<html><head></head><body>${SECRET_MARKER}</body></html>`,
+    project_id: "proj-secret",
+  },
+];
+
+const submissions: Row[] = [];
+
+class FakeQuery {
+  private table: string;
+  private filters: Array<(row: Row) => boolean> = [];
+
+  constructor(table: string) {
+    this.table = table;
+  }
+
+  select(): this {
+    return this;
+  }
+
+  eq(col: string, value: unknown): this {
+    this.filters.push((row) => row[col] === value);
+    return this;
+  }
+
+  ilike(col: string, value: unknown): this {
+    const needle = String(value).toLowerCase();
+    this.filters.push((row) => String(row[col] ?? "").toLowerCase() === needle);
+    return this;
+  }
+
+  insert(row: Row): Promise<{ error: null }> {
+    if (this.table === "site_submissions") submissions.push(row);
+    return Promise.resolve({ error: null });
+  }
+
+  private rows(): Row[] {
+    const all =
+      this.table === "projects"
+        ? PROJECT_ROWS
+        : this.table === "project_configs"
+          ? CONFIG_ROWS
+          : this.table === "site_files"
+            ? FILE_ROWS
+            : [];
+    return all.filter((row) => this.filters.every((f) => f(row)));
+  }
+
+  async maybeSingle(): Promise<{ data: Row | null }> {
+    const row = this.rows()[0] ?? null;
+    if (row && this.table === "projects") {
+      return {
+        data: {
+          ...row,
+          project_configs: CONFIG_ROWS.filter((r) => r.project_id === row.id),
+          site_files: FILE_ROWS.filter((r) => r.project_id === row.id),
+        },
+      };
+    }
+    return { data: row };
+  }
+
+  then(
+    resolve: (value: { data: Row[] }) => void,
+    reject: (reason: unknown) => void,
+  ): Promise<void> {
+    return Promise.resolve({ data: this.rows() }).then(resolve, reject);
+  }
+}
+
+const fakeDb = {
+  from: (table: string) => new FakeQuery(table),
+};
+
+vi.mock("@/integrations/supabase/client.server", () => ({
+  supabaseAdmin: fakeDb,
+}));
+
+// The password gate needs a server secret; the test sets one.
+process.env.SITE_GATE_SECRET = "test-gate-secret";
 
 const APP_HOST = "blackwhole.online";
 
@@ -463,5 +617,177 @@ describe("prepareHtml — clean routes and nav shim (files known)", () => {
       isPasswordGate: true,
     });
     expect(out).not.toContain("data-bw-nav");
+  });
+});
+
+describe("origin isolation — path aliases redirect to the subdomain (2026-12-13 XSS)", () => {
+  const apex = (path: string, init?: RequestInit) =>
+    handleSiteRequest(new Request(`https://${APP_HOST}${path}`, init));
+
+  it("301s GET /p/<slug>/ to the claimed subdomain, never serving the files", async () => {
+    const res = await apex("/p/evil/");
+    expect(res?.status).toBe(301);
+    expect(res?.headers.get("location")).toBe("https://evil-claimed.blackwhole.online/");
+    expect(res?.headers.get("x-robots-tag")).toBe("noindex, follow");
+    expect(await res?.text()).not.toContain(EVIL_MARKER);
+  });
+
+  it("301s GET /s/<slug>/page with path and query preserved (slug fallback)", async () => {
+    const res = await apex("/s/plain-site/page?ref=share&x=1");
+    expect(res?.status).toBe(301);
+    expect(res?.headers.get("location")).toBe(
+      "https://plain-site.blackwhole.online/page?ref=share&x=1",
+    );
+  });
+
+  it("301s the bare /p/<slug> straight to the subdomain root in one hop", async () => {
+    const res = await apex("/p/evil?fresh=true");
+    expect(res?.status).toBe(301);
+    expect(res?.headers.get("location")).toBe(
+      "https://evil-claimed.blackwhole.online/?fresh=true",
+    );
+  });
+
+  it("redirects on every reserved app host: www, app and localhost dev", async () => {
+    for (const url of [
+      "https://www.blackwhole.online/p/plain-site/",
+      "https://app.blackwhole.online/s/plain-site/page",
+      "http://localhost:5173/p/plain-site/page",
+    ]) {
+      const res = await handleSiteRequest(new Request(url));
+      expect(res?.status, url).toBe(301);
+      expect(res?.headers.get("location"), url).toContain("https://plain-site.blackwhole.online/");
+    }
+    const head = await apex("/p/evil/", { method: "HEAD" });
+    expect(head?.status).toBe(301);
+    expect(head?.headers.get("location")).toBe("https://evil-claimed.blackwhole.online/");
+  });
+
+  it("falls through to the app for an unknown slug, slashed or bare", async () => {
+    expect(await apex("/p/no-such-site/")).toBeNull();
+    expect(await apex("/p/no-such-site/page")).toBeNull();
+    expect(await apex("/s/no-such-site")).toBeNull();
+  });
+
+  it("never returns user file bytes on the app origin (HTML, SVG, XML, assets)", async () => {
+    for (const path of ["/p/evil/", "/p/evil/page", "/p/evil/page.html", "/p/evil/logo.svg", "/p/evil/feed.xml"]) {
+      const res = await apex(path);
+      expect(res?.status, path).toBe(301);
+      expect(await res?.text(), path).not.toContain(EVIL_MARKER);
+    }
+  });
+
+  it("still serves the site on its tenant host, with no sandbox CSP", async () => {
+    const res = await handleSiteRequest(new Request("https://evil-claimed.blackwhole.online/"));
+    expect(res?.status).toBe(200);
+    expect(await res?.text()).toContain(EVIL_MARKER);
+    expect(res?.headers.get("content-security-policy")).toBeNull();
+    expect(res?.headers.get("x-robots-tag")).toBe("noindex, follow");
+
+    const svg = await handleSiteRequest(
+      new Request("https://evil-claimed.blackwhole.online/logo.svg"),
+    );
+    expect(svg?.status).toBe(200);
+    expect(svg?.headers.get("content-type")).toContain("image/svg+xml");
+    expect(svg?.headers.get("content-security-policy")).toBeNull();
+  });
+
+  it("keeps POST __bw/submit on the app origin (JSON, no user bytes)", async () => {
+    const before = submissions.length;
+    const res = await apex("/p/evil/__bw/submit?form=contact", {
+      method: "POST",
+      headers: { "content-type": "application/json", accept: "application/json" },
+      body: JSON.stringify({ name: "Visitor", message: "hi" }),
+    });
+    expect(res?.status).toBe(200);
+    expect(await res?.json()).toEqual({ ok: true });
+    expect(submissions.length).toBe(before + 1);
+  });
+
+  it("sandboxes the platform thank-you page served after a form POST", async () => {
+    const res = await apex("/p/evil/__bw/submit?form=contact", {
+      method: "POST",
+      headers: {
+        "content-type": "application/x-www-form-urlencoded",
+        accept: "text/html",
+      },
+      body: "name=Visitor",
+    });
+    expect(res?.status).toBe(200);
+    expect(res?.headers.get("content-security-policy")).toBe(APP_ORIGIN_SANDBOX_CSP);
+    const body = await res?.text();
+    expect(body).toContain("Message sent");
+    expect(body).not.toContain(EVIL_MARKER);
+  });
+
+  it("308s every other non-GET/HEAD path-alias request to the tenant address", async () => {
+    const post = await apex("/p/evil/page", { method: "POST", body: "x=1" });
+    expect(post?.status).toBe(308);
+    expect(post?.headers.get("location")).toBe("https://evil-claimed.blackwhole.online/page");
+    expect(await post?.text()).not.toContain(EVIL_MARKER);
+
+    const put = await apex("/p/evil/logo.svg", { method: "PUT", body: "<svg/>" });
+    expect(put?.status).toBe(308);
+    expect(put?.headers.get("location")).toBe(
+      "https://evil-claimed.blackwhole.online/logo.svg",
+    );
+
+    const barePost = await apex("/p/evil", { method: "POST", body: "x=1" });
+    expect(barePost?.status).toBe(308);
+    expect(barePost?.headers.get("location")).toBe("https://evil-claimed.blackwhole.online/");
+  });
+
+  it("password sites: apex redirects, tenant gate unlocks with its cookie", async () => {
+    const redirect = await apex("/p/secret-site/");
+    expect(redirect?.status).toBe(301);
+    expect(redirect?.headers.get("location")).toBe("https://secret-site.blackwhole.online/");
+
+    const tenant = (path: string, init?: RequestInit) =>
+      handleSiteRequest(new Request(`https://secret-site.blackwhole.online${path}`, init));
+
+    const gated = await tenant("/");
+    expect(gated?.status).toBe(401);
+    expect(gated?.headers.get("content-security-policy")).toBeNull();
+    expect(await gated?.text()).not.toContain(SECRET_MARKER);
+
+    const wrong = await tenant("/__bw/unlock", {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: "password=nope",
+    });
+    expect(wrong?.status).toBe(401);
+
+    const unlocked = await tenant("/__bw/unlock", {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: `password=${UNLOCK_PASSWORD}`,
+    });
+    expect(unlocked?.status).toBe(303);
+    const cookie = unlocked?.headers.get("set-cookie") ?? "";
+    expect(cookie).toContain("bw_site_secret-site=");
+
+    const served = await tenant("/", { headers: { cookie: cookie.split(";")[0] } });
+    expect(served?.status).toBe(200);
+    expect(await served?.text()).toContain(SECRET_MARKER);
+    expect(served?.headers.get("content-security-policy")).toBeNull();
+  });
+
+  it("sandboxes the password gate when a wrong unlock POST lands on the apex", async () => {
+    const res = await apex("/p/secret-site/__bw/unlock", {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: "password=nope",
+    });
+    expect(res?.status).toBe(401);
+    expect(res?.headers.get("content-security-policy")).toBe(APP_ORIGIN_SANDBOX_CSP);
+    expect(await res?.text()).not.toContain(SECRET_MARKER);
+  });
+
+  it("classifies script-bearing asset types for the defence-in-depth CSP", () => {
+    expect(isScriptableContentType("image/svg+xml")).toBe(true);
+    expect(isScriptableContentType("application/xml; charset=utf-8")).toBe(true);
+    expect(isScriptableContentType("text/css; charset=utf-8")).toBe(false);
+    expect(isScriptableContentType("text/javascript; charset=utf-8")).toBe(false);
+    expect(isScriptableContentType("image/png")).toBe(false);
   });
 });

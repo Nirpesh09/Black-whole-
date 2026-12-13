@@ -693,7 +693,10 @@ export function siteCookieValue(slug: string, hash: string): string {
   return gateToken(slug, hash);
 }
 
-export function hasSiteAccess(request: Request, site: SiteRecord): boolean {
+export function hasSiteAccess(
+  request: Request,
+  site: Pick<SiteRecord, "slug" | "access" | "passwordHash">,
+): boolean {
   if (site.access !== "password" || !site.passwordHash) return true;
   const cookie = request.headers.get("cookie") ?? "";
   const name = gateCookieName(site.slug);

@@ -22,13 +22,26 @@
  * response, and the preview URL itself is still gated by its signed
  * token — this header grants no access to anyone who does not already
  * hold the token.
+ *
+ * The CSP sandbox (2026-12-13, stored-XSS trace) is the top-level-
+ * navigation half of the same isolation: the preview URL serves draft
+ * HTML on the app origin, and nothing stops someone opening a leaked
+ * signed URL directly in a tab, where the draft's script would otherwise
+ * run as blackwhole.online next to the signed-in session in
+ * localStorage. The sandbox puts the document in an opaque origin even
+ * top-level. Tokens match the workspace iframe's sandbox attribute
+ * exactly (allow-scripts allow-forms allow-modals), so in-iframe
+ * behaviour — scripts, form posts, modals — is unchanged; the nav shim
+ * already expects the opaque "null" origin.
  */
 export function previewResponseHeaders(contentType: string): Record<string, string> {
   return {
     "content-type": contentType,
     "cache-control": "no-store",
-    // Only the workspace may frame this preview.
-    "content-security-policy": "frame-ancestors 'self'",
+    // Only the workspace may frame this preview, and the document is
+    // sandboxed into an opaque origin wherever it is opened.
+    "content-security-policy":
+      "frame-ancestors 'self'; sandbox allow-scripts allow-forms allow-modals",
     "referrer-policy": "no-referrer",
     "access-control-allow-origin": "null",
   };

@@ -213,8 +213,22 @@ describe("previewResponseHeaders", () => {
   it("does not cache the preview and keeps it framed only by the app", () => {
     const headers = previewResponseHeaders("text/css");
     expect(headers["cache-control"]).toBe("no-store");
-    expect(headers["content-security-policy"]).toBe("frame-ancestors 'self'");
+    expect(headers["content-security-policy"]).toBe(
+      "frame-ancestors 'self'; sandbox allow-scripts allow-forms allow-modals",
+    );
     expect(headers["referrer-policy"]).toBe("no-referrer");
+  });
+
+  // Stored-XSS trace 2026-12-13: a signed preview URL opened top-level
+  // must not run draft script on the app origin next to the session in
+  // localStorage. The CSP sandbox forces an opaque origin wherever the
+  // document is opened; tokens match the workspace iframe's sandbox
+  // attribute, so in-iframe scripts/forms/modals keep working.
+  it("sandboxes the preview document into an opaque origin", () => {
+    const csp = previewResponseHeaders("text/html")["content-security-policy"];
+    expect(csp).toContain("sandbox allow-scripts allow-forms allow-modals");
+    expect(csp).toContain("frame-ancestors 'self'");
+    expect(csp).not.toContain("allow-same-origin");
   });
 
   it("carries the content type through for every asset kind", () => {

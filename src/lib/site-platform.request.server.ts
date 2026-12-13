@@ -1,6 +1,18 @@
 // Request-level glue for the site platform: decides whether a request belongs to
 // a published site, and answers it completely (HTML, assets, form posts, password
 // unlock) without touching the React app.
+//
+// ORIGIN ISOLATION (stored-XSS critical, traced 2026-12-13): a published
+// site's files are attacker-controlled HTML/JS. They are served ONLY on the
+// site's own origin (its <name>.blackwhole.online subdomain or custom
+// domain). The /p/<slug>/ and /s/<slug>/ path aliases live on the APP
+// origin, where the signed-in session sits in localStorage — serving user
+// HTML there let any published site run script as blackwhole.online in a
+// visitor's browser and exfiltrate that session. Path-alias GET/HEAD now
+// 301-redirects to the subdomain address; only the platform's own POST
+// endpoints (form submit, password unlock — JSON or platform-generated,
+// escaped pages, never user file bytes) still answer on the app origin,
+// and every HTML response that does is CSP-sandboxed as defence in depth.
 
 import {
   canonicalRouteFor,
@@ -57,6 +69,11 @@ export type Route =
  * Inner pages, assets and tenant roots are untouched, and the query string
  * is preserved so tracking/app params survive the hop. Returns the redirect
  * target, or null when no redirect applies.
+ *
+ * NOTE (2026-12-13 origin isolation): the request handler no longer uses
+ * this — a bare /p/<slug> now 301s straight to https://<slug>…/ in one
+ * hop after resolving the site. Kept exported for its pinned tests and
+ * any caller that still needs the path-alias form.
  */
 export function slashRedirectFor(route: Route, url: URL): string | null {
   if (route.kind !== "path") return null;
@@ -99,15 +116,15 @@ export function routeFor(url: URL, host: string): Route | null {
   if (!isReservedHost(safeHost)) {
     return { kind: "tenant", slugHint: null, path: normalizeSitePath(url.pathname), base: "/" };
   }
-  // /s/<slug>/rest… and /p/<slug>/rest… on the app host: the same file-tree
-  // serving. /p/ is the public published address (the "Publish to Black
-  // Whole" link and the address visitors share); /s/ is the legacy share
-  // prefix. Both resolve the slug to the published site and serve its files,
-  // so a multi-page site's pages, CSS and JS all load under either prefix.
-  // (Before this, /p/ fell through to the React app, which rendered the
-  // published homepage as a single srcDoc iframe: relative asset URLs
-  // resolved against the app origin and never loaded, and inner links had
-  // no sub-route so they landed on "Site not found".)
+  // /s/<slug>/rest… and /p/<slug>/rest… on a reserved app host (apex, www,
+  // app, localhost and the Lovable/Base44 preview hosts — every host
+  // isReservedHost claims). These path aliases must NEVER serve the site's
+  // files: that is user HTML executing on the app origin (see the header
+  // comment). The handler resolves the slug only to 301 GET/HEAD to the
+  // site's subdomain address and to answer the platform POST endpoints
+  // (__bw/submit, __bw/unlock) for already-shared pages. /p/ was the
+  // public published address and /s/ the legacy share prefix; both keep
+  // working as redirect aliases, so old links land on the real address.
   const pathname = url.pathname;
   for (const prefix of [SITE_PATH_PREFIX, PUBLISHED_PATH_PREFIX]) {
     if (pathname === prefix.slice(0, -1)) return null;
@@ -123,13 +140,42 @@ export function routeFor(url: URL, host: string): Route | null {
   return null;
 }
 
-function html(body: string, status = 200, extra: Record<string, string> = {}): Response {
+/**
+ * Defence-in-depth CSP for any HTML this handler still emits on a reserved
+ * app host (platform pages only: password gate, form thank-you, 404s — the
+ * redirect above means user files should never reach here). The sandbox
+ * puts the document in an opaque origin, so even a missed branch cannot
+ * read the app origin's localStorage session. Tenant/custom hosts never
+ * get it: a site on its own origin keeps its own storage and cookies.
+ * Tokens match the p.$slug wrapper's iframe sandbox.
+ */
+export const APP_ORIGIN_SANDBOX_CSP =
+  "sandbox allow-scripts allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox";
+
+/** Asset types that execute script when navigated to directly. */
+export function isScriptableContentType(contentType: string): boolean {
+  const type = contentType.split(";")[0].trim().toLowerCase();
+  return (
+    type === "image/svg+xml" ||
+    type === "application/xml" ||
+    type === "text/xml" ||
+    type === "application/xhtml+xml"
+  );
+}
+
+function html(
+  body: string,
+  status = 200,
+  extra: Record<string, string> = {},
+  sandboxOnAppOrigin = false,
+): Response {
   return new Response(body, {
     status,
     headers: {
       "content-type": "text/html; charset=utf-8",
       "x-frame-options": "SAMEORIGIN",
       "referrer-policy": "strict-origin-when-cross-origin",
+      ...(sandboxOnAppOrigin ? { "content-security-policy": APP_ORIGIN_SANDBOX_CSP } : {}),
       ...extra,
     },
   });
@@ -192,12 +238,18 @@ export function tenantCanonicalLink(
 /**
  * Tenant hosts must not serve the apex robots.txt/ads.txt (every user
  * subdomain otherwise claims the apex crawl rules and ad-seller identity),
- * and a user site file with either name must not win either. Returns the
- * interception response, or null when this is not a tenant meta file.
- * Apex/app hosts are unaffected: route is null or a /p//s/ path there.
+ * and a user site file with either name must not win either — on the
+ * tenant host or under its /p/<slug>/ and /s/<slug>/ addresses, where
+ * route.path is the site-relative path. Returns the interception
+ * response, or null when this is not a tenant meta file. Apex/app hosts
+ * are unaffected: their /robots.txt and /ads.txt route is null here and
+ * falls through to the app server routes (src/lib/apex-meta-files.ts).
+ * NOTE: this only runs because no public/robots.txt or public/ads.txt
+ * static file exists to shadow it — the platform serves public/ assets
+ * for every host before app code (live check 2026-12-12). Do not
+ * re-add those static files.
  */
 export function tenantMetaFileResponse(route: Route, method: string): Response | null {
-  if (route.kind !== "tenant") return null;
   if (method !== "GET" && method !== "HEAD") return null;
   if (route.path === "/robots.txt") {
     return new Response(TENANT_ROBOTS_TXT, {
@@ -256,28 +308,12 @@ async function handleSiteRequestInner(request: Request): Promise<Response | null
   if (!route) return null;
 
   // Tenant robots.txt/ads.txt interception, before the edge cache and the
-  // database: it must win over a user site file with either name, over a
-  // cached copy of one, and over the apex static files, and it holds even
-  // for a tenant host that resolves to no site.
+  // database: it must win over a user site file with either name and over
+  // a cached copy of one, and it holds even for a tenant host that
+  // resolves to no site. (Apex content is served by app routes, not
+  // static files — see tenantMetaFileResponse.)
   const metaFile = tenantMetaFileResponse(route, request.method);
   if (metaFile) return metaFile;
-
-  // Bare slug root without a trailing slash — no site data is needed to
-  // answer this, so redirect BEFORE the database lookup. The old code did
-  // the full resolveSite first, so even the redirect paid the whole lookup
-  // (live curl 2026-12-08: 3.98 s TTFB on a 301). GET/HEAD only: a POST to
-  // the bare root keeps the old path below so its body is not lost. An
-  // unknown slug still ends at the app's SiteNotFound and an unpublished
-  // site still ends at its 404 — both after one extra hop.
-  if (request.method === "GET" || request.method === "HEAD") {
-    const earlySlash = slashRedirectFor(route, url);
-    if (earlySlash) {
-      return new Response(null, {
-        status: 301,
-        headers: { location: earlySlash },
-      });
-    }
-  }
 
   // Edge cache: a warm entry answers without touching the database at
   // all. This is the layer that survives across Worker isolates — the
@@ -286,7 +322,12 @@ async function handleSiteRequestInner(request: Request): Promise<Response | null
   // entry can only exist for a URL that was public when it was stored;
   // every mutation that can change what a URL serves purges the site's
   // entries, and the 60 s TTL is the backstop.
-  if (request.method === "GET") {
+  // TENANT HOSTS ONLY: a path-alias entry stored before the origin-
+  // isolation redirect shipped is user HTML on the app origin and must
+  // never be served again — path requests always resolve and redirect.
+  // (Purge still enumerates the /p/ and /s/ URLs, so republish evicts
+  // those stale entries; the TTL is the backstop.)
+  if (request.method === "GET" && route.kind === "tenant") {
     const cached = await edgeCacheMatch(request);
     if (cached) return cached;
   }
@@ -313,12 +354,34 @@ async function handleSiteRequestInner(request: Request): Promise<Response | null
     const isSubmit = route.path.startsWith("/__bw/submit");
     const isUnlock = route.path.startsWith("/__bw/unlock");
     const origin = `${url.protocol}//${host}`;
+    // A path route exists only on a reserved app host, so this is exactly
+    // "this response would be emitted on the app origin".
+    const onAppOrigin = route.kind === "path";
+
+    // ---- Origin isolation: path aliases redirect, never serve ----
+    // GET/HEAD /p/<slug>/… and /s/<slug>/… 301 to the site's one real
+    // address (claimed subdomain, slug fallback), inner path and query
+    // preserved. This runs before the unpublished/password/file branches:
+    // the tenant host answers all of those on its own origin (gate cookie
+    // included). Unknown slugs already fell through to the app above.
+    // The bare /p/<slug> form redirects in the same single hop — its
+    // inner path is the site root. tenantInnerPath is only valid once
+    // the pathname actually carries the slashed base.
+    if (onAppOrigin && (request.method === "GET" || request.method === "HEAD")) {
+      const innerPath = url.pathname.startsWith(route.base)
+        ? tenantInnerPath(route, url)
+        : "/";
+      return new Response(null, {
+        status: 301,
+        headers: { location: `${tenantCanonicalUrl(site, innerPath)}${url.search}` },
+      });
+    }
 
     // Unpublished projects are private previews: nothing is served and no
     // forms are accepted from the public runtime, password or not.
     if (!site.published) {
       if (isSubmit) return json({ ok: false, error: "not found" }, 404);
-      return html(notFoundHtml(site.name, base), 404);
+      return html(notFoundHtml(site.name, base), 404, {}, onAppOrigin);
     }
 
     // ---- Form submissions (this is what makes a "Contact us" button real) ----
@@ -356,6 +419,9 @@ async function handleSiteRequestInner(request: Request): Promise<Response | null
 </head><body><main><h1 style="font-size:22px;margin:0 0 8px">Message sent</h1>
 <p style="color:#a1a1aa">Thanks — the site owner has it.</p>
 <p><a href="${base}">Back to the site</a></p></main></body></html>`,
+          200,
+          {},
+          onAppOrigin,
         );
       }
       return json({ ok: true });
@@ -363,12 +429,13 @@ async function handleSiteRequestInner(request: Request): Promise<Response | null
 
     // ---- Password unlock for private sites ----
     if (isUnlock) {
-      if (request.method !== "POST") return html(passwordGateHtml(site, base), 405);
+      if (request.method !== "POST") return html(passwordGateHtml(site, base), 405, {}, onAppOrigin);
       const form = await request.formData().catch(() => null);
       const given = String(form?.get("password") ?? "");
       const { verifySitePassword } = await import("./site-platform.server");
       const ok = await verifySitePassword(given, site.passwordHash);
-      if (!ok) return html(passwordGateHtml(site, base, "That password is not right."), 401);
+      if (!ok)
+        return html(passwordGateHtml(site, base, "That password is not right."), 401, {}, onAppOrigin);
       const cookie = `${`bw_site_${site.slug.replace(/[^a-z0-9_-]/gi, "")}`}=${siteCookieValue(
         site.slug,
         site.passwordHash ?? "",
@@ -379,27 +446,30 @@ async function handleSiteRequestInner(request: Request): Promise<Response | null
       });
     }
 
-    // ---- Access gate ----
-    if (site.access === "password" && site.passwordHash && !hasSiteAccess(request, site)) {
-      return html(passwordGateHtml(site, base), 401, { "cache-control": "no-store" });
-    }
-
-    // ---- Files ----
-    // Bare slug root without a trailing slash: relative links and assets
-    // would resolve against /p/ (or /s/) instead of /p/<slug>/, so redirect
-    // to the canonical slashed root. GET/HEAD already returned from the
-    // early redirect above (before the database lookup); this block only
-    // ever fires for other methods, preserving their old behaviour.
-    // Only for a real, published site — unknown slugs already fell through
-    // to the app's SiteNotFound above, and unpublished sites keep their 404.
-    const slashTarget = slashRedirectFor(route, url);
-    if (slashTarget) {
+    // ---- Origin isolation, non-GET/HEAD ----
+    // Submit/unlock POSTs above are the only path-alias requests answered
+    // on the app origin, and neither returns user file bytes (JSON, or
+    // the platform's escaped thank-you/gate pages, CSP-sandboxed). Every
+    // other method on a path alias 308-redirects to the tenant address —
+    // method and body preserved for a form posting at a page URL — so
+    // the file-serving branch below is unreachable on reserved hosts for
+    // ANY method, not just GET/HEAD.
+    if (onAppOrigin) {
+      const innerPath = url.pathname.startsWith(route.base)
+        ? tenantInnerPath(route, url)
+        : "/";
       return new Response(null, {
-        status: 301,
-        headers: { location: slashTarget },
+        status: 308,
+        headers: { location: `${tenantCanonicalUrl(site, innerPath)}${url.search}` },
       });
     }
 
+    // ---- Access gate ----
+    if (site.access === "password" && site.passwordHash && !hasSiteAccess(request, site)) {
+      return html(passwordGateHtml(site, base), 401, { "cache-control": "no-store" }, onAppOrigin);
+    }
+
+    // ---- Files (tenant/custom hosts only — see the guards above) ----
     // Canonical clean URL for a .html address: /p/<slug>/tutors.html (or a
     // pasted /pages/tutors.html) redirects to /p/<slug>/tutors, so the
     // address bar shows the route name, never a file name. Only when the
@@ -431,10 +501,15 @@ async function handleSiteRequestInner(request: Request): Promise<Response | null
           filePath: indexPath,
           files: site.files,
         });
-        return html(body, 200, {
-          "cache-control": "no-store",
-          link: tenantCanonicalLink(site, route, url),
-        });
+        return html(
+          body,
+          200,
+          {
+            "cache-control": "no-store",
+            link: tenantCanonicalLink(site, route, url),
+          },
+          onAppOrigin,
+        );
       }
       const notFound = pickFile(site.files, "/404.html");
       if (notFound) {
@@ -446,9 +521,11 @@ async function handleSiteRequestInner(request: Request): Promise<Response | null
             files: site.files,
           }),
           404,
+          {},
+          onAppOrigin,
         );
       }
-      return html(notFoundHtml(site.name, base), 404, { "cache-control": "no-store" });
+      return html(notFoundHtml(site.name, base), 404, { "cache-control": "no-store" }, onAppOrigin);
     }
 
     const resolvedPath = Object.keys(site.files).find((p) => site.files[p] === content) ?? filePath;
@@ -467,9 +544,17 @@ async function handleSiteRequestInner(request: Request): Promise<Response | null
           "content-type": type,
           "cache-control": "public, max-age=3600",
           "x-content-type-options": "nosniff",
+          // Defence in depth: script-bearing assets (SVG/XML) sandboxed
+          // if this branch is ever reached on the app origin again.
+          ...(onAppOrigin && isScriptableContentType(type)
+            ? { "content-security-policy": APP_ORIGIN_SANDBOX_CSP }
+            : {}),
         },
       });
-      const stored = site.access !== "password" && (await edgeCachePut(request, response));
+      const stored =
+      route.kind === "tenant" &&
+      site.access !== "password" &&
+      (await edgeCachePut(request, response));
       // Set AFTER the put: edgeCachePut stores a copy built from the
       // response as passed, so this header never leaks into the cached
       // copy — a hit did no DB work, so it must not carry a stale number.
@@ -505,7 +590,7 @@ async function handleSiteRequestInner(request: Request): Promise<Response | null
 
     // A missing extension on an asset path is a 404, not the homepage.
     if (!extOf(resolvedPath) && route.path !== "/" && !prepared.includes("<html")) {
-      return html(notFoundHtml(site.name, base), 404);
+      return html(notFoundHtml(site.name, base), 404, {}, onAppOrigin);
     }
 
     // Pages are edge-cached like assets (see the asset branch above):
@@ -514,8 +599,11 @@ async function handleSiteRequestInner(request: Request): Promise<Response | null
     // The MISS header is only added when the response was actually
     // stored — a POST, or a runtime without the Cache API, gets no
     // header at all rather than a misleading MISS.
-    const response = html(prepared, 200, seoHeaders);
-    const stored = site.access !== "password" && (await edgeCachePut(request, response));
+    const response = html(prepared, 200, seoHeaders, onAppOrigin);
+    const stored =
+      route.kind === "tenant" &&
+      site.access !== "password" &&
+      (await edgeCachePut(request, response));
     // x-bw-db-ms: milliseconds the database load (resolveSite) took on
     // THIS request, so a live curl can split TTFB into DB time vs
     // everything else (cold isolate, proxy, TLS). Set after the put so

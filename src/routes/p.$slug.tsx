@@ -116,13 +116,34 @@ function PublishedSite() {
         </svg>
         Back
       </button>
-      <iframe
-        title={site.name ?? "Published site"}
-        srcDoc={site.html ?? ""}
-        sandbox={PUBLISHED_SITE_SANDBOX}
-        referrerPolicy="no-referrer"
-        className="h-screen w-full border-0"
-      />
+      {site.gated ? (
+        // Password-protected site and no gate cookie yet: the HTML is
+        // withheld server-side. The served address runs the unlock
+        // form, so send the visitor there with a full navigation.
+        <div className="flex h-screen flex-col items-center justify-center px-4 text-center">
+          <CosmicLogo size={56} />
+          <h1 className="mt-6 font-display text-2xl font-semibold">
+            {site.name ?? "This site"} is private
+          </h1>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Enter the password to continue.
+          </p>
+          <a
+            href={`/p/${site.slug}/`}
+            className="mt-6 rounded-xl bg-gradient-cosmic px-4 py-2.5 text-sm font-semibold text-white hover:opacity-90"
+          >
+            Open site
+          </a>
+        </div>
+      ) : (
+        <iframe
+          title={site.name ?? "Published site"}
+          srcDoc={site.html ?? ""}
+          sandbox={PUBLISHED_SITE_SANDBOX}
+          referrerPolicy="no-referrer"
+          className="h-screen w-full border-0"
+        />
+      )}
       {/* For owners the badge explains the trust mark; for visitors it links to Black Whole */}
       <MadeWithCosmic isOwner={isOwner} plan={site.hide_badge ? "pro" : "free"} />
     </div>
