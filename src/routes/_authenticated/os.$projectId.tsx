@@ -89,12 +89,12 @@ function OsViewer() {
           {os && html && <OsFrameToggle kind={kind} onChange={setFrameKind} />}
           {project?.published && project?.slug && (
             <a
-              href={`/p/${project.slug}`}
+              href={`https://${project.slug}.blackwhole.online`}
               target="_blank"
               rel="noreferrer"
               className="hidden items-center gap-1 text-xs text-accent hover:underline sm:flex"
             >
-              /p/{project.slug} <ExternalLink className="h-3 w-3" />
+              {project.slug}.blackwhole.online <ExternalLink className="h-3 w-3" />
             </a>
           )}
         </span>

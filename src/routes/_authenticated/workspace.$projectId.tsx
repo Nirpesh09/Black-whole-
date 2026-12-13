@@ -653,7 +653,7 @@ function Workspace() {
                 <div className="hidden lg:flex items-center gap-1.5 rounded-md border border-white/10 bg-black/40 px-2.5 py-1 font-mono text-[11px] text-muted-foreground shadow-inner">
                   <span className="text-emerald-400 text-xs">🔒</span>
                   <span className="text-foreground/80 truncate max-w-[200px]">
-                    {projectQ.data?.slug ? `/p/${projectQ.data.slug}` : `localhost:3000`}
+                    {projectQ.data?.slug ? `${projectQ.data.slug}.blackwhole.online` : `localhost:3000`}
                   </span>
                 </div>
               )}
@@ -726,12 +726,12 @@ function Workspace() {
               )}
               {projectQ.data?.published && projectQ.data.slug && (
                 <a
-                  href={`/p/${projectQ.data.slug}`}
+                  href={`https://${projectQ.data.slug}.blackwhole.online`}
                   target="_blank"
                   rel="noreferrer"
                   className="hidden items-center gap-1 text-xs text-accent hover:underline sm:flex"
                 >
-                  /p/{projectQ.data.slug} <ExternalLink className="h-3 w-3" />
+                  {projectQ.data.slug}.blackwhole.online <ExternalLink className="h-3 w-3" />
                 </a>
               )}
               <Button
@@ -969,7 +969,7 @@ function Workspace() {
           }
           qc.invalidateQueries({ queryKey: ["project", projectId] });
           qc.invalidateQueries({ queryKey: ["projects"] });
-          return res.slug;
+          return { slug: res.slug, subdomain: res.subdomain };
         }}
       />
 
@@ -1012,7 +1012,7 @@ function PublishDialog({
   defaultName: string;
   existingSlug?: string | null;
   upToDate?: boolean;
-  onPublish: (name: string) => Promise<string | null>;
+  onPublish: (name: string) => Promise<{ slug: string; subdomain: string } | null>;
   onRepair: (message: string) => void;
 }) {
   // Slice 2: the publish button is always rendered — a published site can
@@ -1023,6 +1023,10 @@ function PublishDialog({
   const [name, setName] = useState(defaultName);
   const [loading, setLoading] = useState(false);
   const [slug, setSlug] = useState<string | null>(existingSlug ?? null);
+  // The subdomain the server minted for this site (the SUBDOMAIN claim
+  // when one exists, else the slug). It is the published address; the slug
+  // is kept only as the "already published" flag and the fallback.
+  const [subdomain, setSubdomain] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [publishError, setPublishError] = useState<string | null>(null);
 
@@ -1030,27 +1034,31 @@ function PublishDialog({
     if (open) {
       setName(defaultName);
       setSlug(existingSlug ?? null);
+      setSubdomain(null);
     }
   }, [open, defaultName, existingSlug]);
 
-  const liveUrl =
-    slug && typeof window !== "undefined" ? `${window.location.origin}/p/${slug}` : "";
+  const liveUrl = slug ? `https://${subdomain ?? slug}.blackwhole.online` : "";
   const previewSlug =
     name
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/^-|-$/g, "") || "site";
   // A published slug never changes on republish (see publishProject), so
-  // the address shown for a live site is always its existing slug.
-  const shownAddress = slug ? `/p/${slug}` : `/p/${previewSlug}`;
+  // the address shown for a live site is always its existing subdomain —
+  // the SUBDOMAIN claim when one was minted, else the slug.
+  const shownAddress = slug
+    ? `${subdomain ?? slug}.blackwhole.online`
+    : `${previewSlug}.blackwhole.online`;
 
   async function publish() {
     if (!name.trim()) return;
     setLoading(true);
     setPublishError(null);
     try {
-      const s = await onPublish(name.trim());
-      setSlug(s);
+      const r = await onPublish(name.trim());
+      setSlug(r?.slug ?? null);
+      setSubdomain(r?.subdomain ?? null);
       toast.success(slug ? "Live site updated." : "Published! Your site is live.");
     } catch (err) {
       setPublishError(err instanceof Error ? err.message : "Publishing failed. Please try again.");
@@ -1066,7 +1074,7 @@ function PublishDialog({
           <DialogTitle className="font-display">Publish your site</DialogTitle>
           <DialogDescription>
             Black Whole serves your site right here, at{" "}
-            <span className="text-accent">/p/&lt;slug&gt;</span>.
+            <span className="text-accent">https://&lt;your-name&gt;.blackwhole.online</span>.
           </DialogDescription>
         </DialogHeader>
 

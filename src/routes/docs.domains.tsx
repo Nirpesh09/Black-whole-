@@ -36,8 +36,10 @@ function Domains() {
       <H2 id="published-address">Your published address</H2>
       <P>
         When you publish from the workspace, your site goes live at a Black Whole address based on
-        your project. It is HTTPS-secured, updates every time you republish, and needs no DNS or
-        hosting setup on your side. For many projects this is all you will ever need.
+        your project: https://&lt;your-name&gt;.blackwhole.online — for example, a project
+        named TutorSphere goes live at https://tutorsphere.blackwhole.online. It is
+        HTTPS-secured, updates every time you republish, and needs no DNS or hosting setup on your
+        side. For many projects this is all you will ever need.
       </P>
 
       <H2 id="domain-field">The custom domain field</H2>
