@@ -1,5 +1,6 @@
 import { DashboardOrbit } from "@/components/dashboard-shell/DashboardOrbit";
-import { EffectsSwitch } from "@/components/global/Effects";
+import { StudioControls } from "@/components/dashboard-shell/StudioControls";
+import { RecentProjects } from "@/components/dashboard-shell/RecentProjects";
 import { useQuietEffects } from "@/components/global/useQuietEffects";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -15,7 +16,7 @@ import {
   FolderKanban,
   LayoutDashboard,
   LayoutTemplate,
-  ListChecks,
+  ChevronsUpDown,
   LogOut,
   Rocket,
   Search,
@@ -30,13 +31,17 @@ import { diagCarryValue } from "@/lib/diag-flag";
 import { ensureAgent } from "@/lib/agent-chat.functions";
 import { listThreads } from "@/lib/agent-threads.functions";
 import { useBuildPreferences } from "@/hooks/use-build-preferences";
-import { GameBuilderPage } from "./agent.games";
+
 import { useSubscription } from "@/hooks/useSubscription";
-import { WEBSITE_COUNT, WEBSITE_TEMPLATES, type WebsiteTemplate } from "@/lib/website-templates/catalog";
+import {
+  WEBSITE_COUNT,
+  WEBSITE_TEMPLATES,
+  type WebsiteTemplate,
+} from "@/lib/website-templates/catalog";
 import { useIdentity, UserAvatar } from "@/components/identity/user-identity";
 import { VerifiedTick } from "@/components/identity/verified-tick";
 import { RectanglePromptBar } from "@/components/ui/RectanglePromptBar";
-import ShaderBackground from "@/components/ui/shader-background";
+
 import { CommandPalette, openCommandPalette } from "@/components/dashboard-v3/command-palette";
 import { DashboardShell } from "@/components/dashboard-shell/DashboardShell";
 import { DashboardSidebar } from "@/components/dashboard-shell/DashboardSidebar";
@@ -66,6 +71,7 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
 
 type Project = {
   id: string;
+  preview_html?: string | null;
   name?: string | null;
   slug?: string | null;
   status?: string | null;
@@ -81,7 +87,7 @@ type Project = {
 const SUGGESTION_POOL = [
   {
     icon: Rocket,
-    label: "SaaS landing page",
+    label: "Landing page",
     prompt:
       "Build a modern SaaS landing page with hero, features, pricing, and testimonials sections. Dark theme.",
   },
@@ -93,13 +99,13 @@ const SUGGESTION_POOL = [
   },
   {
     icon: ShoppingBag,
-    label: "E-commerce store",
+    label: "Online store",
     prompt:
       "Build an e-commerce store with product grid, product detail views, cart, and checkout flow.",
   },
   {
     icon: LayoutDashboard,
-    label: "AI dashboard",
+    label: "Dashboard",
     prompt:
       "Build an analytics dashboard with stat cards, charts, data tables, and a sidebar navigation. Dark theme.",
   },
@@ -243,14 +249,7 @@ function relativeTime(iso?: string | null): string {
   return `${months}mo ago`;
 }
 
-const CARD_GRADIENTS = [
-  "bg-muted",
-  "bg-muted",
-  "bg-muted",
-  "bg-muted",
-  "bg-muted",
-  "bg-muted",
-];
+const CARD_GRADIENTS = ["bg-muted", "bg-muted", "bg-muted", "bg-muted", "bg-muted", "bg-muted"];
 
 function gradientFor(id: string): string {
   let h = 0;
@@ -274,7 +273,15 @@ function titleForTab(text: string): string {
 }
 
 /** Slash-command chip token shown at the start of the prompt box. */
-function CodeChip({ label, onRemove, onClick }: { label: string; onRemove: () => void; onClick?: () => void }) {
+function CodeChip({
+  label,
+  onRemove,
+  onClick,
+}: {
+  label: string;
+  onRemove: () => void;
+  onClick?: () => void;
+}) {
   return (
     <span className="inline-flex items-center gap-1 rounded-full border border-border bg-muted py-1 pl-2.5 pr-1 text-xs font-medium text-foreground">
       {onClick ? (
@@ -302,6 +309,7 @@ function ProfileMenu({ projects, dropUp }: { projects: Project[]; dropUp?: boole
   const { user } = useAuth();
   const navigate = useNavigate();
   const reduceMotion = useReducedMotion();
+  const quiet = useQuietEffects();
   const [open, setOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -342,8 +350,8 @@ function ProfileMenu({ projects, dropUp }: { projects: Project[]; dropUp?: boole
   return (
     <div ref={menuRef} className="relative">
       <motion.button
-        whileHover={reduceMotion ? undefined : { scale: 1.06 }}
-        whileTap={reduceMotion ? undefined : { scale: 0.94 }}
+        whileHover={reduceMotion || quiet ? undefined : { scale: 1.06 }}
+        whileTap={reduceMotion || quiet ? undefined : { scale: 0.94 }}
         transition={{ type: "spring", stiffness: 400, damping: 20 }}
         onClick={() => setOpen((v) => !v)}
         aria-label="Account menu"
@@ -353,7 +361,12 @@ function ProfileMenu({ projects, dropUp }: { projects: Project[]; dropUp?: boole
           open && "ring-foreground/40",
         )}
       >
-        {initial}
+        <UserAvatar identity={ident} size={34} />
+        <span className="min-w-0 flex-1 text-left">
+          <span className="block truncate">{ident.displayName || initial}</span>
+          <small className="block font-normal text-muted-foreground">Personal workspace</small>
+        </span>
+        <ChevronsUpDown size={16} />
       </motion.button>
 
       <AnimatePresence>
@@ -364,7 +377,7 @@ function ProfileMenu({ projects, dropUp }: { projects: Project[]; dropUp?: boole
             exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -6, scale: 0.97 }}
             transition={{ type: "spring", stiffness: 400, damping: 28 }}
             className={cn(
-              "absolute left-0 z-50 w-80 overflow-hidden rounded-2xl border border-border bg-card/95 shadow-[0_24px_80px_-12px_rgba(0,0,0,0.8)] backdrop-blur-xl",
+              "absolute left-0 z-50 w-full max-h-[70dvh] overflow-y-auto rounded-2xl border border-border bg-card/95 shadow-[0_24px_80px_-12px_rgba(0,0,0,0.8)] backdrop-blur-xl",
               dropUp ? "bottom-12" : "top-12",
             )}
           >
@@ -470,14 +483,15 @@ function TemplateCard({
   onUse: (t: WebsiteTemplate) => void;
 }) {
   const reduceMotion = useReducedMotion();
+  const quiet = useQuietEffects();
   // A <div>, not a <button>: the site's global button finish forces every
   // <button> (and [role="button"]) to a 999px pill radius, which turned
   // these cards into circles. Keyboard activation is wired by hand.
   return (
     <motion.div
       initial={false}
-      whileHover={reduceMotion ? undefined : { y: -4 }}
-      whileTap={reduceMotion ? undefined : { scale: 0.98 }}
+      whileHover={reduceMotion || quiet ? undefined : { y: -4 }}
+      whileTap={reduceMotion || quiet ? undefined : { scale: 0.98 }}
       transition={{ type: "spring", stiffness: 300, damping: 24 }}
       onClick={() => onUse(template)}
       onKeyDown={(e) => {
@@ -510,7 +524,9 @@ function TemplateCard({
       </div>
       <div className="p-2.5">
         <h4 className="truncate text-sm font-semibold text-foreground">{template.name}</h4>
-        <p className="mt-0.5 truncate text-xs capitalize text-muted-foreground">{template.category}</p>
+        <p className="mt-0.5 truncate text-xs capitalize text-muted-foreground">
+          {template.category}
+        </p>
       </div>
     </motion.div>
   );
@@ -521,10 +537,15 @@ function TemplateCard({
 function DashboardHome() {
   const navigate = useNavigate();
   const reduceMotion = useReducedMotion();
+  const quiet = useQuietEffects();
   const [prompt, setPrompt] = useState("");
   const [starting, setStarting] = useState(false);
-  const quiet = useQuietEffects();
-  const [shownSuggestions, setShownSuggestions] = useState(() => pickSuggestions());
+
+  const [shownSuggestions, setShownSuggestions] = useState(() => [
+    SUGGESTION_POOL[0],
+    SUGGESTION_POOL[3],
+    SUGGESTION_POOL[2],
+  ]);
   const shuffleSuggestions = () => setShownSuggestions(pickSuggestions());
   const promptRef = useRef<HTMLTextAreaElement>(null);
   const carouselRef = useRef<HTMLDivElement>(null);
@@ -610,7 +631,7 @@ function DashboardHome() {
 
   /* ── Slash commands (Code mode prompt bar) ── */
   const slash = useSlashCommands("code");
-  const { setMode: setBuildMode } = useBuildPreferences();
+  const { mode: buildMode, setMode: setBuildMode } = useBuildPreferences();
 
   /* ── Superagent mode: the user's agent + past chat threads ── */
   const ensureAgentFn = useServerFn(ensureAgent);
@@ -658,9 +679,7 @@ function DashboardHome() {
   };
 
   const handleThreadCreated = (threadId: string, title: string) => {
-    setTabs((prev) =>
-      prev.map((t) => (t.id === activeTabId ? { ...t, threadId, title } : t)),
-    );
+    setTabs((prev) => prev.map((t) => (t.id === activeTabId ? { ...t, threadId, title } : t)));
     queryClient.invalidateQueries({ queryKey: ["chat-threads", agentId] });
   };
 
@@ -681,21 +700,62 @@ function DashboardHome() {
     }
   };
 
-  const { data: projects = [] } = useQuery({
+  const {
+    data: projects = [],
+    isPending: loadingProjects,
+    isError: projectError,
+  } = useQuery({
     queryKey: ["projects"],
     queryFn: () => listFn(),
   });
 
+  const { user } = useAuth();
+  const starKey = user?.id ? "bw.studio.stars." + user.id : null;
+  const [pins, setPins] = useState<{ key: string | null; ids: string[] }>({ key: null, ids: [] });
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+    if (!starKey) return;
+    try {
+      const ids: unknown = JSON.parse(localStorage.getItem(starKey) ?? "[]");
+      if (Array.isArray(ids))
+        setPins({ key: starKey, ids: ids.filter((id): id is string => typeof id === "string") });
+    } catch {
+      /* Stars still work in memory when storage is unavailable. */
+    }
+  }, [starKey]);
+  const starred = pins.key === starKey ? pins.ids : [];
+  const onStar = (id: string) => {
+    const ids = starred.includes(id) ? starred.filter((x) => x !== id) : [id, ...starred];
+    setPins({ key: starKey, ids });
+    try {
+      if (starKey) localStorage.setItem(starKey, JSON.stringify(ids));
+    } catch {
+      /* session only */
+    }
+  };
+  const openGames = () => {
+    void navigate({ to: "/agent/games" });
+  };
+  useEffect(() => {
+    const keyboard = (e: KeyboardEvent) => {
+      if (
+        e.shiftKey &&
+        !e.altKey &&
+        !e.metaKey &&
+        !e.ctrlKey &&
+        e.key.toLowerCase() === "n" &&
+        !e.repeat &&
+        !(
+          e.target instanceof HTMLElement &&
+          e.target.closest("input,textarea,select,[contenteditable=true],[role=dialog]")
+        )
+      ) {
         e.preventDefault();
-        openCommandPalette();
+        newTab("code");
       }
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
+    window.addEventListener("keydown", keyboard);
+    return () => window.removeEventListener("keydown", keyboard);
+  });
 
   const BUILD_TYPE_BRIEF: Record<string, string> = {
     web: "Build type: Web application — a multi-screen product with real navigation, persistent state and a data layer. Build the working app shell first, then each screen.",
@@ -781,7 +841,7 @@ function DashboardHome() {
   const projectList = projects as Project[];
 
   // Normal / Game dashboard mode (Game = Game Builder portal, Pro-locked).
-  const [gameMode, setGameMode] = useState<"normal" | "game">("normal");
+
   const { isPro, loading: subLoading, subscription } = useSubscription();
   const planLabel = subscription?.plan
     ? subscription.plan.charAt(0).toUpperCase() + subscription.plan.slice(1)
@@ -790,20 +850,11 @@ function DashboardHome() {
       : "Free";
 
   const scrollCarousel = (dir: 1 | -1) => {
-    carouselRef.current?.scrollBy({ left: dir * 560, behavior: reduceMotion || quiet ? "auto" : "smooth" });
+    carouselRef.current?.scrollBy({
+      left: dir * 560,
+      behavior: reduceMotion || quiet ? "auto" : "smooth",
+    });
   };
-
-  // Game mode = full-site takeover: the whole page becomes the Game Builder
-  // portal (dark #111111 world with its own header; "Dashboard" link returns
-  // to normal mode). Free users get the full-page lock screen instead.
-  if (gameMode === "game") {
-    return (
-      <div className="min-h-screen bg-background text-foreground">
-        <CommandPalette />
-        <GameBuilderPage />
-      </div>
-    );
-  }
 
   return (
     <DashboardShell
@@ -812,6 +863,8 @@ function DashboardHome() {
         <DashboardSidebar
           projects={projectList}
           planLabel={planLabel}
+          starred={starred}
+          onStar={onStar}
           onSearch={openCommandPalette}
           onNewChat={() => newTab("chat")}
           onNewProject={() => newTab("code")}
@@ -831,7 +884,7 @@ function DashboardHome() {
       onNewTab={() => newTab(mode)}
       projects={projectList}
       planLabel={planLabel}
-      onGameMode={() => setGameMode("game")}
+      onGameMode={openGames}
       gameLocked={!subLoading && !isPro}
       onFocusPrompt={() => {
         if (mode === "chat") chatFocusRef.current?.();
@@ -839,7 +892,7 @@ function DashboardHome() {
       }}
       chatMode={mode === "chat"}
     >
-      <CommandPalette />
+      <CommandPalette projects={projectList} />
       {mode === "chat" ? (
         <DashboardChat
           key={activeTab.id}
@@ -853,282 +906,196 @@ function DashboardHome() {
         />
       ) : (
         <>
-      {/* Full-page shader layer behind the main column only (absolute, so
-          it never paints over the icon rail or sidebar). */}
-      <div className="pointer-events-none absolute inset-0 z-0" aria-hidden="true">
-        {!quiet && <ShaderBackground className="h-full w-full opacity-95" />}
-      </div>
-      <main className="relative z-10 mx-auto max-w-6xl px-6">
-        {/* ── Hero: prompt-first ── */}
-        <motion.section
-          initial={false}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, ease: "easeOut" }}
-          className="bw-launch mx-auto flex min-h-[calc(100vh-3rem)] max-w-3xl flex-col items-center justify-center sm:px-6 py-12 text-center"
-        >
-          <DashboardOrbit />
-          <h1 className="bw-hero-heading text-center text-4xl font-semibold tracking-tight text-foreground sm:text-5xl md:text-6xl">
-            {mode === "code" ? "What can I help build?" : "How can I help?"}
-          </h1>
-          <p className="bw-hero-sub mx-auto mt-4 max-w-xl text-[15px] leading-relaxed text-foreground">
-            {mode === "code"
-              ? "Describe your idea and Black Whole turns it into a real, working web app — design, code, and deployment handled."
-              : "Ask anything — plan an idea, fix a bug, or change a project you already started."}
-          </p>
-
-          <div className="bw-composer relative mt-8 w-full">
-            {slash.menuOpen && (
-              <SlashMenu
-                commands={slash.commands}
-                selected={slash.selected}
-                onSelect={(cmd) => slash.applyCommand(cmd, prompt, setPrompt)}
-                onHover={(i) => slash.setSelected(i)}
-              />
-            )}
-            <MissionDialog
-              open={slash.missionDialogOpen}
-              config={slash.chips.mission ?? { type: "custom", effort: "High" }}
-              onChange={(c) => slash.setChips((prev) => ({ ...prev, mission: c }))}
-              onClose={() => slash.setMissionDialogOpen(false)}
-            />
-            <RectanglePromptBar
-              value={prompt}
-              onChange={(v) => setPrompt(slash.onPromptChange(v))}
-              onSubmit={startBuild}
-              sending={starting}
-              maxLength={4000}
-              externalTextareaRef={promptRef}
-              placeholder={
-                mode === "code" ? "Describe the app you want to build…" : "Ask anything…"
-              }
-              {...(mode === "code"
-                ? { buildType, onBuildTypeChange: pickBuildType, osKind, onOsKindChange: pickOsKind }
-                : {})}
-              onKeyDown={(e) => slash.onPromptKeyDown(e, prompt, setPrompt)}
-              headerContent={
-                slash.chips.plan ||
-                slash.chips.compact ||
-                slash.chips.mission !== null ||
-                slash.chips.paused ||
-                slash.chips.closeAfter ? (
-                  <div className="flex flex-wrap items-center gap-1.5 pb-2">
-                    {slash.chips.plan && (
-                      <CodeChip label="/plan" onRemove={() => slash.removeChip("plan")} />
-                    )}
-                    {slash.chips.compact && (
-                      <CodeChip label="/compact" onRemove={() => slash.removeChip("compact")} />
-                    )}
-                    {slash.chips.mission && (
-                      <CodeChip
-                        label={`/mission · ${slash.chips.mission.type} · ${slash.chips.mission.effort}`}
-                        onRemove={() => slash.removeChip("mission")}
-                        onClick={() => slash.setMissionDialogOpen(true)}
-                      />
-                    )}
-                    {slash.chips.paused && (
-                      <CodeChip
-                        label="/pause — queue paused"
-                        onRemove={() => slash.removeChip("paused")}
-                      />
-                    )}
-                    {slash.chips.closeAfter && (
-                      <CodeChip
-                        label="/close — closes after the build starts"
-                        onRemove={() => slash.removeChip("closeAfter")}
-                      />
-                    )}
-                  </div>
-                ) : undefined
-              }
-              className="mx-auto max-w-[1000px]"
-            />
-            {slash.chips.paused && (
-              <button
-                type="button"
-                onClick={slash.resumeQueue}
-                className="mx-auto mt-2 block rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-foreground transition-colors hover:bg-accent"
-              >
-                Queue paused — Resume
-              </button>
-            )}
-          </div>
-
-          {/* Suggestion chips — rotating sets of 3, shuffle deals a new set */}
-          <div className="mt-5 flex flex-col items-center gap-3">
-            <div className="flex items-center gap-2 text-[13px] text-muted-foreground">
-              <span>Not sure where to start? Try these</span>
-              <button
-                type="button"
-                aria-label="Shuffle suggestions"
-                title="Shuffle suggestions"
-                onClick={shuffleSuggestions}
-                className="flex h-6 w-6 items-center justify-center text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-              >
-                <Shuffle className="h-3.5 w-3.5" />
-              </button>
-            </div>
-            <div className="bw-deal flex flex-wrap items-center justify-center gap-2">
-              {shownSuggestions.map((s) => (
-                <motion.button
-                  key={s.label}
-                  whileHover={reduceMotion ? undefined : { scale: 1.04, y: -1 }}
-                  whileTap={reduceMotion ? undefined : { scale: 0.96 }}
-                  transition={{ type: "spring", stiffness: 400, damping: 22 }}
-                  onClick={() => {
-                    setPrompt(s.prompt);
-                    promptRef.current?.focus();
-                  }}
-                  className="flex items-center gap-1.5 border border-border bg-muted/50 px-3.5 py-1.5 text-[13px] text-foreground backdrop-blur-md transition-colors hover:border-foreground/40 hover:bg-accent hover:text-foreground"
-                >
-                  <s.icon className="h-3.5 w-3.5 text-foreground" />
-                  {s.label}
-                </motion.button>
-              ))}
-            </div>
-            <div className="bw-dashboard-options">
-              <button
-                type="button"
-                aria-pressed={slash.chips.plan}
-                title="Ask for a plan before changing files"
-                onClick={() => slash.setChips((chips) => ({ ...chips, plan: !chips.plan }))}
-              >
-                <ListChecks size={14} /> Plan first
-              </button>
-              <button type="button" onClick={() => openCommandPalette()}>
-                <Search size={14} /> Quick actions
-              </button>
-              <EffectsSwitch label />
-            </div>
-          </div>
-        </motion.section>
-
-        {/* ── Templates carousel (Code mode only) ── */}
-        {mode === "code" && (
-          <motion.section
-            initial={false}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, margin: "-80px" }}
-            transition={{ duration: 0.5, ease: "easeOut" }}
-            className="relative -mx-6 mt-0 border-t border-border bg-background px-6 py-16 sm:py-20"
-          >
-            {/* Top glow divider */}
-            <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-foreground/40 to-transparent" />
-            <div className="mb-8 flex items-center justify-between gap-4">
-              <div className="flex items-center gap-2.5">
-                <LayoutTemplate className="h-5 w-5 text-foreground" />
-                <h2 className="text-xl font-semibold tracking-tight drop-shadow-[0_2px_12px_rgba(0,0,0,0.6)]">
-                  Start with a template
-                </h2>
-              </div>
-              <div className="flex items-center gap-3">
-                <div className="flex items-center gap-1">
+          <div className="bwd-home">
+            <section className="bw-launch">
+              <DashboardOrbit />
+              <h1>
+                What will you build <em>today?</em>
+              </h1>
+              <div className="bw-composer relative">
+                {slash.menuOpen && (
+                  <SlashMenu
+                    commands={slash.commands}
+                    selected={slash.selected}
+                    onSelect={(cmd) => slash.applyCommand(cmd, prompt, setPrompt)}
+                    onHover={(i) => slash.setSelected(i)}
+                  />
+                )}
+                <MissionDialog
+                  open={slash.missionDialogOpen}
+                  config={slash.chips.mission ?? { type: "custom", effort: "High" }}
+                  onChange={(c) => slash.setChips((prev) => ({ ...prev, mission: c }))}
+                  onClose={() => slash.setMissionDialogOpen(false)}
+                />
+                <RectanglePromptBar
+                  value={prompt}
+                  onChange={(v) => setPrompt(slash.onPromptChange(v))}
+                  onSubmit={startBuild}
+                  sending={starting}
+                  maxLength={4000}
+                  externalTextareaRef={promptRef}
+                  placeholder="Describe what you want to build..."
+                  hideModeSwitch
+                  footerExtra={
+                    <StudioControls
+                      type={buildType}
+                      os={osKind}
+                      selectType={pickBuildType}
+                      selectOs={pickOsKind}
+                      mode={slash.chips.plan ? "plan" : buildMode}
+                      selectMode={(v) => {
+                        if (v === "build") slash.removeChip("plan");
+                        setBuildMode(v);
+                      }}
+                      onMission={() => {
+                        slash.setChips((old) => ({
+                          ...old,
+                          mission: old.mission ?? { type: "custom", effort: "High" },
+                        }));
+                        slash.setMissionDialogOpen(true);
+                      }}
+                      onChat={() => changeMode("chat")}
+                      onGame={openGames}
+                      planFirst={slash.chips.plan}
+                      onPlan={() => slash.setChips((c) => ({ ...c, plan: !c.plan }))}
+                    />
+                  }
+                  onKeyDown={(e) => slash.onPromptKeyDown(e, prompt, setPrompt)}
+                  headerContent={
+                    slash.chips.plan ||
+                    slash.chips.compact ||
+                    slash.chips.mission !== null ||
+                    slash.chips.paused ||
+                    slash.chips.closeAfter ? (
+                      <div className="flex flex-wrap items-center gap-1.5 pb-2">
+                        {slash.chips.plan && (
+                          <CodeChip label="/plan" onRemove={() => slash.removeChip("plan")} />
+                        )}
+                        {slash.chips.compact && (
+                          <CodeChip label="/compact" onRemove={() => slash.removeChip("compact")} />
+                        )}
+                        {slash.chips.mission && (
+                          <CodeChip
+                            label={`/mission · ${slash.chips.mission.type} · ${slash.chips.mission.effort}`}
+                            onRemove={() => slash.removeChip("mission")}
+                            onClick={() => slash.setMissionDialogOpen(true)}
+                          />
+                        )}
+                        {slash.chips.paused && (
+                          <CodeChip
+                            label="/pause — queue paused"
+                            onRemove={() => slash.removeChip("paused")}
+                          />
+                        )}
+                        {slash.chips.closeAfter && (
+                          <CodeChip
+                            label="/close — closes after the build starts"
+                            onRemove={() => slash.removeChip("closeAfter")}
+                          />
+                        )}
+                      </div>
+                    ) : undefined
+                  }
+                  className="bwd-input"
+                />
+                {slash.chips.paused && (
                   <button
                     type="button"
-                    onClick={() => scrollCarousel(-1)}
-                    aria-label="Scroll templates left"
-                    className="flex h-8 w-8 items-center justify-center rounded-md border border-border text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                    onClick={slash.resumeQueue}
+                    className="mx-auto mt-2 block rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-foreground transition-colors hover:bg-accent"
                   >
-                    <ChevronLeft className="h-4 w-4" />
+                    Queue paused — Resume
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => scrollCarousel(1)}
-                    aria-label="Scroll templates right"
-                    className="flex h-8 w-8 items-center justify-center rounded-md border border-border text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-                  >
-                    <ChevronRight className="h-4 w-4" />
-                  </button>
-                </div>
-                <Link
-                  to="/templates"
-                  className="group flex items-center gap-1 text-sm text-foreground transition-colors hover:text-foreground"
-                >
-                  Browse all {WEBSITE_COUNT}
-                  <ChevronRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
-                </Link>
+                )}
               </div>
-            </div>
 
-            <div
-              ref={carouselRef}
-              className="flex snap-x snap-mandatory gap-4 overflow-x-auto pb-2 [scrollbar-width:thin]"
-            >
-              {TEMPLATE_CAROUSEL.map((t) => (
-                <TemplateCard key={t.id} template={t} onUse={useTemplate} />
-              ))}
-            </div>
-          </motion.section>
-        )}
+              <div className="bw-deal">
+                {shownSuggestions.map((s) => (
+                  <motion.button
+                    key={s.label}
+                    whileHover={reduceMotion || quiet ? undefined : { scale: 1.04, y: -1 }}
+                    whileTap={reduceMotion || quiet ? undefined : { scale: 0.96 }}
+                    transition={{ type: "spring", stiffness: 400, damping: 22 }}
+                    onClick={() => {
+                      setPrompt(s.prompt);
+                      promptRef.current?.focus();
+                    }}
+                    className="flex items-center gap-1.5 border border-border bg-muted/50 px-3.5 py-1.5 text-[13px] text-foreground backdrop-blur-md transition-colors hover:border-foreground/40 hover:bg-accent hover:text-foreground"
+                  >
+                    <s.icon className="h-3.5 w-3.5 text-foreground" />
+                    {s.label}
+                  </motion.button>
+                ))}
+                <button
+                  type="button"
+                  aria-label="Shuffle suggestions"
+                  title="Shuffle suggestions"
+                  onClick={shuffleSuggestions}
+                >
+                  <Shuffle size={16} />
+                </button>
+              </div>
+            </section>
+            <RecentProjects
+              projects={projectList}
+              starred={starred}
+              onStar={onStar}
+              loading={loadingProjects}
+              error={projectError}
+              focus={() => promptRef.current?.focus()}
+            />
 
-        {/* ── Brand section ── */}
-        <motion.section
-          initial={false}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, margin: "-80px" }}
-          transition={{ duration: 0.7, ease: "easeOut" }}
-          className="relative -mx-6 flex flex-col items-center justify-center border-t border-border bg-background px-6 py-20 sm:py-28 text-center"
-        >
-          <motion.h2
-            initial={false}
-            whileInView={{ opacity: 1, scale: 1 }}
-            viewport={{ once: true }}
-            transition={{ duration: 0.8, ease: "easeOut" }}
-            className="bg-gradient-to-b from-foreground via-foreground/80 to-muted-foreground bg-clip-text text-6xl font-bold tracking-tight text-transparent drop-shadow-[0_4px_30px_rgba(0,0,0,0.5)] sm:text-8xl"
-          >
-            Black Whole
-          </motion.h2>
-          <p className="mx-auto mt-6 max-w-2xl text-lg text-foreground drop-shadow-[0_1px_12px_rgba(0,0,0,0.8)]">
-            The AI that builds your ideas into real websites.
-          </p>
-
-          <div className="mx-auto mt-10 grid max-w-3xl gap-4 text-left sm:grid-cols-3">
-            {[
-              {
-                icon: Zap,
-                title: "Prompt to website",
-                desc: "Describe it in words. Get a live site in minutes.",
-              },
-              {
-                icon: Rocket,
-                title: "Publish instantly",
-                desc: "One click and your site is live for the world.",
-              },
-              {
-                icon: LayoutTemplate,
-                title: "100% free to start",
-                desc: "No card required. Build your first apps free.",
-              },
-            ].map((f, i) => (
-              <motion.div
-                key={f.title}
+            {/* ── Templates carousel (Code mode only) ── */}
+            {mode === "code" && (
+              <motion.section
                 initial={false}
                 whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ duration: 0.5, delay: i * 0.12, ease: "easeOut" }}
-                className="rounded-2xl border border-border bg-muted/60 p-5 backdrop-blur-md"
+                viewport={{ once: true, margin: "-80px" }}
+                transition={{ duration: 0.5, ease: "easeOut" }}
+                className="bwd-section bwd-templates"
               >
-                <f.icon className="h-6 w-6 text-foreground" />
-                <h3 className="mt-3 font-semibold text-foreground">{f.title}</h3>
-                <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{f.desc}</p>
-              </motion.div>
-            ))}
-          </div>
+                <div className="bwd-section-head">
+                  <h2>Templates</h2>
+                  <div className="flex items-center gap-3">
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => scrollCarousel(-1)}
+                        aria-label="Scroll templates left"
+                        className="flex h-8 w-8 items-center justify-center rounded-md border border-border text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                      >
+                        <ChevronLeft className="h-4 w-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => scrollCarousel(1)}
+                        aria-label="Scroll templates right"
+                        className="flex h-8 w-8 items-center justify-center rounded-md border border-border text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                      >
+                        <ChevronRight className="h-4 w-4" />
+                      </button>
+                    </div>
+                    <Link
+                      to="/templates"
+                      className="group flex items-center gap-1 text-sm text-foreground transition-colors hover:text-foreground"
+                    >
+                      View all ({WEBSITE_COUNT})
+                      <ChevronRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+                    </Link>
+                  </div>
+                </div>
 
-          <motion.button
-            whileHover={reduceMotion ? undefined : { scale: 1.04 }}
-            whileTap={reduceMotion ? undefined : { scale: 0.96 }}
-            transition={{ type: "spring", stiffness: 400, damping: 22 }}
-            onClick={() => {
-              window.scrollTo({ top: 0, behavior: reduceMotion ? "auto" : "smooth" });
-              promptRef.current?.focus();
-            }}
-            className="mt-10 inline-flex items-center gap-2 bg-primary px-8 py-3.5 text-sm font-semibold text-primary-foreground shadow-[0_8px_40px_-8px_rgba(255,255,255,0.4)] transition-shadow hover:shadow-[0_8px_50px_-4px_rgba(255,255,255,0.5)]"
-          >
-            Start building free
-            <ArrowRight className="h-4 w-4" />
-          </motion.button>
-        </motion.section>
-      </main>
+                <div
+                  ref={carouselRef}
+                  className="flex snap-x snap-mandatory gap-4 overflow-x-auto pb-2 [scrollbar-width:thin]"
+                >
+                  {TEMPLATE_CAROUSEL.map((t) => (
+                    <TemplateCard key={t.id} template={t} onUse={useTemplate} />
+                  ))}
+                </div>
+              </motion.section>
+            )}
+          </div>
         </>
       )}
     </DashboardShell>

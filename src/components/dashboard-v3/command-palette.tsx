@@ -1,20 +1,9 @@
-import {
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { useNavigate } from "@tanstack/react-router";
-import {
-  Search,
-  CornerDownLeft,
-  Sparkles,
-  BookOpen,
-  Flag,
-  Plus,
-} from "lucide-react";
+import { Search, CornerDownLeft, Sparkles, BookOpen, Flag, Plus } from "lucide-react";
+import { projectTitle } from "@/lib/safe-preview";
+import type { SidebarProject } from "@/components/dashboard-shell/DashboardSidebar";
 import { navGroups } from "./app-shared";
 import { cn } from "@/lib/utils";
 
@@ -36,7 +25,7 @@ type Entry = {
  * Raycast-style command palette (21st.dev Rafael Porto pattern, adapted).
  * ⌘K / Ctrl+K to toggle, arrows + enter to run, esc to close.
  */
-export function CommandPalette() {
+export function CommandPalette({ projects }: { projects?: SidebarProject[] } = {}) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [activeIdx, setActiveIdx] = useState(0);
@@ -104,15 +93,21 @@ export function CommandPalette() {
         run: () => navigate({ to: "/issue" }),
       },
     ];
-    return [...nav, ...actions];
-  }, [navigate]);
+    const matches: Entry[] = (projects ?? []).map((p) => ({
+      title: projectTitle(p),
+      desc: "Open workspace",
+      icon: <BookOpen className="size-4" />,
+      group: "Projects",
+      run: () => navigate({ to: "/workspace/$projectId", params: { projectId: p.id } }),
+    }));
+    return [...nav, ...actions, ...matches];
+  }, [navigate, projects]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return entries;
     return entries.filter(
-      (e) =>
-        e.title.toLowerCase().includes(q) || e.desc.toLowerCase().includes(q),
+      (e) => e.title.toLowerCase().includes(q) || e.desc.toLowerCase().includes(q),
     );
   }, [entries, query]);
 
@@ -127,12 +122,10 @@ export function CommandPalette() {
       const t = window.setTimeout(() => inputRef.current?.focus(), 40);
       return () => window.clearTimeout(t);
     }
-  }, [open ]);
+  }, [open]);
 
   useEffect(() => {
-    const el = listRef.current?.querySelector<HTMLElement>(
-      `[data-idx="${activeIdx}"]`,
-    );
+    const el = listRef.current?.querySelector<HTMLElement>(`[data-idx="${activeIdx}"]`);
     el?.scrollIntoView({ block: "nearest" });
   }, [activeIdx]);
 
@@ -153,7 +146,8 @@ export function CommandPalette() {
   };
 
   const rows = useMemo(() => {
-    const out: ({ kind: "header"; name: string } | { kind: "row"; entry: Entry; idx: number })[] = [];
+    const out: ({ kind: "header"; name: string } | { kind: "row"; entry: Entry; idx: number })[] =
+      [];
     let last = "";
     filtered.forEach((entry, idx) => {
       if (entry.group !== last) {
@@ -184,9 +178,7 @@ export function CommandPalette() {
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.97, y: -14 }}
             transition={
-              reduceMotion
-                ? { duration: 0 }
-                : { type: "spring", stiffness: 500, damping: 36 }
+              reduceMotion ? { duration: 0 } : { type: "spring", stiffness: 500, damping: 36 }
             }
             className="mx-auto mt-[14vh] w-[min(640px,92vw)] overflow-hidden rounded-2xl border border-white/10 bg-[#141416] shadow-2xl shadow-black/70"
             onClick={(e) => e.stopPropagation()}
@@ -226,9 +218,7 @@ export function CommandPalette() {
                     onMouseEnter={() => setActiveIdx(row.idx)}
                     className={cn(
                       "flex w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-left",
-                      row.idx === activeIdx
-                        ? "bg-indigo-500/[0.16] text-white"
-                        : "text-zinc-300",
+                      row.idx === activeIdx ? "bg-indigo-500/[0.16] text-white" : "text-zinc-300",
                     )}
                   >
                     <span
@@ -242,12 +232,8 @@ export function CommandPalette() {
                       {row.entry.icon}
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-medium">
-                        {row.entry.title}
-                      </span>
-                      <span className="block truncate text-xs text-zinc-500">
-                        {row.entry.desc}
-                      </span>
+                      <span className="block truncate text-sm font-medium">{row.entry.title}</span>
+                      <span className="block truncate text-xs text-zinc-500">{row.entry.desc}</span>
                     </span>
                     {row.entry.kbd && (
                       <kbd className="rounded-md border border-white/10 bg-white/5 px-1.5 py-0.5 text-[10px] text-zinc-500">

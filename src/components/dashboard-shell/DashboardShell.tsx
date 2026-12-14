@@ -7,13 +7,17 @@ import {
   FolderKanban,
   Gamepad2,
   Lock,
-  PanelLeftOpen,
   PanelRight,
   Sparkles,
   SquareTerminal,
   X,
 } from "lucide-react";
-import { IconRail } from "./IconRail";
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
+import { EffectsSwitch } from "@/components/global/Effects";
+import { openCommandPalette } from "@/components/dashboard-v3/command-palette";
+import { Search, Plus, Ellipsis, PanelLeft } from "lucide-react";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import "./studio.css";
 import { DashboardTabs, type DashboardTab, type DashboardTabMode } from "./DashboardTabs";
 import type { SidebarProject } from "./DashboardSidebar";
 import { useIdentity, UserAvatar } from "@/components/identity/user-identity";
@@ -46,13 +50,6 @@ function relativeTime(iso?: string | null): string {
   return `${Math.floor(days / 30)}mo ago`;
 }
 
-/**
- * Freebuff-style dashboard shell in Black Whole black/white: 48px icon rail,
- * 256px sidebar, top bar with Code/Superagent toggle + tab strip + layout toggles,
- * toggleable right panel (Files / Details) and bottom terminal panel.
- * The panels show real data where it exists and honest empty states where a
- * chat hasn't started yet — the same pattern Freebuff itself uses.
- */
 export function DashboardShell({
   avatar,
   renderSidebar,
@@ -89,6 +86,12 @@ export function DashboardShell({
   chatMode?: boolean;
   children: ReactNode;
 }) {
+  const [drawer, setDrawer] = useState(false);
+  const [tools, setTools] = useState(false);
+  const toggleSidebar = () =>
+    window.matchMedia("(max-width: 950px)").matches
+      ? setDrawer((v) => !v)
+      : setSidebarCollapsed((v) => !v);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [rightPanel, setRightPanel] = useState<RightPanel>(null);
   const [terminalOpen, setTerminalOpen] = useState(false);
@@ -105,145 +108,170 @@ export function DashboardShell({
       const target = e.target as HTMLElement | null;
       if (
         target &&
-        (target.tagName === "INPUT" ||
-          target.tagName === "TEXTAREA" ||
-          target.isContentEditable)
+        (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)
       )
         return;
       e.preventDefault();
-      setSidebarCollapsed((v) => !v);
+      toggleSidebar();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
+  const mobileClose = () => setDrawer(false);
+  const side = (close: () => void) => (
+    <div className="bwd-side">
+      {renderSidebar({ onCollapse: close })}
+      <div className="bwd-account">{avatar}</div>
+    </div>
+  );
+  const toolButtons = (
+    <>
+      {!chatMode && (
+        <button
+          type="button"
+          onClick={() => {
+            setTools(false);
+            toggleRightPanel("files");
+          }}
+          aria-pressed={rightPanel === "files"}
+        >
+          <FileCode2 />
+          Files
+        </button>
+      )}
+      <button
+        type="button"
+        onClick={() => {
+          setTools(false);
+          toggleRightPanel("details");
+        }}
+        aria-pressed={rightPanel === "details"}
+      >
+        <PanelRight />
+        Details
+      </button>
+      {!chatMode && (
+        <button
+          type="button"
+          onClick={() => {
+            setTools(false);
+            setTerminalOpen((v) => !v);
+          }}
+          aria-pressed={terminalOpen}
+        >
+          <SquareTerminal />
+          Terminal
+        </button>
+      )}
+      <button
+        type="button"
+        onClick={() => {
+          setTools(false);
+          onNewTab();
+        }}
+      >
+        <Plus />
+        New tab
+      </button>
+      <EffectsSwitch label />
+    </>
+  );
   return (
-    <div className="bw-dashboard flex h-screen w-full overflow-hidden bg-background text-foreground">
-      <IconRail avatar={avatar} />
-      {!sidebarCollapsed && renderSidebar({ onCollapse: () => setSidebarCollapsed(true) })}
-
+    <div className="bw-dashboard bw-studio">
+      <div className="bwd-desktop" data-collapsed={sidebarCollapsed} inert={sidebarCollapsed}>
+        {side(() => setSidebarCollapsed(true))}
+      </div>
+      <Sheet open={drawer} onOpenChange={setDrawer}>
+        <SheetContent side="left" className="bw-studio bwd-drawer">
+          <SheetTitle className="sr-only">Dashboard navigation</SheetTitle>
+          {side(mobileClose)}
+        </SheetContent>
+      </Sheet>
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* Top bar: Code/Superagent toggle, tab strip, layout toggles */}
-        <header className="flex h-12 shrink-0 items-center gap-2 border-b border-border bg-background/80 px-3">
-          {sidebarCollapsed && (
+        <header className="bwd-top">
+          <div className="bwd-crumb">
             <button
               type="button"
-              onClick={() => setSidebarCollapsed(false)}
-              aria-label="Expand sidebar"
-              title="Expand sidebar"
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+              aria-label="Toggle sidebar"
+              title="Toggle sidebar"
+              onClick={toggleSidebar}
             >
-              <PanelLeftOpen className="h-4 w-4" />
+              <PanelLeft />
             </button>
-          )}
-
-          {/* Code / Superagent segmented toggle */}
-          <div
-            role="tablist"
-            aria-label="Workspace mode"
-            className="flex shrink-0 items-center rounded-full border border-border bg-muted p-1"
-          >
-            {(
-              [
-                { id: "code", label: "Code", icon: Code2 },
-                { id: "chat", label: "Superagent", icon: Sparkles },
-              ] as const
-            ).map((m) => {
-              const active = mode === m.id;
-              return (
-                <button
-                  key={m.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => onModeChange(m.id)}
-                  className={cn(
-                    "flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition-colors",
-                    active ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground",
-                  )}
-                >
-                  <m.icon className="h-3.5 w-3.5" />
-                  {m.label}
-                </button>
-              );
-            })}
+            <span>Dashboard</span>
+            <button type="button" onClick={onNewTab} aria-label="New workspace tab" title="New tab">
+              <Plus />
+            </button>
           </div>
-
-          <DashboardTabs
-            tabs={tabs}
-            activeId={activeTabId}
-            onSelect={onSelectTab}
-            onClose={onCloseTab}
-            onNew={onNewTab}
-          />
-
-          {onGameMode && !chatMode && (
+          <div className="bwd-modes" role="group" aria-label="Workspace mode">
             <button
               type="button"
-              onClick={onGameMode}
-              title={gameLocked ? "Game Builder — Pro feature" : "Game Builder"}
-              className="flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-border bg-muted px-3 text-xs font-semibold text-foreground transition-colors hover:bg-accent hover:text-foreground"
+              aria-pressed={mode === "code"}
+              onClick={() => onModeChange("code")}
             >
-              <Gamepad2 className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Game</span>
-              {gameLocked && <Lock className="h-3 w-3 text-amber-500" />}
+              <Code2 />
+              Code
             </button>
-          )}
-
-          {/* Layout toggles — Superagent mode keeps only the right panel */}
-          <div className="flex shrink-0 items-center gap-1">
-            {!chatMode && (
-              <button
-                type="button"
-                onClick={() => toggleRightPanel("files")}
-                aria-label="Toggle files panel"
-                aria-pressed={rightPanel === "files"}
-                title="Files"
-                className={cn(
-                  "flex h-8 w-8 items-center justify-center rounded-md transition-colors hover:bg-accent hover:text-foreground",
-                  rightPanel === "files" ? "bg-accent text-foreground" : "text-muted-foreground",
-                )}
-              >
-                <FileCode2 className="h-4 w-4" />
-              </button>
-            )}
             <button
               type="button"
-              onClick={() => toggleRightPanel("details")}
-              aria-label="Toggle details panel"
-              aria-pressed={rightPanel === "details"}
-              title="Details"
-              className={cn(
-                "flex h-8 w-8 items-center justify-center rounded-md transition-colors hover:bg-accent hover:text-foreground",
-                rightPanel === "details" ? "bg-accent text-foreground" : "text-muted-foreground",
-              )}
+              aria-pressed={mode === "chat"}
+              onClick={() => onModeChange("chat")}
             >
-              <PanelRight className="h-4 w-4" />
+              <Sparkles />
+              Superagent
             </button>
-            {!chatMode && (
+            {onGameMode && (
               <button
                 type="button"
-                onClick={() => setTerminalOpen((v) => !v)}
-                aria-label="Toggle terminal"
-                aria-pressed={terminalOpen}
-                title="Terminal"
-                className={cn(
-                  "flex h-8 w-8 items-center justify-center rounded-md transition-colors hover:bg-accent hover:text-foreground",
-                  terminalOpen ? "bg-accent text-foreground" : "text-muted-foreground",
-                )}
+                title={gameLocked ? "Game Builder — Pro feature" : "Game Builder"}
+                onClick={onGameMode}
               >
-                <SquareTerminal className="h-4 w-4" />
+                <Gamepad2 />
+                Game{gameLocked && <Lock size={11} />}
               </button>
             )}
+          </div>
+          <div className="bwd-tools">
+            <button
+              type="button"
+              onClick={() => openCommandPalette()}
+              title="Search (Ctrl K)"
+              aria-label="Search workspace"
+            >
+              <Search />
+              <kbd>Ctrl K</kbd>
+            </button>
+            <EffectsSwitch />
+            <Popover open={tools} onOpenChange={setTools}>
+              <PopoverTrigger asChild>
+                <button type="button" aria-label="Workspace tools" title="Workspace tools">
+                  <Ellipsis />
+                </button>
+              </PopoverTrigger>
+              <PopoverContent align="end" className="bw-studio bwd-menu">
+                {toolButtons}
+              </PopoverContent>
+            </Popover>
           </div>
         </header>
-
+        {(tabs.length > 1 || tabs[0]?.threadId) && (
+          <div className="bwd-tabs">
+            <DashboardTabs
+              tabs={tabs}
+              activeId={activeTabId}
+              onSelect={onSelectTab}
+              onClose={onCloseTab}
+              onNew={onNewTab}
+            />
+          </div>
+        )}
         {/* Workspace + right panel */}
-        <div className="flex min-h-0 flex-1">
+        <div className="relative flex min-h-0 flex-1">
           <main className="relative min-w-0 flex-1 overflow-y-auto">{children}</main>
 
           {rightPanel && (
-            <aside className="flex w-80 shrink-0 flex-col overflow-hidden border-l border-border bg-background">
+            <aside className="bwd-panel flex w-80 shrink-0 flex-col overflow-hidden border-l border-border bg-background">
               <div className="flex h-11 shrink-0 items-center justify-between border-b border-border px-4">
                 <span className="text-sm font-semibold text-foreground">
                   {rightPanel === "files" ? "Files" : "Details"}
@@ -337,7 +365,7 @@ export function DashboardShell({
 
         {/* Terminal */}
         {terminalOpen && (
-          <section className="flex h-60 shrink-0 flex-col border-t border-border bg-background">
+          <section className="bwd-terminal flex h-60 shrink-0 flex-col border-t border-border bg-background">
             <div className="flex h-10 shrink-0 items-center justify-between border-b border-border px-4">
               <span className="flex items-center gap-2 text-sm font-semibold text-foreground">
                 <SquareTerminal className="h-4 w-4 text-muted-foreground" />

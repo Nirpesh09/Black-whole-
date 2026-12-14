@@ -20,7 +20,7 @@ import {
   Users,
   Zap,
 } from "lucide-react";
-import { WarpLogo } from "@/components/WarpLogo";
+import { LayoutDashboard, LayoutGrid, Blocks, BookOpen, Settings, Gift, Star } from "lucide-react";
 import { FableCreditsCard } from "@/components/agent/FableCreditsCard";
 import { getReferralInfo } from "@/lib/user.functions";
 import { cn } from "@/lib/utils";
@@ -57,14 +57,6 @@ function relativeTime(iso?: string | null): string {
   return `${Math.floor(days / 30)}mo ago`;
 }
 
-/**
- * 256px "Projects and chats" sidebar. All rows are real:
- * - Search opens the command palette (Ctrl+K).
- * - New Superagent chat / New project open a fresh tab in Superagent / Code mode.
- * - Projects lists the user's real projects (click opens the workspace).
- * - Plan row links to real usage; Invite copies the real referral link.
- * - Apps & downloads links to the real docs pages for each surface.
- */
 export interface SidebarChat {
   id: string;
   title?: string | null;
@@ -78,6 +70,8 @@ export function DashboardSidebar({
   onNewChat,
   onNewProject,
   onCollapse,
+  starred,
+  onStar,
   variant = "projects",
   chats = [],
   activeChatId = null,
@@ -89,6 +83,8 @@ export function DashboardSidebar({
   onNewChat: () => void;
   onNewProject: () => void;
   onCollapse: () => void;
+  starred: string[];
+  onStar: (id: string) => void;
   /** Superagent mode: the list section shows chats (past threads) instead of projects. */
   variant?: "projects" | "chats";
   chats?: SidebarChat[];
@@ -123,74 +119,88 @@ export function DashboardSidebar({
     window.setTimeout(() => setCopied(false), 1500);
   };
 
+  const mobileDone = () => {
+    if (window.matchMedia("(max-width: 950px)").matches) onCollapse();
+  };
+  const isChat = variant === "chats";
+  const pinned = projects.filter((p) => starred.includes(p.id));
+  const nav = [
+    { label: "Dashboard", to: "/dashboard", icon: LayoutDashboard },
+    { label: "Projects", to: "/projects", icon: FolderKanban },
+    { label: "Templates", to: "/templates", icon: LayoutGrid },
+    { label: "Integrations", to: "/agent/connectors", icon: Blocks },
+  ] as const;
   return (
-    <aside className="flex h-full w-64 shrink-0 flex-col overflow-hidden border-r border-border bg-background">
-      {/* Header */}
-      <div className="flex items-center gap-2 px-3 pb-2 pt-3">
-        <WarpLogo size={20} animated={false} />
-        <span className="flex-1 truncate text-sm font-semibold text-foreground">Projects and chats</span>
+    <aside className="bwd-nav">
+      <div className="bwd-brand">
+        <Link to="/dashboard" onClick={mobileDone}>
+          <img src="/studio/bw.svg" width="40" height="19" alt="" />
+          Black Whole
+        </Link>
         <button
           type="button"
-          onClick={onSearch}
-          aria-label="Search chats"
-          title="Search chats (Ctrl+K)"
-          className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-        >
-          <Search className="h-4 w-4" />
-        </button>
-        <button
-          type="button"
-          onClick={onCollapse}
-          aria-label="Collapse sidebar"
           title="Collapse sidebar"
-          className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+          aria-label="Collapse sidebar"
+          onClick={onCollapse}
         >
-          <PanelLeftClose className="h-4 w-4" />
+          <PanelLeftClose />
         </button>
       </div>
-
-      <div className="flex-1 overflow-y-auto px-2 pb-4">
-        {/* New Superagent chat / New project */}
-        <div className="space-y-1">
+      <div className="bwd-scroll">
+        <button
+          type="button"
+          className="bwd-new"
+          onClick={() => {
+            onNewProject();
+            mobileDone();
+          }}
+        >
+          <Plus />
+          New project<kbd>⇧ N</kbd>
+        </button>
+        <nav aria-label="Primary">
+          {nav.map((item) => (
+            <Link
+              key={item.to}
+              to={item.to}
+              onClick={mobileDone}
+              className={item.to === "/dashboard" && !isChat ? "is-active" : ""}
+            >
+              <item.icon />
+              {item.label}
+            </Link>
+          ))}
           <button
             type="button"
-            onClick={onNewChat}
-            className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] font-medium text-foreground transition-colors hover:bg-accent hover:text-foreground"
+            onClick={() => {
+              onNewChat();
+              mobileDone();
+            }}
+            className={isChat ? "is-active" : ""}
           >
-            <MessageSquarePlus className="h-4 w-4 text-muted-foreground" />
+            <MessageSquarePlus />
             New Superagent chat
           </button>
-          <button
-            type="button"
-            onClick={onNewProject}
-            className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] font-medium text-foreground transition-colors hover:bg-accent hover:text-foreground"
-          >
-            <Plus className="h-4 w-4 text-muted-foreground" />
-            New project
-          </button>
-        </div>
-
-        {/* Plan / credits */}
-        <Link
-          to="/usage"
-          className="mt-3 flex items-center gap-2.5 rounded-lg border border-border bg-muted px-3 py-2.5 transition-colors hover:border-foreground/40 hover:bg-accent"
-        >
-          <Zap className="h-4 w-4 shrink-0 text-foreground" />
-          <span className="min-w-0 flex-1 truncate text-[13px] text-foreground">
-            {planLabel} plan
-          </span>
-          <span className="shrink-0 text-xs text-muted-foreground">Usage →</span>
-        </Link>
-
+        </nav>
         {/* Projects — or Superagent chats in Superagent mode */}
-        <div className="mt-5">
+        <div className="bwd-projects">
           <div className="flex items-center justify-between px-2.5 pb-1.5">
             <span className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
               {variant === "chats" && <Sparkles className="h-3.5 w-3.5" />}
-              {variant === "chats" ? "Superagent" : "Projects"}
+              {isChat ? "Superagent" : pinned.length ? "Starred & recent" : "Recent projects"}
             </span>
             <span className="text-[11px] text-muted-foreground">
-              {variant === "chats" ? chats.length : projects.length}
+              <button
+                type="button"
+                title="Search (Ctrl K)"
+                aria-label="Search projects and chats"
+                onClick={() => {
+                  mobileDone();
+                  onSearch();
+                }}
+              >
+                <Search size={15} />
+              </button>
             </span>
           </div>
           {variant === "chats" ? (
@@ -204,7 +214,10 @@ export function DashboardSidebar({
                   <li key={c.id}>
                     <button
                       type="button"
-                      onClick={() => onOpenChat?.(c.id)}
+                      onClick={() => {
+                        onOpenChat?.(c.id);
+                        mobileDone();
+                      }}
                       className={cn(
                         "group flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left transition-colors hover:bg-accent",
                         activeChatId === c.id && "bg-accent",
@@ -230,103 +243,123 @@ export function DashboardSidebar({
               Start your first project — describe an idea above.
             </p>
           ) : (
-            <ul className="space-y-0.5">
-              {projects.map((p) => (
-                <li key={p.id}>
-                  <Link
-                    to="/workspace/$projectId"
-                    params={{ projectId: p.id }}
-                    className="group flex items-center gap-2.5 rounded-lg px-2.5 py-2 transition-colors hover:bg-accent"
-                  >
-                    <FolderKanban className="h-4 w-4 shrink-0 text-muted-foreground group-hover:text-foreground" />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[13px] text-foreground group-hover:text-foreground">
-                        {projectTitle(p)}
-                      </span>
-                      <span className="mt-0.5 flex items-center gap-1 text-[11px] text-muted-foreground">
-                        <Clock className="h-3 w-3" />
-                        {relativeTime(p.updated_at)}
-                      </span>
-                    </span>
-                  </Link>
-                </li>
-              ))}
+            <ul>
+              {[...pinned, ...projects.filter((p) => !starred.includes(p.id))].map((p) => {
+                const selected = starred.includes(p.id);
+                return (
+                  <li className="bwd-item" key={p.id}>
+                    <Link
+                      title={projectTitle(p) + " · " + relativeTime(p.updated_at)}
+                      to="/workspace/$projectId"
+                      params={{ projectId: p.id }}
+                    >
+                      <span>{projectTitle(p).slice(0, 1).toUpperCase()}</span>
+                      <span className="truncate">{projectTitle(p)}</span>
+                    </Link>
+                    <button
+                      type="button"
+                      title={selected ? "Unstar project" : "Star in this browser"}
+                      aria-label={(selected ? "Unstar " : "Star ") + projectTitle(p)}
+                      aria-pressed={selected}
+                      onClick={() => onStar(p.id)}
+                    >
+                      <Star size={14} fill={selected ? "currentColor" : "none"} />
+                    </button>
+                  </li>
+                );
+              })}
             </ul>
           )}
-          {/* No separate Superagent surface: Superagent IS the chat mode —
-              its threads are the list above, so there is no extra link here. */}
-          {variant !== "chats" && (
-            <Link
-              to="/projects"
-              className="mt-1 flex items-center gap-2 rounded-lg px-2.5 py-2 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-            >
-              <FolderKanban className="h-4 w-4" />
-              View all projects
+        </div>
+        <div className="bwd-bottom">
+          <nav aria-label="Account and resources">
+            <Link to="/usage">
+              <Zap />
+              {planLabel} plan <span className="ml-auto text-xs">Usage</span>
             </Link>
-          )}
-        </div>
+            <Link to="/chat">
+              <MessageSquare />
+              Chat
+            </Link>
+            <Link to="/badges">
+              <Gift />
+              Earn badges
+            </Link>
+            <Link to="/docs">
+              <BookOpen />
+              Docs &amp; guides
+            </Link>
+            <Link to="/settings">
+              <Settings />
+              Settings
+            </Link>
+          </nav>
+          <details>
+            <summary>Invite friends &amp; resources</summary>
+            {/* Invite friends — real referral link + real count */}
+            <div className="mt-5 border-t border-border pt-4">
+              <button
+                type="button"
+                onClick={copyInviteLink}
+                className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left transition-colors hover:bg-accent"
+                title="Copy your invite link"
+              >
+                <Users className="h-4 w-4 shrink-0 text-muted-foreground" />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[13px] font-medium text-foreground">
+                    Invite friends
+                  </span>
+                  <span className="block text-[11px] text-muted-foreground">
+                    {referral?.invitedCount ?? 0} joined — you both earn free runs
+                  </span>
+                </span>
+                {copied ? (
+                  <Check className="h-4 w-4 shrink-0 text-foreground" />
+                ) : (
+                  <Copy className="h-4 w-4 shrink-0 text-muted-foreground" />
+                )}
+              </button>
+            </div>
 
-        {/* Invite friends — real referral link + real count */}
-        <div className="mt-5 border-t border-border pt-4">
-          <button
-            type="button"
-            onClick={copyInviteLink}
-            className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left transition-colors hover:bg-accent"
-            title="Copy your invite link"
-          >
-            <Users className="h-4 w-4 shrink-0 text-muted-foreground" />
-            <span className="min-w-0 flex-1">
-              <span className="block text-[13px] font-medium text-foreground">Invite friends</span>
-              <span className="block text-[11px] text-muted-foreground">
-                {referral?.invitedCount ?? 0} joined — you both earn free runs
-              </span>
-            </span>
-            {copied ? (
-              <Check className="h-4 w-4 shrink-0 text-foreground" />
-            ) : (
-              <Copy className="h-4 w-4 shrink-0 text-muted-foreground" />
-            )}
-          </button>
+            {/* Docs & guides */}
+            <div className="mt-5 border-t border-border pt-4">
+              <p className="px-2.5 pb-1.5 text-[11px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
+                Docs &amp; guides
+              </p>
+              <Link
+                to="/docs/getting-started"
+                className={cn(
+                  "flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] text-foreground",
+                  "transition-colors hover:bg-accent hover:text-foreground",
+                )}
+              >
+                <Monitor className="h-4 w-4 shrink-0 text-muted-foreground" />
+                Getting started
+                <span className="ml-auto text-[11px] text-muted-foreground">Guide</span>
+              </Link>
+              <Link
+                to="/docs/secrets"
+                className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] text-foreground transition-colors hover:bg-accent hover:text-foreground"
+              >
+                <Terminal className="h-4 w-4 shrink-0 text-muted-foreground" />
+                API keys
+                <span className="ml-auto text-[11px] text-muted-foreground">Secrets</span>
+              </Link>
+              <Link
+                to="/docs/getting-started"
+                className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] text-foreground transition-colors hover:bg-accent hover:text-foreground"
+              >
+                <Smartphone className="h-4 w-4 shrink-0 text-muted-foreground" />
+                Add to home screen
+                <span className="ml-auto text-[11px] text-muted-foreground">Guide</span>
+              </Link>
+              <p className="flex items-start gap-2 px-2.5 pb-1 pt-2 text-[11px] leading-relaxed text-muted-foreground">
+                <Download className="mt-0.5 h-3 w-3 shrink-0" />
+                Black Whole runs as a web app on every device — no install needed.
+              </p>
+            </div>
+          </details>
         </div>
-
-        {/* Docs & guides */}
-        <div className="mt-5 border-t border-border pt-4">
-          <p className="px-2.5 pb-1.5 text-[11px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
-            Docs &amp; guides
-          </p>
-          <Link
-            to="/docs/getting-started"
-            className={cn(
-              "flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] text-foreground",
-              "transition-colors hover:bg-accent hover:text-foreground",
-            )}
-          >
-            <Monitor className="h-4 w-4 shrink-0 text-muted-foreground" />
-            Getting started
-            <span className="ml-auto text-[11px] text-muted-foreground">Guide</span>
-          </Link>
-          <Link
-            to="/docs/secrets"
-            className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] text-foreground transition-colors hover:bg-accent hover:text-foreground"
-          >
-            <Terminal className="h-4 w-4 shrink-0 text-muted-foreground" />
-            API keys
-            <span className="ml-auto text-[11px] text-muted-foreground">Secrets</span>
-          </Link>
-          <Link
-            to="/docs/getting-started"
-            className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] text-foreground transition-colors hover:bg-accent hover:text-foreground"
-          >
-            <Smartphone className="h-4 w-4 shrink-0 text-muted-foreground" />
-            Add to home screen
-            <span className="ml-auto text-[11px] text-muted-foreground">Guide</span>
-          </Link>
-          <p className="flex items-start gap-2 px-2.5 pb-1 pt-2 text-[11px] leading-relaxed text-muted-foreground">
-            <Download className="mt-0.5 h-3 w-3 shrink-0" />
-            Black Whole runs as a web app on every device — no install needed.
-          </p>
-        </div>
-
         {/* Fable balance — Ultra + staff only; renders nothing for
             everyone else (the card gates itself on the same access
             check as the picker). */}
