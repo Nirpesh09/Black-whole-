@@ -1,4 +1,4 @@
-import { loadTurnstile } from "@/lib/turnstile-loader.client";
+import { loadTurnstile } from "@/lib/turnstile-loader";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import {

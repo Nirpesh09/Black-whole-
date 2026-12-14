@@ -1,4 +1,4 @@
-import { loadTurnstile } from "@/lib/turnstile-loader.client";
+import { loadTurnstile } from "@/lib/turnstile-loader";
 // Cloudflare Turnstile for the sign-in / sign-up form.
 //
 // The site-wide gate already runs an invisible challenge, but a login form needs

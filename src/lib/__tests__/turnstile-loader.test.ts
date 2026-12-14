@@ -10,7 +10,7 @@ afterEach(() => {
 
 describe("shared Turnstile loader", () => {
   it("loads a single script and waits for provider readiness for concurrent callers", async () => {
-    const { loadTurnstile } = await import("../turnstile-loader.client");
+    const { loadTurnstile } = await import("../turnstile-loader");
     const first = loadTurnstile();
     const second = loadTurnstile();
     expect(second).toBe(first);
@@ -39,7 +39,7 @@ describe("shared Turnstile loader", () => {
   });
 
   it("drops a failed script and can start one clean retry", async () => {
-    const { loadTurnstile } = await import("../turnstile-loader.client");
+    const { loadTurnstile } = await import("../turnstile-loader");
     const first = loadTurnstile();
     const firstScript = document.querySelector(selector);
     firstScript?.dispatchEvent(new Event("error"));
