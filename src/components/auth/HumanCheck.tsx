@@ -1,3 +1,4 @@
+import { loadTurnstile } from "@/lib/turnstile-loader.client";
 // Cloudflare Turnstile for the sign-in / sign-up form.
 //
 // The site-wide gate already runs an invisible challenge, but a login form needs
@@ -25,40 +26,13 @@ import { useEffect, useRef, useState } from "react";
 declare global {
   interface Window {
     turnstile?: {
-      render: (
-        el: HTMLElement,
-        opts: Record<string, unknown>,
-      ) => string;
+      render: (el: HTMLElement, opts: Record<string, unknown>) => string;
       reset: (id?: string) => void;
       // Same shape as the site gate's declaration (one global type).
       execute: (id?: string) => void;
       remove: (id?: string) => void;
     };
   }
-}
-
-const SCRIPT_SRC = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
-let scriptPromise: Promise<void> | null = null;
-
-function loadTurnstile(): Promise<void> {
-  if (typeof window === "undefined") return Promise.resolve();
-  if (window.turnstile) return Promise.resolve();
-  if (scriptPromise) return scriptPromise;
-  scriptPromise = new Promise<void>((resolve, reject) => {
-    const s = document.createElement("script");
-    s.src = SCRIPT_SRC;
-    s.async = true;
-    s.defer = true;
-    s.onload = () => resolve();
-    s.onerror = () => {
-      // A failed load must not poison the retry: drop the rejected
-      // promise so the next attempt fetches the script again.
-      scriptPromise = null;
-      reject(new Error("turnstile failed to load"));
-    };
-    document.head.appendChild(s);
-  });
-  return scriptPromise;
 }
 
 export function HumanCheck({
@@ -176,9 +150,7 @@ export function HumanCheck({
   if (siteKey === null) {
     return (
       <div className="mt-3">
-        <p className="text-center text-[11px] text-muted-foreground">
-          Loading security check…
-        </p>
+        <p className="text-center text-[11px] text-muted-foreground">Loading security check…</p>
       </div>
     );
   }
@@ -203,8 +175,7 @@ export function HumanCheck({
           </button>
           {onWidgetUnavailable ? (
             <p className="mt-1 text-[11px] text-muted-foreground">
-              You can still continue below — Google, GitHub, or email with a
-              verification code.
+              You can still continue below — Google, GitHub, or email with a verification code.
             </p>
           ) : null}
         </div>

@@ -1,6 +1,11 @@
+import { loadTurnstile } from "@/lib/turnstile-loader.client";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { getSiteGateConfig, verifySiteVisitor, hasVerifiedSession } from "@/lib/site-gate.functions";
+import {
+  getSiteGateConfig,
+  verifySiteVisitor,
+  hasVerifiedSession,
+} from "@/lib/site-gate.functions";
 
 const KEY = "bh.site-gate.v1";
 const TTL = 12 * 60 * 60 * 1000;
@@ -175,31 +180,19 @@ export function SiteGate({ children }: { children: ReactNode }) {
     <>
       {children}
       {/* Hidden container for invisible Turnstile widget */}
-      <div ref={box} style={{ position: "absolute", width: 0, height: 0, overflow: "hidden", pointerEvents: "none" }} aria-hidden />
+      <div
+        ref={box}
+        style={{
+          position: "absolute",
+          width: 0,
+          height: 0,
+          overflow: "hidden",
+          pointerEvents: "none",
+        }}
+        aria-hidden
+      />
     </>
   );
-}
-
-function loadTurnstile(): Promise<void> {
-  return new Promise((resolve, reject) => {
-    if (window.turnstile) {
-      resolve();
-      return;
-    }
-    const timeout = window.setTimeout(() => reject(new Error("script-timeout")), 10000);
-    (window as unknown as Record<string, unknown>).__bhTurnstileBg = () => {
-      window.clearTimeout(timeout);
-      resolve();
-    };
-    const s = document.createElement("script");
-    s.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=__bhTurnstileBg";
-    s.async = true;
-    s.onerror = () => {
-      window.clearTimeout(timeout);
-      reject(new Error("script-error"));
-    };
-    document.head.appendChild(s);
-  });
 }
 
 /** Hook for components that need to know verification status. */
