@@ -19,7 +19,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           # Only the commit reviewed for the initial, unrouted rollout.
-          ref: acf71f755ed466d9fec09006b5121ec369985d9a
+          ref: 10e4c2a27bea22e95716050edce13c0c34317884
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
