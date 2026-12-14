@@ -1,0 +1,45 @@
+name: Black Whole production version upload
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: blackwhole-app-production-upload
+  cancel-in-progress: false
+
+jobs:
+  upload-version:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Upload only the reviewed Game Builder route fix.
+          ref: 2e8504616ae76905ccb0c572883ef404c2313812
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --no-audit --no-fund
+      - run: node --test scripts/cloudflare-owned-{build,runtime}.test.mjs scripts/cloudflare-private-qa.test.mjs
+      - run: npx --no-install vitest run src/lib/__tests__/game-route-layout.test.ts
+      - name: Build using only the owned Supabase project
+        run: node scripts/cloudflare-owned-build.mjs
+        env:
+          BW_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.BW_CF_SUPABASE_PUBLISHABLE_KEY }}
+      - name: Verify the existing application Worker is the only target
+        run: |
+          jq -e '.name == "blackwhole-app" and .main == "index.mjs" and .workers_dev == false and .preview_urls == false and .routes == [] and .no_bundle == true and .keep_vars == true' .output/server/wrangler.cutover.json >/dev/null
+      - name: Install the pinned deploy client without credentials
+        run: npm install --prefix "$RUNNER_TEMP/blackwhole-wrangler" --no-audit --no-fund wrangler@4.173.1
+      - name: Upload only — do not change routes or active traffic
+        run: '"$RUNNER_TEMP/blackwhole-wrangler/node_modules/.bin/wrangler" versions upload --config .output/server/wrangler.cutover.json --keep-vars --tag game-layout-fix --message "Games outside Superagent, 2e850461"'
+        env:
+          CLOUDFLARE_ACCOUNT_ID: 8796cfface1982052186980d716df34a
+          CLOUDFLARE_API_TOKEN: ${{ secrets.BW_CF_BLACKWHOLE_DEPLOY_TOKEN }}
+          WRANGLER_SEND_METRICS: "false"
+          WRANGLER_LOG_PATH: ${{ runner.temp }}
