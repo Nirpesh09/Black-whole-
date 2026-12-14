@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, readFileSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 
@@ -73,7 +73,7 @@ export function buildSettings(env) {
   return { bindings, buildEnv };
 }
 
-export function workerConfig(generated, bindings) {
+export function workerConfig(generated, bindings, { privateQa = false } = {}) {
   if (
     generated.main !== "index.mjs" ||
     generated.assets?.directory !== "../public" ||
@@ -85,10 +85,10 @@ export function workerConfig(generated, bindings) {
   }
   return {
     name: worker,
-    main: generated.main,
+    main: privateQa ? "private-qa-entry.mjs" : generated.main,
     compatibility_date: generated.compatibility_date,
     compatibility_flags: generated.compatibility_flags,
-    assets: generated.assets,
+    assets: privateQa ? { ...generated.assets, run_worker_first: true } : generated.assets,
     // Nitro already produced a module bundle; bundling again breaks lazily loaded dependencies.
     no_bundle: true,
     rules: generated.rules,
@@ -102,11 +102,22 @@ export function workerConfig(generated, bindings) {
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
   const { bindings, buildEnv } = buildSettings(process.env);
+  const privateQa = process.env.BW_ENABLE_PRIVATE_QA === "1";
   const build = spawnSync("npm", ["run", "build"], { env: buildEnv, stdio: "inherit" });
   if (build.status !== 0) process.exit(build.status ?? 1);
   const generated = JSON.parse(readFileSync(".output/server/wrangler.json", "utf8"));
+  if (privateQa) {
+    copyFileSync(
+      new URL("./cloudflare-private-qa-gate.mjs", import.meta.url),
+      ".output/server/private-qa-gate.mjs",
+    );
+    copyFileSync(
+      new URL("./cloudflare-private-qa-entry.mjs", import.meta.url),
+      ".output/server/private-qa-entry.mjs",
+    );
+  }
   writeFileSync(
     ".output/server/wrangler.cutover.json",
-    JSON.stringify(workerConfig(generated, bindings), null, 2) + "\n",
+    JSON.stringify(workerConfig(generated, bindings, { privateQa }), null, 2) + "\n",
   );
 }
