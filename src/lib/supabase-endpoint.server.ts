@@ -53,10 +53,7 @@ async function keyWorks(url: string, key: string): Promise<boolean> {
  * same three sources the client does, in the same order.
  */
 function legacyEnvPair(): { url: string; key: string } {
-  const url =
-    process.env["SUPABASE_URL"] ||
-    import.meta.env.VITE_SUPABASE_URL ||
-    "";
+  const url = process.env["SUPABASE_URL"] || import.meta.env.VITE_SUPABASE_URL || "";
   const key =
     process.env["SUPABASE_PUBLISHABLE_KEY"] ||
     process.env["SUPABASE_ANON_KEY"] ||
@@ -73,14 +70,16 @@ function legacyEnvPair(): { url: string; key: string } {
  * missing and surfaces as not-configured instead of silently mixing halves.
  */
 function ownPair(): { url: string; key: string } | null {
-  const url = process.env["BW_SUPABASE_URL"]?.trim();
+  const strict = process.env["BW_SUPABASE_ONLY"] === "1";
+  const url = process.env["BW_SUPABASE_URL"]?.trim().replace(/\/$/, "");
+  if (strict && url !== "https://jmzinowvcsffqcqycsuw.supabase.co") {
+    // A configured cutover deliberately cannot use legacy credentials or hosts.
+    return { url: "", key: "" };
+  }
   if (!url) return null;
   return {
     url,
-    key:
-      process.env["BW_SUPABASE_PUBLISHABLE_KEY"] ||
-      process.env["BW_SUPABASE_ANON_KEY"] ||
-      "",
+    key: process.env["BW_SUPABASE_PUBLISHABLE_KEY"] || process.env["BW_SUPABASE_ANON_KEY"] || "",
   };
 }
 
@@ -126,7 +125,11 @@ export function warmSupabaseEndpoint(): void {
  * Lovable-managed project. Without it, the legacy drift fallback applies:
  * the project the key belongs to wins over a misconfigured URL.
  */
-export async function resolveSupabaseEndpoint(): Promise<{ url: string; key: string; verified: boolean }> {
+export async function resolveSupabaseEndpoint(): Promise<{
+  url: string;
+  key: string;
+  verified: boolean;
+}> {
   const own = ownPair();
   if (own) {
     const { url, key } = own;
@@ -168,7 +171,6 @@ export async function resolveSupabaseEndpoint(): Promise<{ url: string; key: str
   return { url, key, verified: false };
 }
 
-
 // ---------------------------------------------------------------------------
 // Service-role half.
 //
@@ -200,7 +202,9 @@ async function serviceKeyWorks(url: string, key: string): Promise<boolean> {
 }
 
 function serviceKeyCandidates(): string[] {
-  const names = ownPair()
+  const own = ownPair();
+  if (own && !own.url) return [];
+  const names = own
     ? ["BW_SUPABASE_SERVICE_ROLE_KEY", "BW_SERVICE_ROLE_KEY"]
     : ["SUPABASE_SERVICE_ROLE_KEY", "BW_SERVICE_ROLE_KEY"];
   return names.map((n) => process.env[n]).filter((k): k is string => !!k);
