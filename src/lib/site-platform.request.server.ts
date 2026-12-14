@@ -38,7 +38,13 @@ const PUBLISHED_PATH_PREFIX = "/p/";
 
 function isReservedHost(host: string): boolean {
   const h = host.split(":")[0].toLowerCase();
+  // The Cloudflare dashboard's authenticated preview rewrites the request to
+  // this hostname, even when its HTTP panel is given the canonical app URL.
+  // Keep workers.dev and version URLs disabled; never reserve a wildcard.
+  const isOwnedWorkerPreview =
+    process.env["BW_SUPABASE_ONLY"] === "1" && h === "blackwhole-app.parulnirpesh.workers.dev";
   return (
+    isOwnedWorkerPreview ||
     h === APP_HOST ||
     h === `www.${APP_HOST}` ||
     // The app host is Black Whole itself, never a tenant site: without this
@@ -368,9 +374,7 @@ async function handleSiteRequestInner(request: Request): Promise<Response | null
     // inner path is the site root. tenantInnerPath is only valid once
     // the pathname actually carries the slashed base.
     if (onAppOrigin && (request.method === "GET" || request.method === "HEAD")) {
-      const innerPath = url.pathname.startsWith(route.base)
-        ? tenantInnerPath(route, url)
-        : "/";
+      const innerPath = url.pathname.startsWith(route.base) ? tenantInnerPath(route, url) : "/";
       return new Response(null, {
         status: 301,
         headers: { location: `${tenantCanonicalUrl(site, innerPath)}${url.search}` },
@@ -429,13 +433,19 @@ async function handleSiteRequestInner(request: Request): Promise<Response | null
 
     // ---- Password unlock for private sites ----
     if (isUnlock) {
-      if (request.method !== "POST") return html(passwordGateHtml(site, base), 405, {}, onAppOrigin);
+      if (request.method !== "POST")
+        return html(passwordGateHtml(site, base), 405, {}, onAppOrigin);
       const form = await request.formData().catch(() => null);
       const given = String(form?.get("password") ?? "");
       const { verifySitePassword } = await import("./site-platform.server");
       const ok = await verifySitePassword(given, site.passwordHash);
       if (!ok)
-        return html(passwordGateHtml(site, base, "That password is not right."), 401, {}, onAppOrigin);
+        return html(
+          passwordGateHtml(site, base, "That password is not right."),
+          401,
+          {},
+          onAppOrigin,
+        );
       const cookie = `${`bw_site_${site.slug.replace(/[^a-z0-9_-]/gi, "")}`}=${siteCookieValue(
         site.slug,
         site.passwordHash ?? "",
@@ -455,9 +465,7 @@ async function handleSiteRequestInner(request: Request): Promise<Response | null
     // the file-serving branch below is unreachable on reserved hosts for
     // ANY method, not just GET/HEAD.
     if (onAppOrigin) {
-      const innerPath = url.pathname.startsWith(route.base)
-        ? tenantInnerPath(route, url)
-        : "/";
+      const innerPath = url.pathname.startsWith(route.base) ? tenantInnerPath(route, url) : "/";
       return new Response(null, {
         status: 308,
         headers: { location: `${tenantCanonicalUrl(site, innerPath)}${url.search}` },
@@ -552,9 +560,9 @@ async function handleSiteRequestInner(request: Request): Promise<Response | null
         },
       });
       const stored =
-      route.kind === "tenant" &&
-      site.access !== "password" &&
-      (await edgeCachePut(request, response));
+        route.kind === "tenant" &&
+        site.access !== "password" &&
+        (await edgeCachePut(request, response));
       // Set AFTER the put: edgeCachePut stores a copy built from the
       // response as passed, so this header never leaks into the cached
       // copy — a hit did no DB work, so it must not carry a stale number.
