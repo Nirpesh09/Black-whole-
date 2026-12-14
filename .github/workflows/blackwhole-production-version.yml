@@ -19,7 +19,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           # Upload only the reviewed Game Builder route fix.
-          ref: 2e8504616ae76905ccb0c572883ef404c2313812
+          ref: 2a11c3139029f37bcf2ff62c7e623069e2e1e928
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -37,7 +37,7 @@ jobs:
       - name: Install the pinned deploy client without credentials
         run: npm install --prefix "$RUNNER_TEMP/blackwhole-wrangler" --no-audit --no-fund wrangler@4.173.1
       - name: Upload only — do not change routes or active traffic
-        run: '"$RUNNER_TEMP/blackwhole-wrangler/node_modules/.bin/wrangler" versions upload --config .output/server/wrangler.cutover.json --keep-vars --tag game-layout-fix --message "Games outside Superagent, 2e850461"'
+        run: '"$RUNNER_TEMP/blackwhole-wrangler/node_modules/.bin/wrangler" versions upload --config .output/server/wrangler.cutover.json --keep-vars --tag game-layout-fix --message "Games outside Superagent, 2a11c313"'
         env:
           CLOUDFLARE_ACCOUNT_ID: 8796cfface1982052186980d716df34a
           CLOUDFLARE_API_TOKEN: ${{ secrets.BW_CF_BLACKWHOLE_DEPLOY_TOKEN }}
