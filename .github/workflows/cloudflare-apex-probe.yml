@@ -1,0 +1,40 @@
+name: Black Whole apex cutover probe
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Check fresh DNS and the live Worker without logging keys
+        shell: bash
+        run: |
+          set -u
+          host=blackwhole.online
+          stamp=$(date +%s)
+          dns=$(curl -fsS --max-time 12 "https://dns.google/resolve?name=$host&type=A") || dns='{}'
+          printf 'Public DNS A: '
+          jq -r '[.Answer[]? | select(.type==1) | .data] | join(", ")' <<< "$dns"
+          edge=$(jq -r '[.Answer[]? | select(.type==1) | .data] | first // empty' <<< "$dns")
+          probe() {
+            local name=$1; shift
+            local data="$RUNNER_TEMP/blackwhole-$name"
+            local result
+            result=$(curl "$@" -sS --max-time 12 -w '%{http_code}' -o "$data" "https://$host/api/health?ci-cutover=$stamp-$name") || { echo "$name: request failed"; return; }
+            printf '%s HTTP %s ' "$name" "$result"
+            jq -c '{supabase:.data.supabase}' "$data" 2>/dev/null || echo 'non-JSON response'
+          }
+          probe ordinary
+          if [[ "$edge" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            probe published-edge --resolve "$host:443:$edge"
+            data="$RUNNER_TEMP/blackwhole-config"
+            if curl --resolve "$host:443:$edge" -fsS --max-time 12 -o "$data" "https://$host/api/supabase-config?ci-cutover=$stamp"; then
+              jq -c '(.data // .) | {verified:(.verified == true), owned:([.url,.supabaseUrl]|map(select(type=="string"))|any(.=="https://jmzinowvcsffqcqycsuw.supabase.co"))}' "$data"
+            fi
+          fi
