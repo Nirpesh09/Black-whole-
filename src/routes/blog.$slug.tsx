@@ -2,7 +2,7 @@ import { safeJsonLd } from "@/lib/html-sanitize";
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight, Clock } from "lucide-react";
 import { PageShell, Section, P } from "@/components/site/PageShell";
-import { getPost, getAdjacent, isIndexablePost } from "@/lib/blog-posts";
+import { getPost, getAdjacent, isIndexablePost, type BlogPost } from "@/lib/blog-posts";
 import { AdUnit } from "@/components/ads/AdUnit";
 import { adSenseLoaderHeadScripts } from "@/lib/adsense";
 import { AD_PROVIDER } from "@/lib/ad-network";
@@ -74,7 +74,7 @@ function PostNotFound() {
 }
 
 function BlogPostPage() {
-  const post = Route.useLoaderData();
+  const post: BlogPost = Route.useLoaderData();
   const { prev, next } = getAdjacent(post.slug);
   const url = `https://blackwhole.online/blog/${post.slug}`;
   const structuredData = {
