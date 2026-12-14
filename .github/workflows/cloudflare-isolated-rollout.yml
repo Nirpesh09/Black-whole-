@@ -19,7 +19,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           # Only the commit reviewed for the initial, unrouted rollout.
-          ref: bc02f89b07fd867b7591705209872db23c8299be
+          ref: acf71f755ed466d9fec09006b5121ec369985d9a
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -32,7 +32,7 @@ jobs:
           BW_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.BW_CF_SUPABASE_PUBLISHABLE_KEY }}
       - name: Verify traffic is disabled
         run: |
-          jq -e '.name == "blackwhole-app" and .workers_dev == false and .preview_urls == false and .routes == []' .output/server/wrangler.cutover.json >/dev/null
+          jq -e '.name == "blackwhole-app" and .workers_dev == false and .preview_urls == false and .routes == [] and .no_bundle == true' .output/server/wrangler.cutover.json >/dev/null
       - name: Install the pinned deploy client without credentials
         run: npm install --prefix "$RUNNER_TEMP/blackwhole-wrangler" --no-audit --no-fund wrangler@4.173.1
       - name: Package and deploy to the isolated Worker
