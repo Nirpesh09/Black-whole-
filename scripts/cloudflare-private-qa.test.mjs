@@ -73,3 +73,27 @@ test("QA packaging sends assets through the gate and adds no routes", () => {
   assert.deepEqual(qa.routes, []);
   assert.equal(workerConfig(generated, {}).main, "index.mjs");
 });
+
+test("accepts a native same-origin form with an opaque Origin and no Content-Length", async () => {
+  const native = new Request(`${origin}/__blackwhole-qa/unlock`, {
+    method: "POST",
+    body: new URLSearchParams({ key: env.BW_PRIVATE_QA_TOKEN }),
+    headers: { Origin: "null", "Sec-Fetch-Site": "same-origin" },
+  });
+  assert.equal((await privateQaGate(native, env, never, now)).status, 303);
+  const crossSite = new Request(`${origin}/__blackwhole-qa/unlock`, {
+    method: "POST",
+    body: new URLSearchParams({ key: env.BW_PRIVATE_QA_TOKEN }),
+    headers: { Origin: "null", "Sec-Fetch-Site": "cross-site" },
+  });
+  assert.equal((await privateQaGate(crossSite, env, never, now)).status, 401);
+});
+
+test("bounds the request body even when its length header is unavailable", async () => {
+  const req = new Request(`${origin}/__blackwhole-qa/unlock`, {
+    method: "POST",
+    body: new URLSearchParams({ key: env.BW_PRIVATE_QA_TOKEN, pad: "z".repeat(513) }),
+    headers: { Origin: origin },
+  });
+  assert.equal((await privateQaGate(req, env, never, now)).status, 401);
+});

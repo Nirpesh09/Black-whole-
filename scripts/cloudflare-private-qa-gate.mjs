@@ -44,10 +44,33 @@ function gatePage() {
         "Content-Type": "text/html; charset=utf-8",
         "Content-Security-Policy":
           "default-src 'none'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
-        "Referrer-Policy": "no-referrer",
+        "Referrer-Policy": "same-origin",
       },
     },
   );
+}
+
+async function readSmallForm(request) {
+  if (!request.body) return null;
+  const reader = request.body.getReader();
+  const decoder = new TextDecoder();
+  let size = 0;
+  let data = "";
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > 512) {
+        await reader.cancel();
+        return null;
+      }
+      data += decoder.decode(value, { stream: true });
+    }
+    return size > 0 ? data + decoder.decode() : null;
+  } finally {
+    reader.releaseLock();
+  }
 }
 
 export async function privateQaGate(request, env, upstream, now = Math.floor(Date.now() / 1000)) {
@@ -59,18 +82,19 @@ export async function privateQaGate(request, env, upstream, now = Math.floor(Dat
     return new Response("Not found", { status: 404, headers: privateHeaders });
 
   if (url.pathname === unlockPath && request.method === "POST") {
-    const length = Number(request.headers.get("Content-Length"));
+    const origin = request.headers.get("Origin");
+    const sameOrigin =
+      origin === url.origin ||
+      ((origin === null || origin === "null") &&
+        request.headers.get("Sec-Fetch-Site") === "same-origin");
     if (
-      request.headers.get("Origin") !== url.origin ||
-      !/^application\/x-www-form-urlencoded(?:;|$)/i.test(
-        request.headers.get("Content-Type") ?? "",
-      ) ||
-      !Number.isFinite(length) ||
-      length < 1 ||
-      length > 512
+      !sameOrigin ||
+      !/^application\/x-www-form-urlencoded(?:;|$)/i.test(request.headers.get("Content-Type") ?? "")
     )
       return gatePage();
-    const submitted = new URLSearchParams(await request.text()).get("key") ?? "";
+    const form = await readSmallForm(request);
+    if (!form) return gatePage();
+    const submitted = new URLSearchParams(form).get("key") ?? "";
     if (!equal(submitted, token)) return gatePage();
     const expires = now + ttlSeconds;
     return new Response(null, {
