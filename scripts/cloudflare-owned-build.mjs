@@ -77,7 +77,9 @@ export function workerConfig(generated, bindings) {
   if (
     generated.main !== "index.mjs" ||
     generated.assets?.directory !== "../public" ||
-    !generated.compatibility_flags?.includes("nodejs_compat")
+    !generated.compatibility_flags?.includes("nodejs_compat") ||
+    generated.no_bundle !== true ||
+    !generated.rules?.some((rule) => rule.type === "ESModule" && rule.globs?.includes("**/*.mjs"))
   ) {
     throw new Error("Unexpected Nitro output; refusing to package the Worker.");
   }
@@ -87,6 +89,9 @@ export function workerConfig(generated, bindings) {
     compatibility_date: generated.compatibility_date,
     compatibility_flags: generated.compatibility_flags,
     assets: generated.assets,
+    // Nitro already produced a module bundle; bundling again breaks lazily loaded dependencies.
+    no_bundle: true,
+    rules: generated.rules,
     workers_dev: false,
     preview_urls: false,
     routes: [],

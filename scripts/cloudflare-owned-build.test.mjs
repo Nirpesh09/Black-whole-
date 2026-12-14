@@ -33,9 +33,14 @@ test("does not inherit a generated name or expose unverified traffic", () => {
       preview_urls: true,
       assets: { directory: "../public" },
       compatibility_flags: ["nodejs_compat"],
+      no_bundle: true,
+      rules: [{ type: "ESModule", globs: ["**/*.mjs", "**/*.js"] }],
     },
     bindings,
   );
+  assert.equal(c.no_bundle, true);
+  assert.deepEqual(c.rules, [{ type: "ESModule", globs: ["**/*.mjs", "**/*.js"] }]);
+  assert.throws(() => workerConfig({ ...c, no_bundle: false }, bindings));
   assert.deepEqual(
     [c.name, c.routes, c.workers_dev, c.preview_urls],
     ["blackwhole-app", [], false, false],
