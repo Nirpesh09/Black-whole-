@@ -29,7 +29,7 @@ import { GamePlanWizard, type PlanResult } from "@/components/agent/GamePlanWiza
 import { useAuth } from "@/hooks/use-auth";
 import { toast } from "sonner";
 
-export const Route = createFileRoute("/_authenticated/agent/games")({
+export const Route = createFileRoute("/_authenticated/agent_/games/")({
   head: () => ({
     meta: [
       { title: "Game Builder — Black Whole" },
@@ -443,7 +443,7 @@ function MyGameCard({ g, onChanged }: { g: MyGameRow; onChanged: () => void }) {
 }
 
 /* ── Page ──────────────────────────────────────────────────────────────── */
-export function GameBuilderPage() {
+function GameBuilderPage() {
   const navigate = useNavigate();
   const reduceMotion = useReducedMotion();
   const listFn = useServerFn(listGames);
