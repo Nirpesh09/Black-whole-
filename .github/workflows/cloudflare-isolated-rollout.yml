@@ -1,0 +1,44 @@
+name: Cloudflare isolated Worker rollout
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: blackwhole-app-isolated-rollout
+  cancel-in-progress: false
+
+jobs:
+  deploy-isolated:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Only the commit reviewed for the initial, unrouted rollout.
+          ref: bc02f89b07fd867b7591705209872db23c8299be
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --no-audit --no-fund
+      - run: node --test scripts/cloudflare-owned-{build,runtime}.test.mjs
+      - name: Build using only the owned Supabase project
+        run: node scripts/cloudflare-owned-build.mjs
+        env:
+          BW_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.BW_CF_SUPABASE_PUBLISHABLE_KEY }}
+      - name: Verify traffic is disabled
+        run: |
+          jq -e '.name == "blackwhole-app" and .workers_dev == false and .preview_urls == false and .routes == []' .output/server/wrangler.cutover.json >/dev/null
+      - name: Install the pinned deploy client without credentials
+        run: npm install --prefix "$RUNNER_TEMP/blackwhole-wrangler" --no-audit --no-fund wrangler@4.173.1
+      - name: Package and deploy to the isolated Worker
+        run: '"$RUNNER_TEMP/blackwhole-wrangler/node_modules/.bin/wrangler" deploy --config .output/server/wrangler.cutover.json'
+        env:
+          CLOUDFLARE_ACCOUNT_ID: 8796cfface1982052186980d716df34a
+          CLOUDFLARE_API_TOKEN: ${{ secrets.BW_CF_BLACKWHOLE_DEPLOY_TOKEN }}
+          WRANGLER_SEND_METRICS: "false"
+          WRANGLER_LOG_PATH: ${{ runner.temp }}
