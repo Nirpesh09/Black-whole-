@@ -8,34 +8,50 @@ afterEach(() => {
   vi.resetModules();
 });
 
+// Faithful to Cloudflare's real api.js: ready() THROWS when the script tag
+// carries async/defer ("Remove async/defer from the Turnstile api.js
+// script tag before using turnstile.ready()"). The old mock's ready()
+// happily queued the callback, so the suite stayed green while production
+// login was dead in every browser. Keep this throw.
+function realApi() {
+  return {
+    ready: () => {
+      throw new Error(
+        "[Cloudflare Turnstile] Remove async/defer from the Turnstile api.js script tag before using turnstile.ready().",
+      );
+    },
+    render: vi.fn(() => "widget"),
+    remove: vi.fn(),
+    reset: vi.fn(),
+    execute: vi.fn(),
+  };
+}
+
 describe("shared Turnstile loader", () => {
-  it("loads a single script and waits for provider readiness for concurrent callers", async () => {
+  it("resolves on script load without calling turnstile.ready()", async () => {
     const { loadTurnstile } = await import("../turnstile-loader");
     const first = loadTurnstile();
     const second = loadTurnstile();
     expect(second).toBe(first);
     expect(document.querySelectorAll(selector)).toHaveLength(1);
-    let notify: (() => void) | undefined;
-    let resolved = false;
-    void first.then(() => {
-      resolved = true;
-    });
-    const api = {
-      ready: (callback: () => void) => {
-        notify = callback;
-      },
-      render: vi.fn(() => "widget"),
-      remove: vi.fn(),
-      reset: vi.fn(),
-      execute: vi.fn(),
-    };
-    window.turnstile = api;
+    window.turnstile = realApi();
     document.querySelector(selector)?.dispatchEvent(new Event("load"));
-    await Promise.resolve();
-    expect(resolved).toBe(false);
-    notify?.();
-    await first;
-    expect(resolved).toBe(true);
+    await expect(first).resolves.toBeUndefined();
+  });
+
+  it("resolves via poll when the API appears after the load event", async () => {
+    vi.useFakeTimers();
+    try {
+      const { loadTurnstile } = await import("../turnstile-loader");
+      const pending = loadTurnstile();
+      // Load event fires before window.turnstile exists (missed race).
+      document.querySelector(selector)?.dispatchEvent(new Event("load"));
+      window.turnstile = realApi();
+      await vi.advanceTimersByTimeAsync(150);
+      await expect(pending).resolves.toBeUndefined();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("drops a failed script and can start one clean retry", async () => {
