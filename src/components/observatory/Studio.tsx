@@ -72,7 +72,6 @@ export type Project = {
   name: string;
   published: boolean | null;
   updated_at: string;
-  prompt: string;
 };
 type Props = {
   name: string;
