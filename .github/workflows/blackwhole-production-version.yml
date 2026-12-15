@@ -18,15 +18,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          # Upload only the reviewed Game Builder route fix.
-          ref: 2a11c3139029f37bcf2ff62c7e623069e2e1e928
+          # Upload only the reviewed Turnstile loader fix.
+          ref: 7295d6dea50d77105d48e39caf2bf4a8cfc3a53f
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 24
       - run: npm ci --no-audit --no-fund
       - run: node --test scripts/cloudflare-owned-{build,runtime}.test.mjs scripts/cloudflare-private-qa.test.mjs
-      - run: npx --no-install vitest run src/lib/__tests__/game-route-layout.test.ts
+      - run: npx --no-install vitest run src/lib/__tests__/game-route-layout.test.ts src/lib/__tests__/turnstile-loader.test.ts
       - name: Build using only the owned Supabase project
         run: node scripts/cloudflare-owned-build.mjs
         env:
@@ -37,7 +37,7 @@ jobs:
       - name: Install the pinned deploy client without credentials
         run: npm install --prefix "$RUNNER_TEMP/blackwhole-wrangler" --no-audit --no-fund wrangler@4.173.1
       - name: Upload only — do not change routes or active traffic
-        run: '"$RUNNER_TEMP/blackwhole-wrangler/node_modules/.bin/wrangler" versions upload --config .output/server/wrangler.cutover.json --keep-vars --tag game-layout-fix --message "Games outside Superagent, 2a11c313"'
+        run: '"$RUNNER_TEMP/blackwhole-wrangler/node_modules/.bin/wrangler" versions upload --config .output/server/wrangler.cutover.json --keep-vars --tag turnstile-loader-fix --message "Restore sign-in widget, 7295d6de"'
         env:
           CLOUDFLARE_ACCOUNT_ID: 8796cfface1982052186980d716df34a
           CLOUDFLARE_API_TOKEN: ${{ secrets.BW_CF_BLACKWHOLE_DEPLOY_TOKEN }}
