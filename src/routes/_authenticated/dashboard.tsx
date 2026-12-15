@@ -1,4 +1,4 @@
-import { DashboardOrbit } from "@/components/dashboard-shell/DashboardOrbit";
+import { TemplateGallery } from "@/components/dashboard-shell/TemplateGallery";
 import { StudioControls } from "@/components/dashboard-shell/StudioControls";
 import { RecentProjects } from "@/components/dashboard-shell/RecentProjects";
 import { useQuietEffects } from "@/components/global/useQuietEffects";
@@ -10,8 +10,6 @@ import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import {
   ArrowRight,
   Briefcase,
-  ChevronLeft,
-  ChevronRight,
   Clock,
   FolderKanban,
   LayoutDashboard,
@@ -33,11 +31,7 @@ import { listThreads } from "@/lib/agent-threads.functions";
 import { useBuildPreferences } from "@/hooks/use-build-preferences";
 
 import { useSubscription } from "@/hooks/useSubscription";
-import {
-  WEBSITE_COUNT,
-  WEBSITE_TEMPLATES,
-  type WebsiteTemplate,
-} from "@/lib/website-templates/catalog";
+import type { WebsiteTemplate } from "@/lib/website-templates/types";
 import { useIdentity, UserAvatar } from "@/components/identity/user-identity";
 import { VerifiedTick } from "@/components/identity/verified-tick";
 import { RectanglePromptBar } from "@/components/ui/RectanglePromptBar";
@@ -187,49 +181,6 @@ function pickSuggestions(count = 3) {
   }
   return picked;
 }
-
-/* ── Template carousel (12 cards) ─────────────────────────────────────── */
-
-const FEATURED_TEMPLATES: WebsiteTemplate[] = (() => {
-  const pick = (category: WebsiteTemplate["category"]) =>
-    WEBSITE_TEMPLATES.find((t) => t.category === category);
-  return (
-    [
-      "saas",
-      "portfolio",
-      "ecommerce",
-      "restaurant",
-      "agency",
-      "blog",
-      "fitness",
-      "startup",
-    ] as WebsiteTemplate["category"][]
-  )
-    .map(pick)
-    .filter((t): t is WebsiteTemplate => Boolean(t));
-})();
-
-/* Only these categories have a real thumbnail in /public/templates/thumbs/;
-   the rest fall back to the gradient. The carousel shows the 8 featured
-   templates first, then fills up to 12 from the thumb categories. */
-const THUMB_CATEGORIES = new Set([
-  "saas",
-  "portfolio",
-  "ecommerce",
-  "restaurant",
-  "agency",
-  "blog",
-  "fitness",
-  "startup",
-]);
-
-const TEMPLATE_CAROUSEL: WebsiteTemplate[] = (() => {
-  const seen = new Set(FEATURED_TEMPLATES.map((t) => t.id));
-  const extra = WEBSITE_TEMPLATES.filter(
-    (t) => THUMB_CATEGORIES.has(t.category) && !seen.has(t.id),
-  ).slice(0, 12 - FEATURED_TEMPLATES.length);
-  return [...FEATURED_TEMPLATES, ...extra];
-})();
 
 /* ── Helpers ──────────────────────────────────────────────────────────── */
 
@@ -473,65 +424,6 @@ function ProfileMenu({ projects, dropUp }: { projects: Project[]; dropUp?: boole
   );
 }
 
-/* ── Template card (carousel) ─────────────────────────────────────────── */
-
-function TemplateCard({
-  template,
-  onUse,
-}: {
-  template: WebsiteTemplate;
-  onUse: (t: WebsiteTemplate) => void;
-}) {
-  const reduceMotion = useReducedMotion();
-  const quiet = useQuietEffects();
-  // A <div>, not a <button>: the site's global button finish forces every
-  // <button> (and [role="button"]) to a 999px pill radius, which turned
-  // these cards into circles. Keyboard activation is wired by hand.
-  return (
-    <motion.div
-      initial={false}
-      whileHover={reduceMotion || quiet ? undefined : { y: -4 }}
-      whileTap={reduceMotion || quiet ? undefined : { scale: 0.98 }}
-      transition={{ type: "spring", stiffness: 300, damping: 24 }}
-      onClick={() => onUse(template)}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          onUse(template);
-        }
-      }}
-      tabIndex={0}
-      aria-label={`Use template ${template.name}`}
-      className="bw-template group w-[240px] shrink-0 cursor-pointer snap-start overflow-hidden rounded-xl border border-border bg-card text-left transition-colors hover:border-foreground/40"
-    >
-      {/* Real generated preview thumbnail (graceful gradient fallback until JPGs are uploaded) */}
-      <div className="relative aspect-square overflow-hidden rounded-none bg-muted">
-        <img
-          src={`/templates/thumbs/${template.category}.jpg`}
-          alt={`${template.name} preview`}
-          loading="lazy"
-          onError={(e) => {
-            (e.target as HTMLImageElement).style.display = "none";
-          }}
-          className="h-full w-full object-cover object-top transition-transform duration-500 group-hover:scale-[1.04]"
-        />
-        <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent" />
-        <div className="absolute inset-0 flex items-center justify-center bg-black/40 opacity-0 transition-opacity group-hover:opacity-100">
-          <span className="rounded-md bg-primary px-3 py-1.5 text-[11px] font-semibold text-primary-foreground">
-            Use template
-          </span>
-        </div>
-      </div>
-      <div className="p-2.5">
-        <h4 className="truncate text-sm font-semibold text-foreground">{template.name}</h4>
-        <p className="mt-0.5 truncate text-xs capitalize text-muted-foreground">
-          {template.category}
-        </p>
-      </div>
-    </motion.div>
-  );
-}
-
 /* ── Main dashboard ───────────────────────────────────────────────────── */
 
 function DashboardHome() {
@@ -548,7 +440,6 @@ function DashboardHome() {
   ]);
   const shuffleSuggestions = () => setShownSuggestions(pickSuggestions());
   const promptRef = useRef<HTMLTextAreaElement>(null);
-  const carouselRef = useRef<HTMLDivElement>(null);
   // What the user is building. Handed to the agent as an explicit build-type
   // line so it runs the right playbook instead of guessing from wording.
   const [buildType, setBuildType] = useState<string>(() => {
@@ -707,9 +598,33 @@ function DashboardHome() {
   } = useQuery({
     queryKey: ["projects"],
     queryFn: () => listFn(),
+    refetchOnWindowFocus: "always",
   });
 
   const { user } = useAuth();
+  // Refresh all project surfaces together when another tab or a worker saves.
+  useEffect(() => {
+    if (!user?.id) return;
+    let timer: number | undefined;
+    const channel = supabase
+      .channel("dashboard-projects-" + user.id)
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "projects", filter: "user_id=eq." + user.id },
+        () => {
+          if (timer !== undefined) return;
+          timer = window.setTimeout(() => {
+            timer = undefined;
+            void queryClient.invalidateQueries({ queryKey: ["projects"] });
+          }, 1500);
+        },
+      )
+      .subscribe();
+    return () => {
+      window.clearTimeout(timer);
+      void supabase.removeChannel(channel);
+    };
+  }, [user?.id, queryClient]);
   const starKey = user?.id ? "bw.studio.stars." + user.id : null;
   const [pins, setPins] = useState<{ key: string | null; ids: string[] }>({ key: null, ids: [] });
   useEffect(() => {
@@ -849,18 +764,12 @@ function DashboardHome() {
       ? "Pro"
       : "Free";
 
-  const scrollCarousel = (dir: 1 | -1) => {
-    carouselRef.current?.scrollBy({
-      left: dir * 560,
-      behavior: reduceMotion || quiet ? "auto" : "smooth",
-    });
-  };
-
   return (
     <DashboardShell
       avatar={<ProfileMenu projects={projectList} dropUp />}
       renderSidebar={({ onCollapse }) => (
         <DashboardSidebar
+          projectCount={loadingProjects || projectError ? undefined : projectList.length}
           projects={projectList}
           planLabel={planLabel}
           starred={starred}
@@ -908,7 +817,7 @@ function DashboardHome() {
         <>
           <div className="bwd-home">
             <section className="bw-launch">
-              <DashboardOrbit />
+              <div className="bwd-horizon" aria-hidden="true" />
               <h1>
                 What will you build <em>today?</em>
               </h1>
@@ -1036,6 +945,7 @@ function DashboardHome() {
                 </button>
               </div>
             </section>
+            <TemplateGallery onUse={useTemplate} starting={starting} />
             <RecentProjects
               projects={projectList}
               starred={starred}
@@ -1044,57 +954,6 @@ function DashboardHome() {
               error={projectError}
               focus={() => promptRef.current?.focus()}
             />
-
-            {/* ── Templates carousel (Code mode only) ── */}
-            {mode === "code" && (
-              <motion.section
-                initial={false}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, margin: "-80px" }}
-                transition={{ duration: 0.5, ease: "easeOut" }}
-                className="bwd-section bwd-templates"
-              >
-                <div className="bwd-section-head">
-                  <h2>Templates</h2>
-                  <div className="flex items-center gap-3">
-                    <div className="flex items-center gap-1">
-                      <button
-                        type="button"
-                        onClick={() => scrollCarousel(-1)}
-                        aria-label="Scroll templates left"
-                        className="flex h-8 w-8 items-center justify-center rounded-md border border-border text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-                      >
-                        <ChevronLeft className="h-4 w-4" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => scrollCarousel(1)}
-                        aria-label="Scroll templates right"
-                        className="flex h-8 w-8 items-center justify-center rounded-md border border-border text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-                      >
-                        <ChevronRight className="h-4 w-4" />
-                      </button>
-                    </div>
-                    <Link
-                      to="/templates"
-                      className="group flex items-center gap-1 text-sm text-foreground transition-colors hover:text-foreground"
-                    >
-                      View all ({WEBSITE_COUNT})
-                      <ChevronRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
-                    </Link>
-                  </div>
-                </div>
-
-                <div
-                  ref={carouselRef}
-                  className="flex snap-x snap-mandatory gap-4 overflow-x-auto pb-2 [scrollbar-width:thin]"
-                >
-                  {TEMPLATE_CAROUSEL.map((t) => (
-                    <TemplateCard key={t.id} template={t} onUse={useTemplate} />
-                  ))}
-                </div>
-              </motion.section>
-            )}
           </div>
         </>
       )}

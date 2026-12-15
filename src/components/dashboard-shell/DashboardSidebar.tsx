@@ -65,6 +65,7 @@ export interface SidebarChat {
 
 export function DashboardSidebar({
   projects,
+  projectCount,
   planLabel,
   onSearch,
   onNewChat,
@@ -78,6 +79,7 @@ export function DashboardSidebar({
   onOpenChat,
 }: {
   projects: SidebarProject[];
+  projectCount?: number;
   planLabel: string;
   onSearch: () => void;
   onNewChat: () => void;
@@ -168,6 +170,9 @@ export function DashboardSidebar({
             >
               <item.icon />
               {item.label}
+              {item.to === "/projects" && projectCount !== undefined && (
+                <span className="bwd-total">{projectCount.toLocaleString()}</span>
+              )}
             </Link>
           ))}
           <button

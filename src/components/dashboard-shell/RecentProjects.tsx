@@ -196,6 +196,12 @@ export function RecentProjects({
     <section className="bwd-section" aria-label="Recent projects">
       <div className="bwd-section-head">
         <h2>Recent projects</h2>
+        {!loading && !error && projects.length > 0 && (
+          <span className="bwd-published" aria-live="polite">
+            {projects.length} total · {projects.filter((project) => project.published).length}{" "}
+            published
+          </span>
+        )}
         <Link to="/projects">
           View all <ArrowRight />
         </Link>
