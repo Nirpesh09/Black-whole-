@@ -52,7 +52,10 @@ describe("Normal Agent motion and recaps", () => {
         type: "data-skill",
         data: { id: "a11y", name: "Accessibility", teaches: "Label controls" },
       },
-      { type: "data-tasks", data: { tasks: [{ title: "Publish", status: "skipped" }] } },
+      {
+        type: "data-tasks",
+        data: { tasks: [{ title: "Publish", status: "skipped" }] },
+      },
     ]);
     expect(html).toContain("Label controls");
     expect(html).toContain("0/1 done");
@@ -102,5 +105,33 @@ describe("Normal Agent motion and recaps", () => {
     expect(html).toContain("index.html");
     expect(html).toContain("2 commands (1 failed)");
     expect(html).not.toContain("Checks passed");
+  });
+});
+
+describe("Normal Agent transcript", () => {
+  it("only sweeps the live label and folds the finished transcript", () => {
+    const parts = [
+      {
+        type: "tool-read_file",
+        input: { path: "src/App.tsx" },
+        state: "output-available",
+        output: { ok: true },
+      },
+    ];
+    const live = render(parts);
+    expect(live).toContain("Explored 1 file");
+    expect(live).toContain('class="nr-sweep">Thinking');
+    const saved = render(parts, false);
+    expect(saved).not.toContain("nr-sweep");
+    expect(saved).toContain('aria-expanded="false"');
+  });
+
+  it("keeps an early failure out of folded history", () => {
+    const entries = Array.from({ length: 7 }, (_, i) => "✓ Step " + i);
+    expect(render([{ type: "data-timeline", entries }])).toContain("3 earlier events");
+    entries[0] = "✕ Check failed";
+    const html = render([{ type: "data-timeline", entries }]);
+    expect(html).not.toContain("earlier events");
+    expect(html).toContain("1 error");
   });
 });
