@@ -1,3 +1,4 @@
+import { Space } from "@/components/observatory/Space";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import {
   Check,
@@ -553,7 +554,7 @@ function Clock({ start, heartbeat }: { start?: number; heartbeat?: number }) {
 export function StartingRun({ startedAt }: { startedAt?: number }) {
   return (
     <div className="nr-run nr-start" data-live="true" data-kind="think" role="status">
-      <Signal kind="think" />
+      <Space core />
       Starting agent <Clock start={startedAt} />
     </div>
   );
@@ -767,8 +768,9 @@ export function NormalRunTimeline({
   };
   const title = (
     <>
-      <Signal kind={kind} />
+      {live ? <Space core kind={kind} /> : <Signal kind={kind} />}
       <span className="nr-title">
+        {live && <small className="nr-agent">Normal Agent</small>}
         <strong key={headline}>{headline}</strong>
         <span>
           {events.length > 0 && count(events.length, "event")}
