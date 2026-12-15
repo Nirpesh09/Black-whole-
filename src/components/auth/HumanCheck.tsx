@@ -56,7 +56,7 @@ export function HumanCheck({
   const box = useRef<HTMLDivElement>(null);
   const widgetId = useRef<string | null>(null);
   // True when the widget could not be shown: script blocked, or the
-  // iframe never appeared. Shows a retry instead of an empty box.
+  // widget never mounted. Shows a retry instead of an empty box.
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   // "pending" while the Turnstile script is still in flight. The watchdog
@@ -75,7 +75,10 @@ export function HumanCheck({
     // never mistaken for a blocked one.
     const checkWidget = () => {
       if (cancelled) return;
-      if (box.current?.querySelector("iframe")) return;
+      // Turnstile can put its iframe in a closed shadow root. The provider's
+      // response field is in the light DOM; presence is enough here. Only a
+      // verified callback supplies a token to the form.
+      if (box.current?.querySelector('input[name="cf-turnstile-response"], iframe')) return;
       if (scriptState.current === "loaded" || scriptState.current === "failed") {
         setFailed(true);
         onToken("");
