@@ -12,6 +12,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { CustomDomainPanel } from "@/components/workspace/CustomDomainPanel";
 import {
   listSecrets, addSecret, updateSecret, deleteSecret,
   listConfigs, upsertConfig, deleteConfig,
@@ -819,64 +820,7 @@ function PublishingSection({ projectId }: { projectId: string }) {
       <div className="mt-4 space-y-3">
         <div>
           <label className="text-xs font-medium text-foreground">Custom domain</label>
-          <div className="mt-1.5 flex gap-2">
-            <Input value={domain} onChange={(e) => setDomain(e.target.value)} placeholder="www.example.com" className="bg-muted font-mono text-xs" />
-            <Button size="sm" onClick={() => void saveDomain()} disabled={savingDomain}>
-              {savingDomain ? <Spinner className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
-            </Button>
-          </div>
-          {savedDomain && (
-            <div className="mt-3 rounded-lg border border-border bg-muted p-3">
-              <p className="text-[11px] font-medium text-foreground">
-                Set these records at your registrar, then verify:
-              </p>
-              <div className="mt-2 space-y-1 font-mono text-[11px] text-muted-foreground">
-                {isApex ? (
-                  <p>
-                    <span className="text-foreground">{savedDomain}</span> — add the A / ALIAS record
-                    your host specifies for apex domains (see the domains guide).
-                  </p>
-                ) : (
-                  <p>
-                    CNAME&nbsp;&nbsp;<span className="text-foreground">{savedDomain}</span> →{" "}
-                    <span className="text-foreground">blackwhole.online</span>
-                  </p>
-                )}
-              </div>
-              <div className="mt-3 flex items-center gap-2">
-                <Button size="sm" variant="outline" onClick={() => void verifyDns()} disabled={dns.state === "checking"}>
-                  {dns.state === "checking" ? (
-                    <Spinner className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <RefreshCw className="h-3.5 w-3.5" />
-                  )}
-                  <span className="ml-1.5">Verify DNS</span>
-                </Button>
-                <Link to="/docs/domains" className="text-[11px] font-medium text-foreground underline hover:text-foreground">
-                  Domains guide
-                </Link>
-              </div>
-              {dns.state === "found" && (
-                <div className="mt-2 font-mono text-[11px] text-emerald-300">
-                  Records live now:
-                  {dns.records.map((r) => (
-                    <div key={r}>{r}</div>
-                  ))}
-                </div>
-              )}
-              {dns.state === "none" && (
-                <p className="mt-2 text-[11px] text-amber-300">
-                  No records found yet — either not set, or still propagating (can take a few
-                  minutes, occasionally up to a day).
-                </p>
-              )}
-              {dns.state === "error" && (
-                <p className="mt-2 text-[11px] text-red-300">
-                  The DNS lookup itself failed. Check your connection and try again.
-                </p>
-              )}
-            </div>
-          )}
+          <div className="mt-1.5"><CustomDomainPanel projectId={projectId} /></div>
         </div>
         <div>
           <label className="text-xs font-medium text-foreground">Visibility</label>

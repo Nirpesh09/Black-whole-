@@ -26,6 +26,7 @@ import { INTEGRATIONS, type IntegrationDef } from "@/lib/integration-catalog";
 import { getProject, renameProject } from "@/lib/projects.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { HistoryPanel } from "@/components/workspace/HistoryPanel";
+import { CustomDomainPanel } from "@/components/workspace/CustomDomainPanel";
 
 export const Route = createFileRoute("/_authenticated/workspace/$projectId_/settings")({
   validateSearch: ({ section }: Record<string, unknown>): { section?: SectionId } => ({
@@ -927,16 +928,7 @@ function DomainsSection({ projectId }: { projectId: string }) {
         </div>
       ) : (
         <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4">
-          <p className="flex items-center gap-1.5 text-sm font-medium">
-            Custom domain <Crown className="h-3.5 w-3.5 text-yellow-400" />
-          </p>
-          <div className="mt-3 flex gap-2">
-            <Input value={domain} onChange={(e) => setDomain(e.target.value)} placeholder="www.example.com" className="bg-white/5 font-mono text-xs" />
-            <Button size="sm" onClick={() => void save()} disabled={saving}>
-              {saving ? <Spinner className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
-            </Button>
-          </div>
-          {saved && <p className="mt-2 text-xs text-zinc-500">Current: <span className="font-mono">{saved}</span></p>}
+          <CustomDomainPanel projectId={projectId} />
         </div>
       )}
     </div>
