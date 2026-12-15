@@ -278,3 +278,41 @@
   .nr-run[data-live=true] .nr-event:has(+[data-state=running])::before{background:linear-gradient(var(--border),var(--signal),var(--border));background-size:100% 200%;animation:nr-flow 1.5s linear infinite}
 }
 @keyframes nr-flow{to{background-position:0 -200%}}
+
+/* The moving core is mounted only during live Normal Agent execution. */
+.nr-run[data-live=true]:not(.nr-start){
+  --signal:#ffb961;
+  background:linear-gradient(140deg,#faa64212,transparent 230px),var(--paper);
+  border-color:color-mix(in srgb,#ffa854 35%,var(--border));
+}
+.nr-run[data-live=true] .nr-head,.nr-run.nr-start[data-live=true]{
+  background:radial-gradient(ellipse 170px 110px at 48px 50%,#61371766,transparent),linear-gradient(110deg,#171310,#0e0d11);
+  color:#fff6e9;
+  border-radius:14px;
+  padding:4px 12px 4px 0;
+  overflow:hidden;
+  position:relative;
+  isolation:isolate;
+}
+.nr-run.nr-start[data-live=true]{padding-right:16px;max-width:100%;gap:4px}
+.nr-run[data-live=true] .nr-head::before{
+  content:"";position:absolute;inset:0;z-index:-1;opacity:.48;
+  background:radial-gradient(circle at 20% 24%,#ffd58c 0.6px,transparent 1px) 0 0/37px 47px,
+    radial-gradient(circle at 67% 70%,#ffc869 0.5px,transparent 1px) 0 0/61px 53px;
+  mask-image:linear-gradient(90deg,black,transparent 73%);
+}
+.nr-run[data-live=true] .bw-gyro {width:clamp(72px,22vw,114px)}
+.nr-run[data-live=true] .nr-toggle{gap:2px;color:#fff9ef;background:transparent}
+.nr-run[data-live=true] .nr-title{gap:4px}
+.nr-run[data-live=true] .nr-title strong{font-size:15px;color:#fff9ef}
+.nr-run[data-live=true] .nr-agent{color:#ffc477;font-size:10px;letter-spacing:.12em;text-transform:uppercase;font-weight:600}
+.nr-run[data-live=true] :is(.nr-chevron,.nr-title>span,.nr-clock){color:#c8bbae}
+.nr-run[data-live=true] .nr-stop {color:#ffe1b1;background:#ffffff0c;border-color:#ffffff29}
+.nr-run[data-live=true] .nr-stop:hover{color:#ffac91;background:#fa825721}
+@media(prefers-reduced-motion:no-preference){
+ .nr-run[data-live=true] .nr-head:before{animation:nr-drift 14s linear infinite}
+ .nr-run[data-live=true] .nr-title strong{animation:nr-reveal .3s ease-out backwards}
+ .nr-run[data-live=true] .nr-event[data-state=running] .nr-node{animation:bw-breathe 2.2s ease-in-out infinite}
+}
+@keyframes nr-drift{to{background-position:37px -47px,-61px 0}}
+@keyframes nr-reveal{from{opacity:.3;transform:translateY(3px)}}
