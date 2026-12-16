@@ -93,6 +93,15 @@ export const Route = createFileRoute("/api/report-error")({
           .digest("hex")
           .slice(0, 32);
 
+        // One caller counts once per bug per half hour, so a single visitor
+        // (or script) cannot inflate a report's count or re-trigger alerts.
+        const once = await checkRateLimitShared(request, {
+          limit: 1,
+          windowMs: 30 * 60_000,
+          scope: `report-error:${fingerprint}`,
+        });
+        if (!once.ok) return json({ ok: true, ignored: "duplicate" });
+
         const stack = clip(b.stack, 2000);
         const userAgent = clip(b.userAgent, 220);
         const viewport = clip(b.viewport, 20);

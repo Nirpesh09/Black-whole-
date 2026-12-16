@@ -5,7 +5,7 @@ import {
   verifyStripeCheckoutSession,
   verifyStripeSignature,
   type StripeCheckoutSessionInput,
-} from "./payment-verify";
+} from "./payment-verify.ts";
 
 const STRIPE_SECRET =
   Deno.env.get("STRIPE_SECRET_KEY") ??

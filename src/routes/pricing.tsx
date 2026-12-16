@@ -54,9 +54,6 @@ export default function PricingSection() {
       <Section title="Compare the plans">
         <PricingShowcase />
       </Section>
-      <Section title="How the price compares">
-        <PriceComparisonCharts />
-      </Section>
       <Section title="What to try before you pay">
         <p>
           Open the{" "}
@@ -82,6 +79,9 @@ export default function PricingSection() {
           </Link>{" "}
           if you need to understand refunds or a credit discrepancy.
         </p>
+      </Section>
+      <Section title="Black Whole next to the big tools">
+        <PriceComparisonCharts />
       </Section>
     </PageShell>
   );

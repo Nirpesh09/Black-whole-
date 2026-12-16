@@ -26,6 +26,9 @@ const clip = (v: unknown, n: number) => (typeof v === "string" ? v.slice(0, n) :
 const trackInput = z.object({
   userAgent: z.string().max(500).optional().default(""),
   url: z.string().max(500).optional().default(""),
+  // The id this browser got back from its first call. Anonymous visitors
+  // can only continue a session by presenting it.
+  sessionId: z.string().uuid().optional(),
   // NOTE (audit 2.1): no identity fields. An earlier version accepted
   // caller-supplied userId/displayName/userEmail and wrote them into
   // visitor_sessions — spoofable analytics attribution. Identity is now
@@ -73,19 +76,23 @@ export const trackVisitor = createServerFn({ method: "POST" })
 
     // Upsert: find today's session for this IP hash, else create.
     // A shared network address never lets one visitor update another's
-    // session: signed-in visitors match only their own row, anonymous
-    // visitors only anonymous rows.
-    let sessionQuery = db
+    // session: signed-in visitors match only their own row.
+    const sessionQuery = db
       .from("visitor_sessions")
       .select("id, page_views")
       .eq("ip_hash", ipHash);
-    sessionQuery = sessionUserId
-      ? sessionQuery.eq("user_id", sessionUserId)
-      : sessionQuery.is("user_id", null);
-    const { data: existing } = await sessionQuery
-      .order("last_seen", { ascending: false })
-      .limit(1)
-      .maybeSingle();
+    // Anonymous visitors on one network address are told apart by the
+    // unguessable session id their own browser holds; without it a new
+    // session starts, so nobody can touch another visitor's record.
+    const { data: existing } = sessionUserId
+      ? await sessionQuery
+          .eq("user_id", sessionUserId)
+          .order("last_seen", { ascending: false })
+          .limit(1)
+          .maybeSingle()
+      : data.sessionId
+        ? await sessionQuery.eq("id", data.sessionId).is("user_id", null).maybeSingle()
+        : { data: null };
 
     let sessionId: string;
     if (existing) {

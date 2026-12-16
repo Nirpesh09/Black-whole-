@@ -99,7 +99,8 @@ if (!usersRes.ok) {
     log("✅", "Test 3 — recent signups",
       `auth.users accessible — 0 new signups in the last 7 days (total users in DB: ${users.length}).`);
   } else {
-    const names = recent.map(u => `${u.email ?? u.phone} (${u.created_at.slice(0,10)})`).join(", ");
+    // Dates only: account emails and phone numbers never go to the terminal.
+    const names = recent.map(u => u.created_at.slice(0,10)).join(", ");
     log("✅", "Test 3 — recent signups",
       `${recent.length} user(s) joined in the last 7 days: ${names}`);
   }
@@ -135,7 +136,7 @@ if (!lookupRes.ok) {
       });
       if (upRes.ok) {
         log("✅", "Test 4 — credits (demo)",
-          `test@example.com absent — applied +50 to ${demo.email} instead (${currentCredits} → ${newCredits}). Credit write path ✓`);
+          `test@example.com absent — applied +50 to a demo account instead (${currentCredits} → ${newCredits}). Credit write path ✓`);
       } else {
         log("❌", "Test 4 — credits", `PATCH failed: ${JSON.stringify(upRes.data).slice(0,200)}`);
       }

@@ -134,15 +134,31 @@ export function VisitorTracker() {
       // Audit 2.1: no identity is sent — the server resolves it from the
       // session. (currentIdentity() was removed with the client-supplied
       // userId/displayName/userEmail fields.)
+      let known: string | null = null;
+      try {
+        known = window.sessionStorage.getItem("bw_watch_sid");
+      } catch {
+        known = null;
+      }
+      const knownId =
+        known && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(known)
+          ? known
+          : null;
       trackVisitor({ data: {
         userAgent: navigator.userAgent,
         url: location.href,
+        ...(knownId ? { sessionId: knownId } : {}),
       } })
         .then((res: unknown) => {
           const r = res as { sessionId?: string };
           if (r?.sessionId) {
             sessionId = r.sessionId;
             window.__watcherSessionId = r.sessionId;
+            try {
+              window.sessionStorage.setItem("bw_watch_sid", r.sessionId);
+            } catch {
+              /* storage blocked: a new session starts next load */
+            }
           }
           // First page view once we have a session.
           onRouteChange();

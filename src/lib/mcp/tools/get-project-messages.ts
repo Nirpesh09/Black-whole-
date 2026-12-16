@@ -22,6 +22,9 @@ function scrubLegacyErrorParts(parts: unknown): unknown {
   if (parts && typeof parts === "object") {
     const out: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(parts as Record<string, unknown>)) {
+      // Stored parts come from chat requests: never let a key rewire the
+      // copy's prototype for whoever reads the history next.
+      if (k === "__proto__" || k === "constructor" || k === "prototype") continue;
       out[k] = scrubLegacyErrorParts(v);
     }
     return out;
