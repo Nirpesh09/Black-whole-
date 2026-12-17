@@ -386,6 +386,8 @@ export const publishProject = createServerFn({ method: "POST" })
       .select()
       .single();
     if (error) throw new Error(error.message);
+    const { recordPublish } = await import("./publish-log.server");
+    await recordPublish(data.projectId, userId);
 
     return { slug: updated.slug, name: updated.name };
   });

@@ -38,7 +38,7 @@ function hasMailboxProof(p: { codeFlag: boolean; google: boolean; legacy: boolea
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 async function loadStats(supabase: any, userId: string) {
 
-  const [{ count: sites }, { count: publishes }, { data: profile }] = await Promise.all([
+  const [{ count: sites }, { count: flaggedPublishes }, { data: profile }] = await Promise.all([
     supabase.from("projects").select("id", { count: "exact", head: true }).eq("user_id", userId),
     supabase
       .from("projects")
@@ -51,6 +51,11 @@ async function loadStats(supabase: any, userId: string) {
       .eq("id", userId)
       .maybeSingle(),
   ]);
+
+  // Publishing badges count real publishes from the server-only record; the
+  // `published` flag alone can be set by the project's owner directly.
+  const { countRecordedPublishes } = await import("./publish-log.server");
+  const publishes = (await countRecordedPublishes(userId)) ?? flaggedPublishes;
 
   // Founder rank = how many profiles were created before this one.
   let founderRank = Number.MAX_SAFE_INTEGER;
@@ -205,7 +210,10 @@ export const touchActivity = createServerFn({ method: "POST" })
     if (last === today) return { streak: profile.activity_streak ?? 0 };
     const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
     const streak = last === yesterday ? (profile.activity_streak ?? 0) + 1 : 1;
-    await supabase
+    // Written with the service role: the database refuses streak changes
+    // that come from a signed-in browser session.
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    await supabaseAdmin
       .from("profiles")
       .update({ last_active_on: today, activity_streak: streak })
       .eq("id", userId);

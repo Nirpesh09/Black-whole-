@@ -244,6 +244,8 @@ export const publishSiteFiles = createServerFn({ method: "POST" })
         ...(data.siteName ? { name: data.siteName } : {}),
       })
       .eq("id", project.id);
+    const { recordPublish } = await import("./publish-log.server");
+    await recordPublish(String(project.id), String(project.user_id));
 
     const subdomain = cfg.SUBDOMAIN ?? slug;
     // Edge-cache invalidation: the publish replaces the whole file tree,

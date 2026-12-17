@@ -1045,6 +1045,8 @@ export async function publishFromFiles(input: {
     })
     .eq("id", input.projectId);
   if (upErr) return { ok: false, error: upErr.message };
+  const { recordPublish } = await import("./publish-log.server");
+  await recordPublish(input.projectId, input.userId);
 
   if (mintedFromSubdomain) {
     await db.from("project_configs").upsert(

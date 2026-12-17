@@ -4985,6 +4985,8 @@ export const Route = createFileRoute("/api/build-chat")({
                 console.error("[build-chat] publish_site failed:", error);
                 return { summary: "Publish failed." };
               }
+              const { recordPublish } = await import("@/lib/publish-log.server");
+              await recordPublish(pid, userId);
               const url = `https://blackwhole.online/p/${slug}`;
               return { url, published: true, summary: `${p.published ? "Updated" : "Published"} — live at ${url}` };
             },

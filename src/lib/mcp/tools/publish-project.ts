@@ -94,6 +94,8 @@ export default defineTool({
       .select()
       .single();
     if (error) return { content: [{ type: "text", text: error.message }], isError: true };
+    const { recordPublish } = await import("@/lib/publish-log.server");
+    await recordPublish(projectId, userId);
 
     const base = process.env.PUBLIC_APP_URL || "https://blackwhole.online";
     const liveUrl = `${base}/p/${updated.slug}`;

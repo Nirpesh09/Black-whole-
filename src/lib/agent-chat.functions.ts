@@ -230,6 +230,8 @@ export const publishGeneratedSite = createServerFn({ method: "POST" })
       .eq("id", projectId)
       .eq("user_id", userId);
     if (pubErr) throw new Error(pubErr.message);
+    const { recordPublish } = await import("./publish-log.server");
+    await recordPublish(projectId, userId);
 
     return { projectId, slug, path: `/p/${slug}` };
   });
