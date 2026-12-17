@@ -3,6 +3,7 @@ import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { validatePasswordPolicy } from "./password-policy";
 import { issueEmailVerificationCode } from "./email-verification.functions";
+import { botTelemetrySchema } from "./bot-gate.functions";
 
 
 // supabase-js reports network-level failures (dead/unreachable Supabase
@@ -46,6 +47,12 @@ const credentials = z.object({
    * and this path is capped far tighter. Sign-IN ignores this flag.
    */
   widgetUnavailable: z.boolean().optional(),
+  /**
+   * Invisible bot-gate telemetry (interaction counts only). The backend
+   * scores it with request signals: low-risk attempts sign in with no
+   * checkbox; flagged attempts are sent to the dedicated /verify page.
+   */
+  botTelemetry: botTelemetrySchema.optional(),
 });
 
 
@@ -60,7 +67,7 @@ export const ADMIN_SIGN_IN_PATH = "/auth?admin=1";
 export type AuthResult =
   | { ok: true; accessToken: string; refreshToken: string; needsEmailConfirm?: false }
   | { ok: true; needsEmailConfirm: true }
-  | { ok: false; error: string; adminPortal?: boolean };
+  | { ok: false; error: string; adminPortal?: boolean; needsVerify?: boolean };
 
 
 /**
@@ -80,23 +87,23 @@ export const signUpSecure = createServerFn({ method: "POST" })
     );
 
     const ip = clientIp(getRequest().headers);
-    // Human check first: a bot should never reach the provider, and a real user
-    // who failed the widget gets a message they can act on.
+    // Invisible bot gate first: a bot should never reach the provider.
+    // Low-risk attempts carry backend clearance and see no checkbox;
+    // flagged attempts must complete the dedicated /verify page. The old
+    // widget-unavailable escape is subsumed: a normal browser whose
+    // Turnstile script is blocked now passes on behaviour, while flagged
+    // traffic gets the checkbox page instead of a silent pass.
     {
-      const { verifyAuthChallenge } = await import("./site-gate.server");
-      const human = await verifyAuthChallenge(data.turnstileToken ?? "", ip);
-      if (!human && data.widgetUnavailable) {
-        // The widget never mounted, so no token could exist. Dead-ending the
-        // form here loses real sign-ups; instead let the account be created
-        // with a tighter per-network cap and an audit line. The account cannot
-        // be used until the emailed code is entered, and sign-IN still fails
-        // closed, so password guessing stays gated by Turnstile.
-        if (await ipRateLimited(ip, 2, 60)) return { ok: false, error: TOO_MANY };
-        console.warn("[auth] sign-up without turnstile token (widget unavailable)", { ip });
-      } else if (!human) {
+      const { decideAuthGate } = await import("./bot-gate.server");
+      const gate = await decideAuthGate({
+        turnstileToken: data.turnstileToken,
+        telemetry: data.botTelemetry ?? null,
+      });
+      if (!gate.ok) {
         return {
           ok: false,
-          error: "Security check failed. Complete the Cloudflare check and try again.",
+          needsVerify: true,
+          error: "One quick security check is needed before you continue.",
         };
       }
     }
@@ -267,12 +274,19 @@ export const signInSecure = createServerFn({ method: "POST" })
 
     const ip = clientIp(getRequest().headers);
     {
-      const { verifyAuthChallenge } = await import("./site-gate.server");
-      const human = await verifyAuthChallenge(data.turnstileToken ?? "", ip);
-      if (!human) {
+      // Invisible bot gate: clearance / verified cookie / Turnstile token
+      // / fresh low-risk assessment pass silently; flagged traffic fails
+      // closed into the dedicated /verify checkbox page.
+      const { decideAuthGate } = await import("./bot-gate.server");
+      const gate = await decideAuthGate({
+        turnstileToken: data.turnstileToken,
+        telemetry: data.botTelemetry ?? null,
+      });
+      if (!gate.ok) {
         return {
           ok: false,
-          error: "Security check failed. Complete the Cloudflare check and try again.",
+          needsVerify: true,
+          error: "One quick security check is needed before you continue.",
         };
       }
     }

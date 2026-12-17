@@ -1,4 +1,3 @@
-import { HumanCheck } from "@/components/auth/HumanCheck";
 import { cn } from "@/lib/utils";
 import React, { useState, useRef, useEffect, forwardRef, useImperativeHandle, useMemo, useCallback, createContext, Children } from "react";
 // Importing class-variance-authority for the built-in button component
@@ -16,7 +15,8 @@ import { redirectToAppSubdomain } from "@/lib/app-subdomain";
 import { signInSecure, signUpSecure, verifyEmailSecure, resendEmailCode } from "@/lib/security.functions";
 import { beginGithubLogin } from "@/lib/github-login.functions";
 import { beginGoogleLogin } from "@/lib/google-login.functions";
-import { getSiteGateConfig, hasVerifiedSession, verifySiteVisitor } from "@/lib/site-gate.functions";
+import { assessBotRiskFn } from "@/lib/bot-gate.functions";
+import { startBotTelemetry, type BotTelemetryCollector } from "@/lib/bot-telemetry";
 import { validatePasswordPolicy } from "@/lib/password-policy";
 import { WarpLogo } from "@/components/WarpLogo";
 import { WEBSITE_COUNT, WEBSITE_TEMPLATES } from "@/lib/website-templates/catalog";
@@ -250,99 +250,55 @@ type ModalStatus = 'closed' | 'loading' | 'error' | 'success' | 'emailconfirm' |
 
 export function GlassAuth({ redirectTo = "/dashboard" }: { redirectTo?: string }) {
   const navigate = useNavigate();
-  const [humanToken, setHumanToken] = useState("");
-  // The Turnstile widget never mounted (blocked script, privacy browser,
-  // in-app browser, or Cloudflare's challenge host unreachable). The check
-  // cannot be completed in that browser, so every sign-up path stays open
-  // instead of dead-ending the form.
-  const [widgetUnavailable, setWidgetUnavailable] = useState(false);
-  // Turnstile tokens are single use: a new widget per attempt.
-  const [humanKey, setHumanKey] = useState(0);
+  // Invisible bot gate: no checkbox on this page for normal people. The
+  // backend scores interaction telemetry + request signals; only flagged
+  // (cheap-bot-like) traffic is sent to the dedicated /verify page where
+  // the Cloudflare checkbox lives, then returned here.
+  const telemetryRef = useRef<BotTelemetryCollector | null>(null);
+  const [honeypot, setHoneypot] = useState("");
+  const runAssessBot = useServerFn(assessBotRiskFn);
   const runSignUp = useServerFn(signUpSecure);
   const runSignIn = useServerFn(signInSecure);
   const runVerifyEmail = useServerFn(verifyEmailSecure);
   const runResendCode = useServerFn(resendEmailCode);
   const beginGitHubLogin = useServerFn(beginGithubLogin);
   const beginGoogle = useServerFn(beginGoogleLogin);
-  const runVerifyVisitor = useServerFn(verifySiteVisitor);
-  const runGateConfig = useServerFn(getSiteGateConfig);
-  const runHasVerified = useServerFn(hasVerifiedSession);
-
-  // One-time human verification at login. The visible checkbox below is the
-  // single check for the whole sign-in: once it succeeds the browser is
-  // remembered (bh_verified cookie, 12h) and agent calls never ask again
-  // while it is valid.
-  // The Turnstile site key from the server, fetched once here and passed
-  // down to HumanCheck: one fetch, one verdict. The child must never fetch
-  // the config a second time — two fetches can disagree and strand the user
-  // with a required check that never renders.
-  // null = still loading; "" = not configured (server accepts an empty token).
-  const [gateSiteKey, setGateSiteKey] = useState<string | null>(null);
-  // gateNeedsCheck: true = Turnstile is configured, a check is required;
-  // false = not configured, the server accepts an empty token; null = still loading.
-  const gateNeedsCheck = gateSiteKey === null ? null : gateSiteKey !== "";
-  const [alreadyVerified, setAlreadyVerified] = useState(false);
-  // The token already validated with verifySiteVisitor — Cloudflare rejects
-  // a second validation of the same token ("timeout-or-duplicate").
-  const verifiedTokenRef = useRef<string | null>(null);
-
   useEffect(() => {
-    let cancelled = false;
-    // A browser that already holds a valid bh_verified stamp (verified at
-    // login or by the site gate within the last 12h) needs no checkbox.
-    runHasVerified()
-      .then((s) => { if (!cancelled && s.verified) setAlreadyVerified(true); })
-      .catch(() => { /* unknown — fall through to the checkbox */ });
-    // Learn whether a check is configured at all. If the config never
-    // resolves, don't strand the user: treat it as not configured.
-    const timeout = window.setTimeout(() => {
-      if (!cancelled) setGateSiteKey((v) => (v === null ? "" : v));
-    }, 4000);
-    runGateConfig()
-      .then((c) => { if (!cancelled) setGateSiteKey(c.siteKey || ""); })
-      .catch(() => { if (!cancelled) setGateSiteKey(""); });
-    return () => {
-      cancelled = true;
-      window.clearTimeout(timeout);
-    };
+    telemetryRef.current = startBotTelemetry();
+    return () => telemetryRef.current?.dispose();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  const humanOk =
-    alreadyVerified || humanToken !== "" || gateNeedsCheck === false || widgetUnavailable;
+  const botTelemetry = useCallback(
+    () => telemetryRef.current?.snapshot(honeypot.length > 0) ?? null,
+    [honeypot],
+  );
+  const goVerify = useCallback((emailValue?: string) => {
+    try {
+      if (emailValue) sessionStorage.setItem("bw.auth.email", emailValue.trim());
+    } catch { /* ignore */ }
+    window.location.assign("/verify?return=/auth");
+  }, []);
+  // The backend decides; the form itself never blocks on a checkbox.
+  const humanOk = true;
 
   /**
-   * Validate the current checkbox token exactly once and remember the
-   * browser as verified (bh_verified cookie, 12h). Used by the OAuth
-   * paths, which have no server-side password step to carry the token.
-   * Returns false when there is no token or verification fails — the
-   * caller must then stop sign-in and let the user redo the checkbox.
+   * OAuth paths have no password step to carry telemetry, so assess here:
+   * low risk gets a backend clearance cookie and proceeds silently;
+   * flagged traffic detours to /verify first.
    */
   const ensureHumanVerified = useCallback(async (): Promise<boolean> => {
-    if (alreadyVerified) return true;
-    if (gateNeedsCheck === false) return true;
-    // The widget could not render, so there is no token to validate. Google
-    // and GitHub both return a provider-verified address, which is a stronger
-    // identity signal than the checkbox; blocking them here only locks real
-    // people out of their own sign-up.
-    if (widgetUnavailable) return true;
-    const token = humanToken;
-    if (!token) return false;
-    if (verifiedTokenRef.current === token) return true;
     try {
-      const result = await runVerifyVisitor({ data: { token } });
-      if (result.ok) {
-        verifiedTokenRef.current = token;
-        return true;
+      const verdict = await runAssessBot({ data: { telemetry: botTelemetry() } });
+      if (verdict.challenge) {
+        goVerify();
+        return false;
       }
-      toast.error(result.message || "Security check failed. Complete the Cloudflare check and try again.");
+      return true;
     } catch {
-      toast.error("Security check failed. Complete the Cloudflare check and try again.");
+      toast.error("Security check could not run. Please try again.");
+      return false;
     }
-    setHumanToken("");
-    setHumanKey((k) => k + 1);
-    return false;
-  }, [alreadyVerified, gateNeedsCheck, humanToken, widgetUnavailable, runVerifyVisitor]);
+  }, [botTelemetry, goVerify, runAssessBot]);
 
   // Google ID-token sign-in state. The official Google button is rendered
   // invisibly over the styled button below: a real tap on it opens Google's
@@ -461,7 +417,10 @@ export function GlassAuth({ redirectTo = "/dashboard" }: { redirectTo?: string }
   }, []);
 
   const [mode, setMode] = useState<Mode>("signup");
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(() => {
+    // Restore the email typed before a /verify detour (never the password).
+    try { return sessionStorage.getItem("bw.auth.email") ?? ""; } catch { return ""; }
+  });
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -601,16 +560,19 @@ export function GlassAuth({ redirectTo = "/dashboard" }: { redirectTo?: string }
             data: {
               email: email.trim(),
               password,
-              turnstileToken: humanToken,
-              widgetUnavailable,
+              botTelemetry: botTelemetry() ?? undefined,
             },
           })
-        : await runSignIn({ data: { email: email.trim(), password, turnstileToken: humanToken } });
+        : await runSignIn({ data: { email: email.trim(), password, botTelemetry: botTelemetry() ?? undefined } });
       if (!result.ok) {
+        if ((result as { needsVerify?: boolean }).needsVerify) {
+          // Backend flagged this attempt: dedicated checkbox page, then back.
+          setModalStatus('closed');
+          goVerify(email);
+          return;
+        }
         setModalErrorMessage(typeof result.error === "string" && result.error ? result.error : "Authentication failed. Please try again.");
         setModalStatus('error');
-        setHumanToken("");
-        setHumanKey((k) => k + 1);
         return;
       }
       if ((result as { needsEmailConfirm?: boolean }).needsEmailConfirm) {
@@ -734,7 +696,7 @@ export function GlassAuth({ redirectTo = "/dashboard" }: { redirectTo?: string }
   const handleGoogle = async () => {
     if (oauthLoading || googleBusyRef.current) return;
     if (!humanOk) {
-      toast.error("Complete the human check first — one quick check, then you are in.");
+      toast.error("One quick security check is needed before you continue.");
       return;
     }
     sessionStorage.setItem("warp_auth_redirect", redirectTo);
@@ -751,7 +713,7 @@ export function GlassAuth({ redirectTo = "/dashboard" }: { redirectTo?: string }
   const handleGitHub = async () => {
     if (oauthLoading) return;
     if (!humanOk) {
-      toast.error("Complete the human check first — one quick check, then you are in.");
+      toast.error("One quick security check is needed before you continue.");
       return;
     }
     setOauthLoading("github");
@@ -925,10 +887,10 @@ export function GlassAuth({ redirectTo = "/dashboard" }: { redirectTo?: string }
                         <BlurFade delay={0.25 * 2}><p className="text-sm font-medium text-muted-foreground">Continue with</p></BlurFade>
                         <BlurFade delay={0.25 * 3}><div className="flex items-center justify-center gap-4 w-full">
                             <div ref={googleWrapRef} className="relative">
-                                <GlassButton contentClassName="flex items-center justify-center gap-2" size="sm" onClick={handleGoogle} disabled={!!oauthLoading} title={!humanOk ? "Complete the human check below first" : undefined}><GoogleIcon /><span className="font-semibold text-foreground">{oauthLoading === "google" ? "..." : "Google"}</span></GlassButton>
+                                <GlassButton contentClassName="flex items-center justify-center gap-2" size="sm" onClick={handleGoogle} disabled={!!oauthLoading} ><GoogleIcon /><span className="font-semibold text-foreground">{oauthLoading === "google" ? "..." : "Google"}</span></GlassButton>
                                 <div ref={googleGisRef} className={`absolute inset-0 z-20 opacity-0 overflow-hidden rounded-full ${gisRendered && humanOk && !isCoarsePointer ? "" : "pointer-events-none"}`} />
                             </div>
-                            <GlassButton contentClassName="flex items-center justify-center gap-2" size="sm" onClick={handleGitHub} disabled={!!oauthLoading} title={!humanOk ? "Complete the human check below first" : undefined}><GitHubIcon /><span className="font-semibold text-foreground">{oauthLoading === "github" ? "..." : "GitHub"}</span></GlassButton>
+                            <GlassButton contentClassName="flex items-center justify-center gap-2" size="sm" onClick={handleGitHub} disabled={!!oauthLoading} ><GitHubIcon /><span className="font-semibold text-foreground">{oauthLoading === "github" ? "..." : "GitHub"}</span></GlassButton>
                         </div></BlurFade>
                         <BlurFade delay={0.25 * 4} className="w-[300px]"><div className="flex items-center w-full gap-2 py-2"><hr className="w-full border-border"/><span className="text-xs font-semibold text-muted-foreground">OR</span><hr className="w-full border-border"/></div></BlurFade>
                     </motion.div>}
@@ -942,19 +904,19 @@ export function GlassAuth({ redirectTo = "/dashboard" }: { redirectTo?: string }
                     </motion.div>}
                 </AnimatePresence>
 
-                {/* One-time human verification for this sign-in: a single visible
-                    checkbox. It stays mounted across the email/password steps so
-                    one check covers the whole login; once it succeeds the browser
-                    is remembered for 12h. Hidden when this browser is already
-                    verified. */}
-                {!alreadyVerified && (
-                  <HumanCheck
-                    key={humanKey}
-                    siteKey={gateSiteKey}
-                    onToken={setHumanToken}
-                    onWidgetUnavailable={() => setWidgetUnavailable(true)}
-                  />
-                )}
+                {/* Invisible bot gate: no checkbox here. The honeypot below
+                    is invisible to people; form-filling bots that complete
+                    every field reveal themselves to the backend scorer. */}
+                <input
+                  type="text"
+                  name="company_website"
+                  value={honeypot}
+                  onChange={(e) => setHoneypot(e.target.value)}
+                  tabIndex={-1}
+                  autoComplete="off"
+                  aria-hidden="true"
+                  style={{ position: "absolute", left: "-9999px", width: 1, height: 1, opacity: 0 }}
+                />
 
                 <form onSubmit={handleFinalSubmit} className="w-[300px] space-y-6">
                      <AnimatePresence>
