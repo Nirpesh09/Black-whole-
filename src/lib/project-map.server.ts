@@ -111,14 +111,19 @@ export function searchCode(files: CodeFile[], query: string, isRegex = false, ma
 }
 
 export function findReferences(files: CodeFile[], symbol: string) {
-  const word = new RegExp(`\\b${symbol.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`);
+  // The symbol is caller text: always escaped, and only the start of a very
+  // long line is scanned, so no pattern can stall the search.
+  const escaped = symbol.slice(0, 120).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const word = new RegExp(`\\b${escaped}\\b`);
+  const definitionRe = new RegExp(
+    `(function|const|let|var|class|id=["']|\\.|#)\\s*${escaped}\\b|export\\s[^\\n]{0,200}\\b${escaped}\\b`,
+  );
   const refs: { path: string; line: number; text: string; definition: boolean }[] = [];
   for (const f of files) {
-    f.content.split("\n").forEach((text, i) => {
+    f.content.split("\n").forEach((line, i) => {
+      const text = line.slice(0, 2000);
       if (!word.test(text)) return;
-      const definition = new RegExp(
-        `(function|const|let|var|class|id=["']|\\.|#)\\s*${symbol}\\b|export\\s+.*\\b${symbol}\\b`,
-      ).test(text);
+      const definition = definitionRe.test(text);
       refs.push({ path: f.path, line: i + 1, text: text.trim().slice(0, 200), definition });
     });
   }

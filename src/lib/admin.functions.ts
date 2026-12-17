@@ -576,7 +576,12 @@ export function diwaliEmailHtml(opts: {
 }) {
   const video = opts.videoUrl?.trim() || "https://blackwhole.online";
   const site = opts.siteUrl?.trim() || "https://blackwhole.online";
-  const hello = opts.name ? `Happy Diwali, ${opts.name}!` : "Happy Diwali!";
+  // The name comes from sign-up, so it is escaped before it enters the HTML.
+  const safeName = (opts.name ?? "")
+    .slice(0, 60)
+    .replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
+    .trim();
+  const hello = safeName ? `Happy Diwali, ${safeName}!` : "Happy Diwali!";
   return `<!doctype html>
 <html><body style="margin:0;padding:0;background:#0b0b10;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#0b0b10;padding:28px 12px;">

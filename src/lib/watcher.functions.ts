@@ -280,6 +280,21 @@ export const reportWatcherError = createServerFn({ method: "POST" })
       .single();
     if (error) throw new Error(error.message);
 
+    // Only a signed-in person's report reaches the agent queue and the
+    // owner's inbox. Anonymous reports are stored for review and nothing
+    // more, so a stranger cannot trigger alerts or feed text to the agent.
+    let signedIn = false;
+    try {
+      const { userClientFromRequest } = await import("@/lib/agent-auth.server");
+      const {
+        data: { user },
+      } = await userClientFromRequest(req).auth.getUser();
+      signedIn = !!user?.id;
+    } catch {
+      signedIn = false;
+    }
+    if (!signedIn) return { logged: true, autoFix };
+
     // Queue for the AI agent: every error gets investigated/fixed without
     // waiting for Nirpesh. Status starts as 'pending'.
     try {

@@ -26,6 +26,14 @@ export type BadgeState = {
   target: number;
 };
 
+/** Accounts created before the emailed-code step count as verified. */
+const EMAIL_CODE_STEP_STARTED = Date.parse("2026-10-10T00:00:00Z");
+
+/** Mailbox ownership needs server-held proof, never the confirmed flag alone. */
+function hasMailboxProof(p: { codeFlag: boolean; google: boolean; legacy: boolean }) {
+  return p.codeFlag || p.google || p.legacy;
+}
+
 /** Real counters derived from the user's own rows. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 async function loadStats(supabase: any, userId: string) {
@@ -55,12 +63,35 @@ async function loadStats(supabase: any, userId: string) {
   }
 
   const { data: isOwner } = await supabase.rpc("is_owner", { _user_id: userId });
-  // Verified Creator needs proof the server controls, not only profile fields
-  // the user can type: a confirmed email on the signed-in account.
+  // Verified Creator needs proof the server controls that the person owns
+  // the mailbox. A confirmed flag alone is not proof (sign-up can confirm an
+  // address automatically), so one of these must hold: our emailed code was
+  // entered, the account signs in with Google, or it predates the code step.
   let emailConfirmed = false;
   try {
     const { data: authData } = await supabase.auth.getUser();
-    emailConfirmed = authData?.user?.id === userId && !!authData?.user?.email_confirmed_at;
+    const user = authData?.user;
+    if (user?.id === userId && user.email_confirmed_at) {
+      const appMeta = (user.app_metadata ?? {}) as Record<string, unknown>;
+      const providers = Array.isArray(appMeta["providers"]) ? appMeta["providers"] : [];
+      const legacy =
+        !!user.created_at && new Date(user.created_at).getTime() < EMAIL_CODE_STEP_STARTED;
+      emailConfirmed = hasMailboxProof({
+        codeFlag: appMeta["bw_email_verified"] === true,
+        google: providers.includes("google"),
+        legacy,
+      });
+      if (!emailConfirmed && user.email) {
+        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        const { count } = await supabaseAdmin
+          .from("email_verifications")
+          .select("id", { count: "exact", head: true })
+          .eq("user_id", userId)
+          .eq("email", user.email.toLowerCase())
+          .not("consumed_at", "is", null);
+        emailConfirmed = (count ?? 0) > 0;
+      }
+    }
   } catch {
     emailConfirmed = false;
   }

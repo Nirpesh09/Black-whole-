@@ -206,7 +206,18 @@ export async function kickPersonByEmail(email: string): Promise<boolean> {
     .delete({ count: "exact" })
     .eq("email", email.trim().toLowerCase());
   if (error) throw new Error("room_write_failed");
-  return (count ?? 0) > 0;
+  const removed = (count ?? 0) > 0;
+  if (removed) {
+    // A removed person may still hold an invite link. Close every open
+    // invite so the link cannot bring them back; the owner issues new ones.
+    const now = new Date().toISOString();
+    const { error: inviteError } = await supabaseAdmin
+      .from("agent_room_invites")
+      .update({ expires_at: now })
+      .gt("expires_at", now);
+    if (inviteError) throw new Error("room_write_failed");
+  }
+  return removed;
 }
 
 export async function kickAgentByName(name: string): Promise<boolean> {

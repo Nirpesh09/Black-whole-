@@ -83,6 +83,17 @@ async function markVerifiedAndWelcome(userId: string, email: string) {
     .update({ email_verified_at: new Date().toISOString() })
     .eq("id", userId);
 
+  // Server-only proof of mailbox ownership (users cannot edit app metadata).
+  try {
+    const { data: found } = await supabaseAdmin.auth.admin.getUserById(userId);
+    if (found?.user && found.user.email?.toLowerCase() === email.toLowerCase()) {
+      await supabaseAdmin.auth.admin.updateUserById(userId, {
+        app_metadata: { ...(found.user.app_metadata ?? {}), bw_email_verified: true },
+      });
+    }
+  } catch (err) {
+    console.error("Could not record verified-email proof:", err);
+  }
 }
 
 

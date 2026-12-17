@@ -85,6 +85,20 @@ export const Route = createFileRoute("/api/update-email")({
       }
 
       if (test && previewTo) {
+        // A preview only ever goes to the platform's own people (owner and
+        // admins) or the support inbox, never to an address the caller picks.
+        const { collectRecipients } = await import("@/lib/update-email.server");
+        const { tiers } = await collectRecipients();
+        const wanted = previewTo.trim().toLowerCase();
+        const allowed =
+          wanted === "support@blackwhole.online" ||
+          tiers.admin.some((e) => e.toLowerCase() === wanted);
+        if (!allowed) {
+          return new Response(
+            JSON.stringify({ error: "previewTo must be an owner or admin address" }),
+            { status: 403, headers: { "Content-Type": "application/json" } },
+          );
+        }
         const r = await sendPreview(parsed.data, previewTo, parsed.data.audience);
         return new Response(JSON.stringify({ test: true, sentTo: previewTo, ...r }), {
           status: r.sent > 0 ? 200 : 502,
