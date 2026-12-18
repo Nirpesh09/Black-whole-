@@ -1,3 +1,4 @@
+import {THREE_VENDOR_PATH} from "./game-mode";
 import { parse } from "@babel/parser";
 
 /**
@@ -128,6 +129,10 @@ function checkHtml(path: string, html: string): CheckIssue[] {
   let s: RegExpExecArray | null;
   while ((s = scriptRe.exec(html))) {
     const body = s[1];
+    if(/\btype\s*=\s*["'](?:importmap|application\/(?:ld\+)?json)["']/i.test(s[0].split(">")[0])){
+      try{JSON.parse(body)}catch{issues.push({path,line:null,severity:"error",message:"Invalid JSON in script block."})}
+      continue;
+    }
     if (body.trim()) issues.push(...checkScript(`${path} (inline script)`, body));
   }
 
@@ -202,6 +207,12 @@ function auditDependencies(files: { path: string; content: string }[]): CheckIss
   const issues: CheckIssue[] = [];
   const pkgFile = files.find((f) => /(^|\/)package\.json$/i.test(f.path));
   const declared = new Set<string>();
+  // Game modules resolve the platform engine from the entry import map.
+  // A bare import without that map (or a subpath) still needs a dependency.
+  const engineMapped = files.some(f=>/^(?:\.\/|\/)?index\.html$/i.test(f.path) &&
+    [...f.content.matchAll(/<script\b[^>]*\btype\s*=\s*["']importmap["'][^>]*>([\s\S]*?)<\/script>/gi)].some(m=>{
+      try{return JSON.parse(m[1])?.imports?.three===THREE_VENDOR_PATH}catch{return false}
+    }));
   if (pkgFile) {
     try {
       const pkg = JSON.parse(pkgFile.content) as {
@@ -223,6 +234,7 @@ function auditDependencies(files: { path: string; content: string }[]): CheckIss
     while ((m = importRe.exec(f.content))) {
       const spec = m[1];
       if (spec.startsWith(".") || spec.startsWith("/") || /^[a-z]+:/.test(spec)) continue;
+      if(engineMapped && spec==="three") continue;
       const pkg = pkgOf(spec);
       if (NODE_BUILTINS.has(pkg) || pkgOf(spec) === "node" || seen.has(pkg)) continue;
       seen.add(pkg);

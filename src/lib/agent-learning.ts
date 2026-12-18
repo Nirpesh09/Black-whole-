@@ -62,3 +62,18 @@ export function profileBlock(rows: LearnedRow[]): string {
     ...lines,
   ].join("\n");
 }
+
+// Existing untagged preferences belong to Studio. Each new row is namespaced
+// before inserting, so user-supplied text cannot change its scope.
+export function builderMemory(game:boolean) {
+  const tag=game?"[game] ":"[studio] ";
+  return {
+    tag,
+    store:(content:string)=>tag+content.trim().slice(0,500-tag.length),
+    read:(content:string)=>content.startsWith(tag)?content.slice(tag.length):content,
+    match:(value:string)=> {
+      const text=value.trim().replace(/[\\%_*]/g,"").trim();
+      return text.length>=2 ? tag+"%"+text+"%" : null;
+    },
+  };
+}

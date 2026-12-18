@@ -1,3 +1,4 @@
+import { GameFrame } from "@/components/workspace/GameFrame";
 /**
  * Public play page — the tesana-style destination for a game.
  * Published games are playable by anyone; drafts are visible only to
@@ -134,14 +135,9 @@ function PlayGamePage() {
         <div className="mt-6 overflow-hidden rounded-3xl border border-white/10 bg-[#141416]">
           {game.hasBuild ? (
             started ? (
-              <iframe
+              <GameFrame
                 title={game.title}
-                srcDoc={game.html ?? ""}
-                // No allow-same-origin: the framed game is AI-generated HTML, so
-                // it must stay a unique opaque origin and never read the parent
-                // page, localStorage or session tokens. Pointer lock works
-                // without same-origin.
-                sandbox="allow-scripts allow-pointer-lock"
+                html={game.html ?? ""}
                 className="h-[70vh] w-full"
               />
             ) : (

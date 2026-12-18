@@ -24,7 +24,7 @@ import {
   type GameRow,
   type MyGameRow,
 } from "@/lib/games.functions";
-import { useSubscription } from "@/hooks/useSubscription";
+import { useGameAccess } from "@/hooks/use-game-access";
 import { GamePlanWizard, type PlanResult } from "@/components/agent/GamePlanWizard";
 import { useAuth } from "@/hooks/use-auth";
 import { toast } from "sonner";
@@ -533,36 +533,12 @@ function GameBuilderPage() {
         a.progression && a.progression !== "You decide" ? `Progression: ${a.progression}.` : "",
         a.feel && a.feel !== "You decide" ? `Overall feel: ${a.feel}.` : "",
         a.mode && a.mode !== "You decide" ? `Mode: ${a.mode}.` : "",
-        "Requirements: single self-contained HTML file (inline CSS/JS, canvas or DOM based), runs instantly in the browser with no build step. Include a start screen with the game title, smooth 60fps gameplay, working controls (keyboard + touch), score or progress tracking, a win/lose state with restart, at least 3 distinct levels or escalating stages, and polished game-feel (screen shake, easing, particles). Make it genuinely fun for a few minutes.",
       ]
         .filter(Boolean)
         .join("\n");
-      // Hand the agent the complete, detailed game plan — every wizard answer
-      // plus the AI plan itself, so the build starts from the full picture
-      // (frame by frame) without over-specifying the implementation.
-      const planBrief = r.plan
-        ? [
-            r.plan.concept ? `\nGame concept: ${r.plan.concept}` : "",
-            r.plan.mechanics?.length
-              ? `\nCore mechanics: ${r.plan.mechanics
-                  .map((m) => m.trim())
-                  .filter(Boolean)
-                  .join("; ")}.`
-              : "",
-            r.plan.artDirection ? `\nArt direction: ${r.plan.artDirection}` : "",
-            r.plan.features?.length
-              ? `\nKey features to include: ${r.plan.features
-                  .map((f) => f.trim())
-                  .filter(Boolean)
-                  .join("; ")}.`
-              : "",
-          ]
-            .filter(Boolean)
-            .join("")
-        : "";
       const project = (await makeGame({
         data: {
-          prompt: enriched + planBrief,
+          prompt: enriched,
           genre: a.genre,
           title: r.plan?.title,
           gameId: r.gameId,
@@ -586,7 +562,8 @@ function GameBuilderPage() {
     } catch (e) {
       setStarting(false);
       if (String((e as Error)?.message ?? e).includes("PRO_REQUIRED")) {
-        navigate({ to: "/pricing" });
+        void access.refetch();
+        toast.error("Game access could not be confirmed. Check your current account and retry.");
       } else {
         toast.error(
           e instanceof Error ? e.message : "Could not create the game. Please try again.",
@@ -610,15 +587,16 @@ function GameBuilderPage() {
 
   // Pro gate: the Game Builder is a Pro/Premium feature. Normal (free)
   // users get a lock screen with an upgrade CTA instead of the portal.
-  const { isPro, loading: subLoading } = useSubscription();
-  if (subLoading) {
+  const access=useGameAccess();
+  if(access.isError) return <main className="p-8 text-center" role="alert"><p>Could not verify game access.</p><button onClick={()=>void access.refetch()}>Retry</button></main>;
+  if (access.isPending) {
     return (
       <div className="flex min-h-[60vh] items-center justify-center bg-[#111111]">
         <Spinner className="h-5 w-5 animate-spin text-zinc-500" />
       </div>
     );
   }
-  if (!isPro) return <GameLockedScreen />;
+  if (!access.data.allowed) return <GameLockedScreen />;
 
   return (
     <div className="min-h-screen bg-[#111111] text-white">
@@ -1209,8 +1187,8 @@ function GameLockedScreen() {
         <h2 className="mt-5 text-xl font-bold">Game Builder is a Pro feature</h2>
         <p className="mt-2 text-[13px] leading-relaxed text-zinc-400">
           Build and publish AI games with the Game Builder. Upgrade to{" "}
-          <span className="font-semibold text-white">Pro ($9/mo)</span> or{" "}
-          <span className="font-semibold text-white">Premium ($14/mo)</span> to unlock it — the plan
+          <span className="font-semibold text-white">Pro</span> or{" "}
+          <span className="font-semibold text-white">Premium or Ultra</span> to unlock it — the plan
           wizard, live building and the game gallery.
         </p>
         <Link

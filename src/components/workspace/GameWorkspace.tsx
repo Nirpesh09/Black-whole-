@@ -1,3 +1,4 @@
+import { GameFrame } from "@/components/workspace/GameFrame";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -510,17 +511,11 @@ export function GameWorkspace({
             )}
 
             {renderedHtml ? (
-              <iframe
-                ref={gameFrameRef}
+              <GameFrame
+                frame={gameFrameRef}
                 key={previewNonce}
                 title={game?.title ?? projectName}
-                srcDoc={renderedHtml}
-                // Same sandbox permissions as the public player route /play/$gameId.
-                // No allow-same-origin: the framed game is AI-generated HTML, so
-                // it must stay a unique opaque origin and never read the parent
-                // page, localStorage or session tokens. Pointer lock works
-                // without same-origin.
-                sandbox="allow-scripts allow-pointer-lock"
+                html={renderedHtml}
                 className="h-full w-full border-0 bg-[#0c0c0c]"
               />
             ) : (
@@ -690,6 +685,7 @@ export function GameWorkspace({
                 activityOpen={activityOpen}
                 onBusyChange={setBusy}
                 onVerifiedEdit={onVerifiedEdit}
+                onFilesSaved={onVerifiedEdit}
                 onActivityChange={setActivity}
                 onOpenActivity={(a, p) => {
                   setActivity(a);

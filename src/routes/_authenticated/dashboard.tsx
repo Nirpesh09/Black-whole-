@@ -30,7 +30,7 @@ import { ensureAgent } from "@/lib/agent-chat.functions";
 import { listThreads } from "@/lib/agent-threads.functions";
 import { useBuildPreferences } from "@/hooks/use-build-preferences";
 
-import { useSubscription } from "@/hooks/useSubscription";
+import { useGameAccess } from "@/hooks/use-game-access";
 import type { WebsiteTemplate } from "@/lib/website-templates/types";
 import { useIdentity, UserAvatar } from "@/components/identity/user-identity";
 import { VerifiedTick } from "@/components/identity/verified-tick";
@@ -757,13 +757,8 @@ function DashboardHome() {
 
   // Normal / Game dashboard mode (Game = Game Builder portal, Pro-locked).
 
-  const { isPro, loading: subLoading, subscription } = useSubscription();
-  const planLabel = subscription?.plan
-    ? subscription.plan.charAt(0).toUpperCase() + subscription.plan.slice(1)
-    : isPro
-      ? "Pro"
-      : "Free";
-
+  const {data: access}=useGameAccess();
+  const planLabel=access?.isOwner?"Owner":access?access.plan.charAt(0).toUpperCase()+access.plan.slice(1):"…";
   return (
     <DashboardShell
       avatar={<ProfileMenu projects={projectList} dropUp />}
@@ -794,7 +789,7 @@ function DashboardHome() {
       projects={projectList}
       planLabel={planLabel}
       onGameMode={openGames}
-      gameLocked={!subLoading && !isPro}
+      gameLocked={access?.allowed===false}
       onFocusPrompt={() => {
         if (mode === "chat") chatFocusRef.current?.();
         else promptRef.current?.focus();

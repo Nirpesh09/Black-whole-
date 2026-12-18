@@ -252,7 +252,9 @@ export function assembleHtml(files: GeneratedFile[]): string {
     (match, src: string) => {
       const key = String(src).replace(/^\.?\//, "");
       const js = byName.get(key);
-      return js ? `<script>\n${js}\n</script>` : match;
+      if (!js) return match;
+      const module = /\btype\s*=\s*["']module["']/i.test(match);
+      return `<script${module ? ' type="module"' : ''}>\n${js.replace(/<\/script/gi, "<\\/script")}\n</script>`;
     },
   );
 

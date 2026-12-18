@@ -1,3 +1,4 @@
+import {builderPlan} from "./builder-access";
 // Build credits — the TS side of the bw_*_credits RPCs (migration
 // 20261021200000_build_credits.sql). One money system for agent runs:
 // reserve at creation, settle on success, refund on failure. BYOK runs and
@@ -30,7 +31,7 @@ const rpc = supabaseAdmin.rpc.bind(supabaseAdmin) as unknown as (
   args: Record<string, unknown>,
 ) => Promise<{ data: unknown; error: { message: string } | null }>;
 
-type PlanRow = { plan?: string | null; status?: string | null; current_period_end?: string | null } | null;
+
 
 /**
  * The user's effective plan, derived ONLY from the `subscriptions` table
@@ -67,26 +68,7 @@ export async function resolveUserPlan(userId: string): Promise<string> {
       .select("status, plan, current_period_end")
       .eq("user_id", userId)
       .maybeSingle();
-    const subRow = sub as PlanRow;
-    const plan = (subRow?.plan ?? "").toLowerCase();
-    const status = (subRow?.status ?? "").toLowerCase();
-    const known = plan === "pro" || plan === "premium" || plan === "ultra";
-    const legacyStatusPlan =
-      status === "pro" || status === "premium" || status === "ultra" ? status : null;
-    if (!known && !legacyStatusPlan) return "free";
-    // A live subscription: status 'active', or a legacy row whose status
-    // itself names the plan. Anything else (canceled / past_due / free)
-    // is not a paid plan.
-    if (status !== "active" && !legacyStatusPlan) return "free";
-    // Expired: a recorded period in the past ends the plan. A NULL period
-    // is an admin/legacy grant with no expiry — honoured.
-    const periodEnd = subRow?.current_period_end
-      ? new Date(subRow.current_period_end).getTime()
-      : null;
-    if (periodEnd !== null && Number.isFinite(periodEnd) && periodEnd <= Date.now()) {
-      return "free";
-    }
-    return known ? plan : legacyStatusPlan!;
+    return builderPlan(sub);
   } catch (e) {
     console.error("[credits] resolveUserPlan failed, defaulting to free", e);
     return "free";

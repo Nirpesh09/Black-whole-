@@ -1,3 +1,4 @@
+import {requestsEdit, savedPaths, changedPaths} from "@/lib/build-evidence";
 import { fileAction } from "@/lib/workspace-steps";
 import { PHASE_LABEL, type AgentPhase } from "@/lib/agent-phase";
 import { hasSavedQueuedUserTurn } from "@/lib/background-run-recovery";
@@ -570,7 +571,7 @@ async function loadFreshHistory(projectId: string, userId: string) {
     .eq("user_id", userId)
     .in("role", ["user", "assistant"])
     .order("created_at", { ascending: false })
-    .limit(200);
+    .limit(199);
   if (error) throw new Error(`loadFreshHistory: ${error.message}`);
   const rows = (data ?? []) as {
     id: string;
@@ -665,8 +666,12 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
     normalizeReasoningLevel(requestBody?.reasoning),
   );
   const normalBuilder = progress.normalBuilder === true || requestBody?.normalBuilder === true;
-  const verifyCompletion = normalBuilder ||
-    (requestBody?.isGame === true && requestBody.mode !== "plan");
+  if(requestBody?.isGame===true) progress.isGame=true;
+  if(requestBody?.mode==="plan") progress.planMode=true;
+  const verifyCompletion = normalBuilder || (progress.isGame===true && !progress.planMode);
+  if (progress.requiresChange===undefined && verifyCompletion && !progress.planMode) {
+    progress.requiresChange=requestsEdit(extractPromptText((requestBody?.messages as unknown[])??[]));
+  }
   if (normalBuilder) progress.normalBuilder = true;
   // Keep the run's level and diag flag on the record: a guardian/keeper
   // resume rebuilds its body from the run record (not the original
@@ -853,10 +858,12 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
 
   let waitingForUser = false;
   let streamDropped = false;
+  const missingChange = () => progress.requiresChange === true && !filesTouched.size && !planProposed && !waitingForUser;
   const canFinish = () => {
     if (!verifyCompletion) return sawSummary && !isEmptyBuildSummary();
     if (!sawSummary || runError || streamDropped) return false;
     if (waitingForUser) return true;
+    if (missingChange()) return false;
     // A clean final report with terminal tasks can honestly describe blockers
     // or failed checks. Do not nudge it past the tool's stop-and-report limit.
     if (isTerminalBuildReport(prevTasks, lastSummary?.checksOk)) return true;
@@ -946,7 +953,7 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
           // research round (2026-12-05 Max live test). Same evidence
           // check as the transient-retry block below.
           if (
-            isCompleteBuildRun({
+            !missingChange() && isCompleteBuildRun({
               tasks: prevTasks,
               checksOk: lastSummary?.checksOk,
               projectFiles: lastSummary?.projectFiles,
@@ -1010,7 +1017,7 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
           // research round (2026-12-05 Max live test). Same evidence
           // check as the transient-retry block below.
           if (
-            isCompleteBuildRun({
+            !missingChange() && isCompleteBuildRun({
               tasks: prevTasks,
               checksOk: lastSummary?.checksOk,
               projectFiles: lastSummary?.projectFiles,
@@ -1087,6 +1094,8 @@ The previous attempt failed because every AI provider was temporarily out of cap
             type?: string;
             data?: unknown;
             toolName?: string;
+            toolCallId?: string;
+            output?: Parameters<typeof mapStreamEvent>[0]["output"];
             input?: unknown;
             delta?: unknown;
           };
@@ -1174,7 +1183,7 @@ The previous attempt failed because every AI provider was temporarily out of cap
               // mergeSummaryChecksOk): a later files-only round would
               // otherwise clobber the verified evidence the finish rules
               // need, and a completed build would settle failed.
-              checksOk: mergeSummaryChecksOk(previousChecksOk, d.checksOk),
+              checksOk: mergeSummaryChecksOk(changedPaths(d.filesChanged).length ? null : previousChecksOk, d.checksOk),
               checksSummary: d.checksSummary ?? null,
               preview:
                 d.preview && typeof d.preview === "object"
@@ -1184,20 +1193,10 @@ The previous attempt failed because every AI provider was temporarily out of cap
                     }
                   : null,
             };
-            // The summary's file list is the ground truth for what
-            // exists on disk — including files build_website wrote, which
-            // the tool-input-available handler never saw. Feed them into
-            // filesTouched so the mid-run refresh, the "files touched"
-            // counts and the tasks-done finish all see them.
-            for (const f of (lastSummary.projectFiles as Array<{ path?: unknown }>) ?? []) {
-              if (typeof f?.path === "string" && f.path && filesTouched.size < 50) {
-                // New path only: the summary lists every file each round,
-                // so counting all of them would inflate the counter with
-                // no new write. Re-writes via write_file are caught by the
-                // tool-input handler below (it sees every call).
-                if (!filesTouched.has(f.path)) filesVersion += 1;
-                filesTouched.add(f.path);
-              }
+            // Existing inventory is not evidence of a write in this run.
+            for(const path of changedPaths(d.filesChanged)) {
+              if (!filesTouched.has(path)) filesVersion++;
+              if(filesTouched.size<50) filesTouched.add(path);
             }
           }
           // Owner-only own model: build-chat answered with the owner's
@@ -1290,20 +1289,20 @@ The previous attempt failed because every AI provider was temporarily out of cap
             // minutes before dying is not mistaken for a round that
             // never got the chance to act.
             roundToolCalls += 1;
-            if (evt.toolName === "write_file" || evt.toolName === "apply_patch") {
-              const p = (evt.input as { path?: unknown } | undefined)?.path;
-              if (typeof p === "string" && p) {
-                // Every write counts, not just a new path: a chunked
-                // index.html rewrite is a fresh write of an old path, and
-                // the preview must refresh for it (the counter is what
-                // the client diffs — the path set alone never grows).
-                filesVersion += 1;
-                if (filesTouched.size < 50) filesTouched.add(p);
-              }
-            }
             const e = evt as { toolCallId?: string; toolName?: string };
             if (e.toolCallId && e.toolName) toolCallNames.set(e.toolCallId, e.toolName);
             if (isWorkTool(e.toolName)) roundActions += 1;
+          }
+          if(evt.type==="tool-output-available"){
+            const name=evt.toolName??toolCallNames.get(evt.toolCallId??"")??"";
+            for(const path of savedPaths(name,evt.output)){
+              filesVersion++;
+              if(filesTouched.size<50) filesTouched.add(path);
+              if(verifyCompletion) {
+                progress.needsBuildCheck=true;
+                if(lastSummary) (lastSummary as Record<string,unknown>).checksOk=null;
+              }
+            }
           }
           // The forced research pass streams its findings as a structured
           // part: keep them on the run record so the live view renders
@@ -1358,9 +1357,9 @@ The previous attempt failed because every AI provider was temporarily out of cap
       // resets the no-progress budget instead of consuming it.
       const before = noProgressRounds;
       noProgressRounds = nextNoProgressRounds({
-        actions: roundActions,
+        actions: missingChange()?0:roundActions,
         files: summaryFiles,
-        commands: summaryCommands,
+        commands: missingChange()?0:summaryCommands,
         transientFailure: retrySignal !== null,
         current: noProgressRounds,
         hadToolCalls: roundToolCalls > 0,
@@ -1370,9 +1369,9 @@ The previous attempt failed because every AI provider was temporarily out of cap
       });
       progress.noProgressRounds = noProgressRounds;
       if (noProgressRounds > before) {
-        pushLine(`⚠ This round ran no commands and changed no files (${noProgressRounds}/${2})`);
+        pushLine(missingChange() ? "No saved edit yet. Checking the requested change." : `⚠ This round ran no commands and changed no files (${noProgressRounds}/${2})`);
         if (shouldStopForNoProgress(noProgressRounds)) {
-          runError =
+          runError = missingChange() ? "No project edit was saved after two attempts. Retry with the specific file or feature to change." :
             "no actions: the agent produced no commands and no file changes across two rounds";
         }
       }
@@ -1421,7 +1420,7 @@ The previous attempt failed because every AI provider was temporarily out of cap
       // done, checks passed, preview rendering — yet the run looped on
       // research for 15 minutes because every dying round retried).
       if (
-        isCompleteBuildRun({
+        !missingChange() && isCompleteBuildRun({
           tasks: prevTasks,
           checksOk: lastSummary?.checksOk,
           projectFiles: lastSummary?.projectFiles,
@@ -1563,7 +1562,7 @@ The previous attempt failed for a temporary reason (the AI service was busy or t
       // A dropped stream after the work is done also finishes: the last
       // known state already proves the build complete, so the run must
       // not sit "paused" and resume into another research loop.
-      isCompleteBuildRun({
+      !missingChange() && isCompleteBuildRun({
         tasks: prevTasks,
         checksOk: lastSummary?.checksOk,
         projectFiles: lastSummary?.projectFiles,
@@ -1721,9 +1720,9 @@ const SSE_HEADERS = {
   "X-Accel-Buffering": "no",
 } as Record<string, string>;
 
-function runReceipt(runId: string, resumed: boolean): Response {
+function runReceipt(runId: string, resumed: boolean, queueAfter=false): Response {
   // Keep the existing envelope compatible with already-open clients.
-  return new Response(`data: ${JSON.stringify({ runId, resumed })}\n\n`, { headers: SSE_HEADERS });
+  return new Response(`data: ${JSON.stringify({ runId, resumed, queueAfter })}\n\n`, { headers: SSE_HEADERS });
 }
 
 async function drainQueuedBuild(job: BackgroundJob, signal?: AbortSignal): Promise<Response> {
@@ -1856,6 +1855,8 @@ export const Route = createFileRoute("/api/agent-background")({
                     ? savedProgress.reasoningLevel
                     : undefined,
                 diag: savedProgress.diag === true ? true : undefined,
+                isGame: savedProgress.isGame===true ? true:undefined,
+                mode: savedProgress.planMode===true ? "plan":undefined,
                 normalBuilder: savedProgress.normalBuilder === true ? true : undefined,
               },
               guardianSecret:
@@ -1940,7 +1941,7 @@ export const Route = createFileRoute("/api/agent-background")({
           await markStaleRunsFailed().catch(() => 0);
           const active = await getActiveRun(body.projectId, user.id)
             ?? (await listProjectRuns(body.projectId, user.id, 10)).find((run) => run.status === "running");
-          if (active) return runReceipt(active.id, true);
+          if (active) return runReceipt(active.id, true, active.prompt !== extractPromptText((body.messages as unknown[])??[]).slice(0,2000));
 
           const prompt = extractPromptText(body.messages as unknown[]);
           let run;
@@ -2056,7 +2057,7 @@ export const Route = createFileRoute("/api/agent-background")({
             if ((error as { code?: string }).code === "23505") {
               const active = (await listProjectRuns(body.projectId, user.id, 10))
                 .find((candidate) => candidate.status === "running");
-              if (active) return runReceipt(active.id, true);
+              if (active) return runReceipt(active.id, true, active.prompt !== extractPromptText((body.messages as unknown[])??[]).slice(0,2000));
             }
             console.error("[agent-background] queue failed", error);
             return err("queue_unavailable", "The server could not queue this run. Try again shortly.", 503);

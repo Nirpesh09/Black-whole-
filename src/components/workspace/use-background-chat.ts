@@ -162,7 +162,7 @@ function extractErrorMessage(bodyText: string, status: number): string {
 /** Read the run receipt. Progress is fetched separately from the run record. */
 async function consumeRunStream(
   res: Response,
-  onEnvelope: (envelope: { runId: string; resumed: boolean }) => void,
+  onEnvelope: (envelope: { runId: string; resumed: boolean; queueAfter:boolean }) => void,
 ): Promise<void> {
   if (!res.body) throw new Error("The server did not return a run id.");
   const reader = res.body.getReader();
@@ -183,7 +183,7 @@ async function consumeRunStream(
           const evt = JSON.parse(line.slice(5).trim()) as Record<string, unknown>;
           if (!envelopeSeen && typeof evt.runId === "string") {
             envelopeSeen = true;
-            onEnvelope({ runId: evt.runId, resumed: evt.resumed === true });
+            onEnvelope({ runId: evt.runId, resumed: evt.resumed === true,queueAfter:evt.queueAfter===true });
           }
           // Later events are ignored: the poll loop renders progress from the
           // run record, which is also what survives a tab close.
@@ -197,6 +197,7 @@ async function consumeRunStream(
     // failed start: the poll loop owns the state from there.
     if (!envelopeSeen) throw new Error("The server did not return a run id.");
   }
+  if(!envelopeSeen)throw new Error("The server did not accept this run. Please retry.");
 }
 
 export function useBackgroundChat(opts: {
@@ -296,14 +297,19 @@ export function useBackgroundChat(opts: {
     };
   }, []);
 
-  const loadHistory = useCallback(async () => {
-    const { data: rows } = await supabase
+  const finishingRef=useRef<string|null>(null);
+  const loadHistory = useCallback(async (expectedRun?:string) => {
+    const { data: rows,error } = await supabase
       .from("messages")
       .select("id, role, content, parts")
       .eq("project_id", projectId)
       .in("role", ["user", "assistant"])
-      .order("created_at", { ascending: true });
-    const history = toUIMessages((rows as HistoryRow[]) ?? []);
+      .order("created_at", { ascending: false });
+    if(error || (expectedRun && runRef.current?.runId!==expectedRun)){
+      if(error)setError(new Error("Could not refresh the conversation. Reconnect and retry."));
+      return [];
+    }
+    const history = toUIMessages(((rows as HistoryRow[]) ?? []).reverse());
     setMessages(history);
     setHistoryLoaded(true);
     return history;
@@ -367,8 +373,10 @@ export function useBackgroundChat(opts: {
   const finishRun = useCallback(
     async (finalStatus: string, serverError?: string | null, summary?: string | null) => {
       stopPolling();
-      runRef.current = null;
-      setRun(null);
+      const finishing = runRef.current?.runId;
+      if(!finishing || finishingRef.current===finishing)return;
+      finishingRef.current=finishing;
+      const prior = new Set(messagesRef.current.map(m=>m.id));
       clearProgressMessage();
       if (finalStatus === "failed") {
         const msg = cleanErrorMessage(serverError || "The run failed.", "The run failed.");
@@ -385,10 +393,13 @@ export function useBackgroundChat(opts: {
       }
       // The server persisted the real messages; reload (with a retry in case
       // onFinish's inserts land a beat after the stream closed).
+      let freshReply=false;
       for (let attempt = 0; attempt < 3; attempt++) {
-        const history = await loadHistory();
-        const hasAssistant = history.some((m) => m.role === "assistant");
-        if (hasAssistant || attempt === 2) break;
+        const history = await loadHistory(finishing);
+        if (finishing !== runRef.current?.runId) return;
+        const latest=history.at(-1);
+        freshReply=latest?.role==="assistant" && !prior.has(latest.id);
+        if(freshReply || attempt===2)break;
         await new Promise((r) => setTimeout(r, 2000));
       }
       // STOPPED / FAILED: show the done + left summary as a real message
@@ -407,8 +418,14 @@ export function useBackgroundChat(opts: {
           ]);
         }
       }
+      finishingRef.current=null;
+      runRef.current=null;
+      setRun(null);
       // Completed run + queued prompt: hand over to the flush effect.
-      if (finalStatus === "completed" && queuedPromptRef.current) setFlushQueued(true);
+      if (finalStatus === "completed" && queuedPromptRef.current){
+        if(freshReply)setFlushQueued(true);
+        else toast.info("The latest reply hasn’t loaded. Your follow-up is still queued.");
+      }
     },
     [projectId, loadHistory, stopPolling, clearProgressMessage],
   );
@@ -433,7 +450,7 @@ export function useBackgroundChat(opts: {
     }
     const s = json.run;
     // A late response must never reanimate an interrupted or replaced run.
-    if (!s || runRef.current?.runId !== r.runId) return;
+    if (!s || runRef.current?.runId !== r.runId || finishingRef.current===r.runId) return;
     const timeline: string[] = Array.isArray(s.timeline) ? s.timeline : [];
     // The drain accumulates the model's real thinking on progress.reasoning.
     const progress = (s.progress ?? {}) as Record<string, unknown>;
@@ -486,6 +503,7 @@ export function useBackgroundChat(opts: {
   const startPolling = useCallback(
     (init: { runId: string; prompt: string; startedAt: number }) => {
       const next = { ...init, currentStep: "Starting…" };
+      finishingRef.current=null;
       runRef.current = next;
       setRun(next);
       renderProgress(["▶ Agent started — working in background"]);
@@ -521,14 +539,15 @@ export function useBackgroundChat(opts: {
    * appending it again is exactly how "Retry run" duplicated the prompt
    * in chat).
    */
+  const startingRef=useRef<symbol|null>(null);
   const startRun = useCallback(
-    async (next: UIMessage[], prompt: string) => {
+    async (next: UIMessage[], prompt: string, draft?:QueuedPrompt) => {
       setError(null);
       try {
         const res = await authFetch("/api/agent-background", {
           method: "POST",
           headers: await freshAuthHeaders(),
-          body: JSON.stringify(getBodyRef.current(withoutDanglingToolCalls(next))),
+          body: JSON.stringify(getBodyRef.current(withoutDanglingToolCalls(next.slice(-60)))),
         });
         if (!res.ok) {
           const t = await res.text().catch(() => "");
@@ -552,7 +571,13 @@ export function useBackgroundChat(opts: {
           throw new Error(extractErrorMessage(t, res.status));
         }
         await consumeRunStream(res, (envelope) => {
-          if (envelope.resumed) toast.info("The agent is already working — watching the live run.");
+          // Another tab can win the start race. A different prompt was never
+          // accepted by the server, so preserve it across the history reload.
+          if(envelope.queueAfter && draft && !queuedPromptRef.current){
+            setQueued(draft);
+            toast.info("A run is already active. Your follow-up is queued.");
+          }else if (envelope.resumed) toast.info("The agent is already working — watching the live run.");
+          startingRef.current=null;
           startPolling({ runId: envelope.runId, prompt, startedAt: Date.now() });
           if (!envelope.resumed) onAccepted.current?.();
         });
@@ -575,12 +600,12 @@ export function useBackgroundChat(opts: {
         return;
       }
     },
-    [startPolling],
+    [startPolling, freshAuthHeaders, projectId, setQueued],
   );
 
   const sendMessage = useCallback(
     async ({ text, files, displayText }: { text: string; files?: FileList; displayText?: string }) => {
-      if (runRef.current) {
+      if (runRef.current || startingRef.current) {
         // Busy run: queue (one slot) instead of silently dropping the
         // prompt. The user bubble is NOT appended yet — it is appended
         // when the queued prompt is actually sent, so it never appears
@@ -594,6 +619,9 @@ export function useBackgroundChat(opts: {
         toast.info("Queued — it will send when this run finishes.");
         return;
       }
+      const starting=Symbol();
+      startingRef.current=starting;
+      try {
       if (beforeSend.current) {
         const allowed = beforeSend.current({ text, files });
         if (!(typeof allowed === "boolean" ? allowed : await allowed)) return;
@@ -630,7 +658,8 @@ export function useBackgroundChat(opts: {
       } as UIMessage;
       const next = [...messagesRef.current.filter((m) => m.id !== BG_MSG_ID), userMsg];
       setMessages(next);
-      await startRun(next, text);
+      await startRun(next, text, {text, files, displayText});
+      } finally { if(startingRef.current===starting)startingRef.current=null; }
     },
     [startRun],
   );
@@ -663,7 +692,7 @@ export function useBackgroundChat(opts: {
   }, [authHeaders, loadHistory, stopPolling, clearProgressMessage]);
 
   const regenerate = useCallback(() => {
-    if (runRef.current) return;
+    if (runRef.current || startingRef.current) return;
     const msgs = messagesRef.current;
     const lastUser = [...msgs]
       .reverse()
@@ -679,7 +708,10 @@ export function useBackgroundChat(opts: {
     // it — a fresh `user-` id passes the dedupe check). That is exactly
     // how "Retry run" duplicated the prompt in the 2026-12-05 Max
     // re-test, even though the first send showed it once.
-    void startRun([...msgs.filter((m) => m.id !== BG_MSG_ID)], text);
+    if (!lastUser) return;
+    const starting=Symbol();
+    startingRef.current=starting;
+    void startRun(msgs.slice(0,msgs.indexOf(lastUser)+1).filter(m=>m.id!==BG_MSG_ID), text).finally(()=>{if(startingRef.current===starting)startingRef.current=null});
   }, [startRun]);
 
   // Keep the module-level token in step with Supabase's own refresh, so the

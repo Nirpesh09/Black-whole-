@@ -1,3 +1,4 @@
+import {languageGuide,setupCommands,TOOLCHAINS} from "@/lib/agent-toolchains";
 import { keepTrustedAssistantTurns } from "@/lib/trusted-history";
 // Superagent chat — the feeling, thinking, executing agent.
 //
@@ -241,13 +242,16 @@ async function superagentChat(
           }
         }
 
-        const [{ data: sub }, { data: isOwner }] = await Promise.all([
-          supabase.from("subscriptions").select("status").eq("user_id", userId).maybeSingle(),
-          supabase.rpc("is_owner", { _user_id: userId }),
-        ]);
-        const isPro = (sub as { status?: string } | null)?.status === "pro";
+        const {builderAccess}=await import("@/lib/builder-access.server");
+        const access=await builderAccess(userId).catch(()=>null);
+        if(!access) return new Response("Could not verify your plan. Please retry.",{status:503});
+        const {isOwner,allowed:isPro}=access;
         if (!isPro && !isOwner) {
           return new Response("Superagent needs a Pro plan.", { status: 402 });
+        }
+        if(body.agentId){
+          const {data:ownedAgent,error}=await supabase.from("agents").select("id").eq("user_id",userId).eq("id",body.agentId).maybeSingle();
+          if(error||!ownedAgent)return err("invalid_agent","Could not verify this agent.",403);
         }
         {
           // Only replies this server stored may appear as assistant turns.
@@ -881,21 +885,35 @@ async function superagentChat(
           run_command: tool({
             description:
               "Run a real shell command inside a private isolated sandbox (Node, Python, package installs). Never ask the user to run commands themselves.",
-            inputSchema: z.object({ command: z.string() }),
-            execute: async ({ command }) => {
+            inputSchema: z.object({
+              command:z.string().trim().min(1).max(8000),
+              projectId:z.string().uuid().optional().describe("Load the owned site files into the sandbox for this command."),
+              language:z.enum(TOOLCHAINS).optional().describe("Check the runtime or install local TypeScript, HTML validator or Lua before executing."),
+              files:z.array(z.object({path:z.string().max(240),content:z.string().max(200000)})).max(40).optional().describe("Additional temporary files, e.g. Python modules and tests."),
+            }),
+            execute: async ({ command,projectId,language,files=[] }) => {
               try {
+                if(projectId){
+                  const owned=await assertOwner(projectId);
+                  if(!owned.ok)return owned;
+                  const db=await siteDb();
+                  const {data,error}=await db.from("site_files").select("path,content").eq("project_id",projectId).limit(81);
+                  if(error||!data)return {error:"Could not read the project files."};
+                  files=[...data,...files];
+                }
                 const { executeSuperagentCommand } = await import("@/lib/superagent-run.server");
-                const result = await executeSuperagentCommand(userId, command);
+                const result = await executeSuperagentCommand(userId,language ? setupCommands[language]+" && ( "+command+"\n)" : command,files);
                 return {
                   ...result,
-                  summary: `Ran \`${command}\` — exit ${result.exitCode} in ${Math.round(
+                  summary: `Ran \`${result.command}\` — exit ${result.exitCode} in ${Math.round(
                     result.durationMs / 1000,
                   )}s.`,
                 };
               } catch (err) {
                 console.error("[superagent-chat] run_command failed:", err);
                 const message = err instanceof Error &&
-                  (err.message === "The isolated command runner is not configured." ||
+                  (err.message === "Invalid, duplicate or oversized sandbox file set." ||
+                    err.message === "The isolated command runner is not configured." ||
                     err.message === "Command rejected by the sandbox safety policy.")
                   ? err.message
                   : "The isolated command runner could not execute the command.";
@@ -1015,6 +1033,7 @@ async function superagentChat(
               const { data, error } = await supabase
                 .from("agent_memory")
                 .select("kind, content, created_at")
+                .eq("agent_id", body.agentId ?? "00000000-0000-0000-0000-000000000000")
                 // Always scope to this user: the Telegram bridge runs this with the privileged client.
                 .eq("user_id", userId)
                 .order("created_at", { ascending: false })
@@ -1222,6 +1241,7 @@ async function superagentChat(
             supabase
               .from("agent_memory")
               .select("kind, content, created_at")
+              .eq("agent_id", body.agentId ?? "00000000-0000-0000-0000-000000000000")
               .eq("user_id", userId)
               .order("created_at", { ascending: false })
               .limit(20),
@@ -1280,11 +1300,13 @@ async function superagentChat(
           `=== YOUR REAL CAPABILITIES & TOOLS ===`,
           `- web_search: Perplexity live search. Use it for ANY question about current facts, comparisons or anything you are not certain about. Never answer from memory when the answer could be stale.`,
           `- browse_website: fast read-only page load (text + screenshot). Good for quick reads; it cannot click or type.`,
-          `- THE REAL BROWSER — browser_open, browser_click, browser_type, browser_press_key, browser_scroll, browser_back, browser_extract. A real cloud Chrome session (HyperBrowser) that you DRIVE. browser_open loads a URL and returns the page plus a numbered list of every link, button and input. Then chain actions: click element 7, type into element 12, scroll, extract the full text. The user watches a live view of every step in the browser panel, so narrate what you are doing. Sessions start in seconds. Use the real browser whenever the task needs clicking, forms, menus, pagination or anything interactive. If the browser fails to start, say so and fall back to browse_website.`,
+          `- THE REAL BROWSER — browser_open, browser_click, browser_type, browser_press_key, browser_scroll, browser_back, browser_extract. A real cloud Chrome session (HyperBrowser) that you DRIVE. browser_open loads a URL and returns the page plus a numbered list of every link, button and input. Then chain actions: click element 7, type into element 12, scroll, extract the full text. When a human check appears, pause all browser actions. Ask the user to open Computer, join the session and take control. Wait for them to release and confirm before continuing. Never attempt to solve a human check. Sessions start in seconds. Use the real browser whenever the task needs clicking, forms, menus, pagination or anything interactive. If the browser fails to start, say so and fall back to browse_website.`,
           `- take_screenshot: screenshots any public URL in the real browser and hands the image straight to the user — it renders in the chat. Use it whenever the user wants to SEE something, and include the screenshot URL in your answer on its own line.`,
           `- run_skill: runs your prebuilt skills (Python scripts on your cloud machine). Available skills:\n` +
             SKILL_PROMPT,
           `- check_site_online, fetch_url: real network checks and fetches.`,
+          languageGuide,
+          "Use site_write_files to save multiple public site assets in one call. Use run_command with projectId to test the saved files or files for a private scratch project. Each command gets a fresh machine. Combine preparation and tests in one call. language installs TypeScript, HTML validator or Lua in .bw-tools/<language>/node_modules/.bin or checks other runtimes. Terminal changes are temporary.",
           `- run_command: a real isolated sandbox (Node, Python, package installs). Use it yourself instead of instructing the user — analyze data, run calculations, process files.`,
           `- remember / recall_memory: your long-term memory across conversations. recall_memory when the user references earlier context; remember durable facts and preferences they share.`,
           `- recall_chapters: your SUPER MEMORY — permanent summaries of every past conversation thread. Use it whenever the user says "remember when", "last time", or when the task connects to earlier work. You never forget: chapters persist forever and load automatically when relevant.`,

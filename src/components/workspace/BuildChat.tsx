@@ -461,7 +461,7 @@ export function BuildChat({
       messages: msgs,
       previewErrors: previewErrorsRef.current.length ? previewErrorsRef.current.slice(0, 12) : undefined,
       projectId,
-      mode: modeRef.current,
+      mode: isGame && initialPrompt && !msgs.some(m=>m.role==="assistant") ? "build" : modeRef.current,
       reasoning,
       normalBuilder: !isGame && !isOs && modeRef.current === "build",
       isGame: isGame ? true : undefined,
@@ -501,7 +501,7 @@ export function BuildChat({
           ? true
           : undefined,
     }),
-    [projectId, reasoning, isGame, isOs, isOwner, ownModel, fableAccess.show, fableAccess.disabled, fableModel],
+    [projectId, initialPrompt, reasoning, isGame, isOs, isOwner, ownModel, fableAccess.show, fableAccess.disabled, fableModel],
   );
 
   const {
@@ -787,9 +787,9 @@ export function BuildChat({
         .reverse()
         .find(
           (p) =>
-            p.type === "tool-apply_patch" &&
+            ((p.type === "tool-apply_patch" && p.output?.applied === true) ||
+              (p.type === "tool-write_file" && p.output?.written === true)) &&
             p.state === "output-available" &&
-            p.output?.applied === true &&
             p.output?.checks?.ok === true,
         );
       if (edited) {
@@ -805,6 +805,7 @@ export function BuildChat({
       // and the preview stayed empty because of it.
       const built = (() => {
         for (const m of [...messages].reverse()) {
+          if (m.role === "user") break;
           if (m.role !== "assistant") continue;
           const found = [...((m.parts ?? []) as AnyPart[])]
             .reverse()
@@ -813,7 +814,7 @@ export function BuildChat({
                 p.type === "tool-build_website" &&
                 p.state === "output-available" &&
                 p.output?.code &&
-                true,
+                p.output?.checks?.ok !== false,
             );
           if (found) return { message: m, part: found };
         }
@@ -895,6 +896,7 @@ export function BuildChat({
   const submit = useCallback(() => {
     const text = input.trim();
     if (!text) return;
+    if(queuedPrompt){toast.info("A prompt is already queued. Your draft is still here.");return;}
     // While a run is busy, sendMessage queues this prompt (one slot) and
     // it goes out when the current run finishes — the composer no longer
     // silently drops what the user typed mid-run.
@@ -909,7 +911,7 @@ export function BuildChat({
     sendMessage({ text, files: fileList });
     setInput("");
     setAttachments([]);
-  }, [input, attachments, busy, sendMessage]);
+  }, [input, attachments, busy, sendMessage,queuedPrompt]);
 
   /** Parts for the live status line pinned above the composer. */
   const liveParts = useMemo(() => {

@@ -54,19 +54,19 @@ CRAFT
 - Images from https://images.unsplash.com or https://picsum.photos only. No external JS frameworks or CDNs.
 `.trim();
 
-/** Game builder contract: single self-contained HTML file, zero external assets, 60fps loop, juice. */
+/** Game builder contract: multi-file game, bundled engine, 60fps loop, juice. */
 export const GAME_BUILD_RULES = `
 GAME OUTPUT CONTRACT & HIGH-LEVEL STANDARDS — ELITE TIER:
 You are building a game that must feel like a polished indie release, not a demo.
 
 ARCHITECTURE:
-- SINGLE self-contained HTML file ("index.html") with all CSS inside <style> and all JS inside <script>.
-- ZERO external network assets: NO CDNs, NO external images (use Canvas 2D procedural drawing, emoji, SVG data URIs, or pixel-art arrays), NO external audio files (synthesize procedural sound via Web Audio API), NO external fonts.
-- Clean modular JS inside the single file: separate sections for Config, Audio, Input, Entities, Physics, Renderer, UI, Game States.
+- Create index.html, styles.css and game.js. Reference styles.css and <script type="module" src="game.js"></script>. Before it insert <script type="importmap">{"imports":{"three":"/vendor/three/three.module.js"}}</script>. Import * as THREE from "three" in game.js.
+- ZERO external network assets: NO CDNs, NO external images (use procedural geometry and materials), NO external audio files (synthesize procedural sound via Web Audio API), NO external fonts.
+- Clean modular JS in game.js: separate sections for Config, Audio, Input, Entities, Physics, Renderer, UI, Game States.
 
 GAME LOOP & PERFORMANCE:
 - Fixed-timestep game loop with requestAnimationFrame and delta accumulation (steady 60fps, no spiral of death — clamp delta).
-- Sharp Canvas 2D rendering with window.devicePixelRatio scaling (crisp on retina).
+- Use a WebGLRenderer, a PerspectiveCamera with smooth follow, fog, instanced terrain details, articulated 3D characters and adaptive pixel ratio.
 - Object pooling for bullets/particles/pickups — zero per-frame allocation in hot paths.
 - No DOM thrashing: HUD updates via cached references, throttled to when values change.
 - Fully responsive: canvas scales to viewport, letterboxed or full-bleed with safe areas.
@@ -173,7 +173,7 @@ export async function analyseBrief(opts: {
       providerOptions: getModelProviderOptions(modelId) as any,
       system: isGame
         ? `You are the Game Builder Agent analysing a browser game brief before any code is written.
-Extract what the game really needs: product type ("browser game"), audience ("players"), tone ("fast-paced / engaging"), a specific design direction (visual theme, retro pixel or sleek 2D vector, particle colors), a concrete hex palette, the pages (["index.html"]), the sections (["start_screen", "hud", "game_canvas", "game_over"]), the files (["index.html"]) and 3-7 game development build steps.
+Extract what the game really needs: product type ("browser game"), audience ("players"), tone ("fast-paced / engaging"), a specific design direction (visual theme, stylized 3D characters and terrain, particle colors), a concrete hex palette, the pages (["index.html"]), the sections (["start_screen", "hud", "game_canvas", "game_over"]), the files (["index.html","styles.css","game.js"]) and 3-7 game development build steps.
 Make confident game design assumptions. Set needsClarification false, leave clarifyQuestion and clarifyOptions empty, and never block a Build-mode run for questions. Use English only.
 ${GAME_BUILD_RULES}`
         : `You are a senior product designer analysing a website brief before any code is written.
@@ -244,8 +244,8 @@ export async function reviewBrief(opts: {
       system: isGame
         ? `You are the Game Builder Agent reviewing a browser game brief before any code is written. Do three things in one pass:
 1. Grade how complete the brief is (0-100) in "score". A brief detailing game mechanics, controls, and progression scores high.
-2. ALWAYS restate the brief as one clear, enriched 2-4 sentence build brief in "enhanced", plus the stack line ("HTML5 Canvas 2D, Vanilla JS, Web Audio API") in "stack" — even for thin briefs.
-3. Extract what the game needs: product type ("browser game"), audience ("players"), tone ("immersive and responsive"), design direction (graphics style, visual juice, screen shake), concrete hex palette, pages (["index.html"]), sections (["start_screen", "hud", "canvas", "game_over"]), files (["index.html"]) and 3-7 ordered game build steps (loop, renderer, physics, controls, audio, stages, polish).
+2. ALWAYS restate the brief as one clear, enriched 2-4 sentence build brief in "enhanced", plus the stack line ("Three.js 3D, JavaScript modules, Web Audio API") in "stack" — even for thin briefs.
+3. Extract what the game needs: product type ("browser game"), audience ("players"), tone ("immersive and responsive"), design direction (graphics style, visual juice, screen shake), concrete hex palette, pages (["index.html"]), sections (["start_screen", "hud", "canvas", "game_over"]), files (["index.html","styles.css","game.js"]) and 3-7 ordered game build steps (loop, renderer, physics, controls, audio, stages, polish).
 Only list questions in "questions" (max 2, each with a concrete suggested answer) for genuinely blocking unknowns. Most briefs need zero questions. Set needsClarification false, leave clarifyQuestion and clarifyOptions empty, and never block a Build-mode run for questions: the agent always builds. Use English only.
 ${GAME_BUILD_RULES}`
         : `You are a senior product designer reviewing a website brief before any code is written. Do three things in one pass:
@@ -266,7 +266,7 @@ Existing files: ${opts.existingFiles?.length ? opts.existingFiles.join(", ") : "
       ...FALLBACK,
       score: 75,
       enhanced: opts.prompt,
-      stack: isGame ? "HTML5 Canvas 2D, Vanilla JS, Web Audio API" : "HTML5, hand-written CSS design tokens, vanilla JavaScript",
+      stack: isGame ? "Three.js 3D, JavaScript modules, Web Audio API" : "HTML5, hand-written CSS design tokens, vanilla JavaScript",
       questions: [],
       title: opts.projectName ?? FALLBACK.title,
     };
@@ -732,15 +732,12 @@ ${brief}${previous}`;
   const failedFiles: string[] = [];
 
   if (opts.isGame) {
-    // ---- Game flow: a game is ONE self-contained index.html, so the
-    // single-call draft below is the right shape for it (300s timeout,
-    // provider rotation included). Sites no longer generate this way —
-    // see the per-file flow in the else branch.
+    // Generate all game source files together so the entry and module agree.
     const system =
       `You are the Black Whole Game Builder Agent, an elite browser game engineer.
-Return a SINGLE self-contained HTML file ("index.html") as one file block in the output format below, with all CSS inline inside <style> and all JS inline inside <script>.
-ZERO external network assets: NO external CDNs, NO external images (use Canvas 2D procedural drawing, emoji, SVG data URIs, or pixel-art arrays), NO external audio files (synthesize procedural sound via Web Audio API), NO external fonts.
-Build a complete, 60fps playable browser game with a fixed-timestep game loop, crisp Canvas 2D rendering, robust keyboard/mouse/touch controls with on-screen mobile controls, sound FX generator, score tracking, levels/difficulty progression, particles, and win/game over states.
+Return one file block per game source file using the format below.
+ZERO external network assets: NO external CDNs, NO external images (use procedural geometry and materials), NO external audio files (synthesize procedural sound via Web Audio API), NO external fonts.
+Build a complete, 60fps playable browser game with a fixed-timestep game loop, real 3D rendering via the bundled Three.js engine, robust keyboard/mouse/touch controls with on-screen mobile controls, sound FX generator, score tracking, levels/difficulty progression, particles, and win/game over states.
 ${GAME_BUILD_RULES}` + FILE_FORMAT_INSTRUCTIONS;
     let lastErr: unknown = null;
     // Up to 3 attempts, rotating across the resolved providers: attempt 0 on
@@ -980,7 +977,7 @@ Write the complete raw content of ${path} now — nothing else.`;
   // site.json, so build_website can never return a flat single file.
   // The review pass below audits the organised set, and the caller
   // persists exactly these files.
-  {
+  if (!opts.isGame) {
     const organised = ensureOrganisedLayout(files);
     if (organised.files !== files) {
       files = organised.files;

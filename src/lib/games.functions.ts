@@ -93,7 +93,7 @@ export const listGames = createServerFn({ method: "GET" })
   });
 
 const createSchema = z.object({
-  prompt: z.string().min(3).max(3000),
+  prompt: z.string().min(3).max(8000),
   genre: z.string().max(40).optional(),
   title: z.string().max(80).optional(),
   /** When the game was planned in the wizard first, link the build to it. */
@@ -113,9 +113,9 @@ const createSchema = z.object({
 /** The game brief the agent receives: a complete, playable browser game. */
 export function gameBrief(prompt: string, genre?: string): string {
   return [
-    `Build a complete, playable browser game: ${prompt.trim()}.`,
+    `Build a complete, playable 3D browser game: ${prompt.trim()}.`,
     genre ? `Genre: ${genre}.` : "",
-    `Requirements: single self-contained HTML file (inline CSS/JS, canvas or DOM based), runs instantly in the browser with no build step.`,
+    `Requirements: use Three.js for actual 3D gameplay. Save index.html, styles.css and a module game.js together. Keep the assembled preview playable without a build step.`,
     `Include: a start screen with the game title, smooth 60fps gameplay, working controls (keyboard + touch where sensible), score or progress tracking, a win/lose state with restart, simple but polished visuals with particle or transition effects, procedural Web Audio sound effects with a mute toggle, and game-feel (screen shake, easing) where it fits.`,
     `Make it genuinely fun to play for at least a few minutes. Balance difficulty, add at least 3 distinct levels or escalating stages, and polish the game-over experience.`,
   ]
@@ -166,39 +166,25 @@ async function generateGameThumbnail(supabaseAdmin: any, gameId: string, title: 
   }
 }
 
+export const getGameAccess = createServerFn({method:"GET"})
+  .middleware([requireSupabaseAuth])
+  .handler(async ({context})=>{
+    const {builderAccess}=await import("./builder-access.server");
+    return builderAccess(context.userId);
+  });
+
 export const createGameProject = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((input: unknown) => createSchema.parse(input))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    // Pro-gate: building games is a paid feature (planning is free).
-    // Security (2026-12-03): the old gate treated ANY active subscription
-    // as paid (`status === "active"` alone) and treated a `plan === "pro"`
-    // row as paid without checking status, so past-due / canceled Pro
-    // users could still build paid games. A paid plan now requires BOTH
-    // a paid plan name AND a live status, read ONLY from `subscriptions`
-    // — the same source as resolveUserPlan everywhere else.
-    // Security (critical, 2026-12-03): the previous code fell back to
-    // `profiles.plan` when the user had no subscription row at all. That
-    // column was client-writable before the plan-freeze migration, and
-    // the freeze has not been verified as applied live — so any user
-    // without a subscription row could set plan='pro' from devtools and
-    // build paid games. The fallback is removed: the admin console's
-    // "Make Pro" (ownerSetUserPlan) already mirrors every grant into a
-    // live `subscriptions` row, so no legitimate grant needs it.
+    const {builderAccess}=await import("./builder-access.server");
+    if (!(await builderAccess(userId)).allowed) throw new Error("PRO_REQUIRED");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    {
-      const { data: sub } = await supabaseAdmin
-        .from("subscriptions")
-        .select("plan, status")
-        .eq("user_id", userId)
-        .maybeSingle();
-      const planName = String(sub?.plan ?? "").toLowerCase();
-      const status = String(sub?.status ?? "").toLowerCase();
-      const live = status === "active" || status === "trialing";
-      const paid =
-        (planName === "pro" || planName === "premium" || planName === "ultra") && live;
-      if (!paid) throw new Error("PRO_REQUIRED");
+    if(data.gameId){
+      const {data:game,error}=await supabaseAdmin.from("games").select("id, project_id").eq("id",data.gameId).eq("user_id",userId).maybeSingle();
+      if(error || !game) throw new Error("Could not load your game plan. Reopen the plan and retry.");
+      if(game.project_id) return {id:game.project_id};
     }
 
     const planBrief = data.plan
@@ -221,48 +207,18 @@ export const createGameProject = createServerFn({ method: "POST" })
       .single();
     if (error) throw new Error(error.message);
 
-    await supabase
-      .from("messages")
-      .insert({ project_id: project.id, user_id: userId, role: "user", content: brief });
-
-    if (data.gameId) {
-      // Planned game: link the build to the existing gallery entry.
-      const { data: row } = await supabaseAdmin
-        .from("games")
-        .select("id, user_id")
-        .eq("id", data.gameId)
-        .maybeSingle();
-      if (row && row.user_id === userId) {
-        await supabaseAdmin
-          .from("games")
-          .update({ project_id: project.id, status: "building", title: title.slice(0, 60) })
-          .eq("id", data.gameId);
-        // AI cover art — best-effort, never blocks the build.
-        void generateGameThumbnail(supabaseAdmin, data.gameId, title, data.plan?.concept ?? data.prompt).catch(() => {});
-      }
-    } else {
-      // Straight-to-build: create the gallery entry so it appears in the Game Builder.
-      try {
-        const { data: galleryRow } = await supabaseAdmin.from("games").insert({
-          user_id: userId,
-          project_id: project.id,
-          creator: "you",
-          title: title.slice(0, 60) || "Untitled game",
-          genre: data.genre?.trim() || "Arcade",
-          emoji: "🎮",
-          gradient: "from-violet-500 to-fuchsia-500",
-          prompt: data.prompt,
-          status: "building",
+    // The build route needs a gallery link. Never replace a concurrent winner.
+    const linked = data.gameId
+      ? await supabaseAdmin.from("games").update({project_id:project.id,status:"building",title:title.slice(0,60)})
+          .eq("id",data.gameId).eq("user_id",userId).is("project_id",null).select("id").single()
+      : await supabaseAdmin.from("games").insert({
+          user_id:userId,project_id:project.id,creator:"you",title:title.slice(0,60)||"Untitled game",
+          genre:data.genre?.trim()||"Arcade",emoji:"🎮",gradient:"from-violet-500 to-fuchsia-500",
+          prompt:data.prompt,status:"building",
         }).select("id").single();
-        // AI cover art for the new gallery entry — best-effort.
-        if (galleryRow?.id) {
-          void generateGameThumbnail(supabaseAdmin, galleryRow.id, title, data.plan?.concept ?? data.prompt).catch(() => {});
-        }
-      } catch {
-        /* gallery is best-effort — the project itself is what matters */
-      }
-    }
-
+    if(linked.error || !linked.data) throw new Error("Could not link the game to the project. Your draft is saved. Reopen the game plan and retry.");
+    // BuildChat seeds this turn from the project prompt.
+    void generateGameThumbnail(supabaseAdmin,linked.data.id,title,data.plan?.concept ?? data.prompt).catch(()=>{});
     return project;
   });
 
@@ -442,7 +398,7 @@ function composeFallbackPlan(
       pick("progression") ? `Progression: ${pick("progression")}` : "Escalating difficulty across stages",
       pick("world") ? `Setting: ${pick("world")}` : "A distinct, atmospheric setting",
     ].filter(Boolean),
-    artDirection: pick("look") || "Polished modern 2D with vivid colors and smooth animation",
+    artDirection: pick("look") || "Three.js 3D with clear silhouettes, dynamic lighting and smooth camera movement",
     features: [
       "Start screen with the game title",
       "Score or progress tracking",
