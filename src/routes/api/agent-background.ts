@@ -1,3 +1,4 @@
+import { fileAction } from "@/lib/workspace-steps";
 import { PHASE_LABEL, type AgentPhase } from "@/lib/agent-phase";
 import { hasSavedQueuedUserTurn } from "@/lib/background-run-recovery";
 // Build and game runs are queued in Postgres and executed through server-owned requests.
@@ -317,7 +318,15 @@ function mapStreamEvent(
     data?: unknown;
     toolName?: string;
     toolCallId?: string;
-    output?: { ok?: boolean; error?: unknown; exitCode?: number; exit_code?: number };
+    output?: {
+      ok?: boolean;
+      error?: unknown;
+      exitCode?: number;
+      exit_code?: number;
+      applied?: boolean;
+      written?: boolean;
+      errors?: unknown[];
+    };
     input?: unknown;
   },
   toolCallNames: Map<string, string>,
@@ -392,6 +401,8 @@ function mapStreamEvent(
     }
     case "tool-input-available": {
       if (normalBuilder) {
+        const action = fileAction(evt.toolName ?? "", evt.input, false);
+        if (action) return `→ ${action}…`;
         const files = (evt.input as { files?: unknown })?.files;
         if (Array.isArray(files) && files.length > 1 &&
             ["build_website", "write_file", "apply_patch"].includes(evt.toolName ?? ""))
@@ -404,7 +415,7 @@ function mapStreamEvent(
         if (evt.toolName === "run_checks") return "→ Running checks…";
         if (evt.toolName === "run_command") return "→ Running a command…";
       }
-      return `→ ${formatTool(String(evt.toolName ?? "tool"), evt.input)}`;
+      return `→ ${formatTool(String(evt.toolName ?? "tool"), normalBuilder ? undefined : evt.input)}`;
     }
     case "tool-output-available": {
       if (!normalBuilder) return formatToolDone(String(evt.toolName ?? "tool"));
@@ -414,7 +425,10 @@ function mapStreamEvent(
         return `⚠ ${name.replace(/_/g, " ")} failed — exit ${exit}`;
       if (evt.output?.ok === false || evt.output?.error)
         return `⚠ ${name.replace(/_/g, " ")} reported an error`;
-      return formatToolDone(name);
+      if (evt.output?.applied === false || evt.output?.written === false)
+        return evt.output.errors?.length ? "⚠ Edit failed — no changes applied" : "No changes applied";
+      const result = fileAction(name, evt.output, true);
+      return result ? "✓ " + result : formatToolDone(name);
     }
     case "tool-output-error": {
       const e = (evt as { toolCallId?: string; errorText?: string }) ?? {};

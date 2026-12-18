@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import "./normal-agent-motion.css";
-import { Ember } from "./Ember";
+import "./studio-workspace.css";
 import { useConnectionGate } from "./ConnectionGate";
 import { useQuietEffects } from "@/components/global/useQuietEffects";
 import { NormalRunTimeline, StartingRun } from "./NormalRunTimeline";
@@ -9,7 +8,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { WEBSITE_TEMPLATES } from "@/lib/website-templates/catalog";
 import type { UIMessage } from "ai";
 import { useBackgroundChat } from "./use-background-chat";
-import { ChevronDown, ChevronUp, Globe, Paperclip, X, Gamepad2 } from "lucide-react";
+import { ArrowUpRight, ChevronDown, ChevronUp, Globe, Paperclip, X, Gamepad2 } from "lucide-react";
 import { BotAvatar, BOT_AVATAR_TYPES } from "@/components/brand/BotAvatar";
 import { ThinkingIndicator } from "@/components/agent/ThinkingIndicator";
 import { useLiveScroll } from "@/components/agent/anim/AgentMotion";
@@ -149,7 +148,7 @@ function Bubble({
       <Message from="user">
         {/* Who is talking: their provider profile and name, then the message,
             then their current plan. */}
-        <UserMessageHeader />
+        {!normalMotion && <UserMessageHeader />}
         {attached.length > 0 && (
           <div className="flex max-w-[85%] flex-wrap justify-end gap-1.5">
             {attached.map((f, i) =>
@@ -174,11 +173,11 @@ function Bubble({
           </div>
         )}
         {shown.trim() && (
-          <MessageContent className="max-w-[85%] bg-primary text-primary-foreground">
+          <MessageContent className={normalMotion ? "ink-request" : "max-w-[85%] bg-primary text-primary-foreground"}>
             {shown}
           </MessageContent>
         )}
-        <UserMessageMeta />
+        {!normalMotion && <UserMessageMeta />}
       </Message>
     );
   }
@@ -204,7 +203,7 @@ function Bubble({
     typeof ownModelPart?.data?.label === "string" ? ownModelPart.data.label : null;
 
   return (
-    <div className={normalMotion ? "um-reply" : "flex gap-2.5"}>
+    <div className={normalMotion ? "ink-reply" : "flex gap-2.5"}>
       {!normalMotion && <div className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center">
         <BotAvatar type={botAvatarType} state={streaming ? "working" : "default"} size={24} />
       </div>}
@@ -324,7 +323,7 @@ function Bubble({
         {plans
           .filter(({ plan }) => (!streaming || !normalMotion) && plan.awaiting_approval === true)
           .map(({ key, plan }) => normalMotion && !planDecisions?.[key] ? (
-            <div key={key} className="um-decision">
+            <div key={key} className="ink-decision">
               <PlanApprovalBar plan={plan} disabled={streaming}
                 onApprove={(approved) => onApprovePlan(approved,key)}
                 onDeny={(denied) => onDenyPlan(denied,key)}
@@ -922,7 +921,7 @@ export function BuildChat({
     <>
       <MotionConfig reducedMotion={normal ? (quiet ? "always" : "user") : undefined}>
       {normal && gate.dialog}
-      <div data-normal-motion={!isGame && !isOs ? "" : undefined} className={`${isGame ? "contents" : "normal-agent-pane flex min-h-0 flex-1 flex-col"}`}>
+      <div data-quiet={normal && quiet} className={normal ? "ink-thread" : isGame ? "contents" : "normal-agent-pane flex min-h-0 flex-1 flex-col"}>
       {/* Section-level Fable control — always visible in the workspace
           header for Ultra/staff, never in the prompt bar. Game projects
           don't get it: the NVIDIA game brain serves them. Renders
@@ -950,7 +949,7 @@ export function BuildChat({
       )}
       <div
         ref={scrollRef}
-        className="workspace-scroll relative flex-1 space-y-6 overflow-y-auto bg-workspace-rail px-4 py-5 text-foreground"
+        className={normal ? "ink-scroll" : "workspace-scroll relative flex-1 space-y-6 overflow-y-auto bg-workspace-rail px-4 py-5 text-foreground"}
       >
         {isGame && (
           <div className="flex items-center gap-2.5 rounded-xl border border-white/10 bg-white/5 px-3.5 py-2.5 text-xs text-zinc-200">
@@ -966,12 +965,11 @@ export function BuildChat({
         )}
 
         {normal && historyLoaded && messages.length === 0 && !busy && !initialPrompt && (
-          <div className="um-intro">
-            <Ember />
-            <h2>{templateId ? WEBSITE_TEMPLATES.find(x=>x.id===templateId)?.name ?? "Your template" : <>What shall we <em>build?</em></>}</h2>
-            <p>{templateId ? "Describe the changes you’d like to make." : "Start with an idea, or pick a place to begin."}</p>
-            <div>{[["Landing page","Build a responsive landing page for "],["Dashboard","Create an interactive dashboard for "],["Review code","Review my project and suggest improvements to "]].map(([label,prompt])=><button type="button" key={label} onClick={()=>{setInput(prompt);inputRef.current?.focus()}}>{label}</button>)}</div>
-          </div>
+          <section className="ink-intro">
+            <h2>{templateId ? WEBSITE_TEMPLATES.find(x=>x.id===templateId)?.name ?? "Your template" : <>What are we <em>building?</em></>}</h2>
+            {templateId && <p>Describe the changes you’d like to make.</p>}
+            <div>{[["Landing page","Build a responsive landing page for "],["Dashboard","Create an interactive dashboard for "],["Review code","Review my project and suggest improvements to "]].map(([label,prompt])=><button type="button" key={label} onClick={()=>{setInput(prompt);inputRef.current?.focus()}}>{label}<ArrowUpRight size={14}/></button>)}</div>
+          </section>
         )}
         {!normal && historyLoaded && messages.length === 0 && (
           <div className="mx-auto mt-10 max-w-md text-center">
@@ -1076,7 +1074,7 @@ export function BuildChat({
           !messages.some(
             (m) => m.role === "assistant" && m.id === messages[messages.length - 1]?.id,
           ) && (
-            <div className="flex items-center gap-2.5 py-1 pl-8">
+            <div className={normal ? "" : "flex items-center gap-2.5 py-1 pl-8"}>
               {!isGame && !isOs ? (
                 <StartingRun startedAt={runStart} />
               ) : <ThinkingIndicator />}
@@ -1102,7 +1100,7 @@ export function BuildChat({
         )}
       </div>
 
-      <div className="um-compose relative shrink-0 border-t border-border bg-card px-3 pb-3 pt-2 text-foreground">
+      <div className={normal ? "ink-composer" : "relative shrink-0 border-t border-border bg-card px-3 pb-3 pt-2 text-foreground"}>
         {/* Status rail — fixed height, so the prompt bar never moves as the
             agent starts, stops, or suggests something. */}
         <div className="mb-1 flex h-7 min-w-0 items-center justify-between gap-2">
@@ -1191,13 +1189,13 @@ export function BuildChat({
             </div>
           )}
         <RectanglePromptBar
-          className={normal ? "um-prompt" : undefined}
+          className={normal ? "ink-prompt" : undefined}
           value={input}
           onChange={setInput}
           onSubmit={() => submit()}
           busy={busy}
           onStop={stop}
-          placeholder="Ask Black Whole to build or change anything…"
+          placeholder={normal ? "Describe a change or ask a question…" : "Ask Black Whole to build or change anything…"}
           busyPlaceholder="Anything else while you wait?"
           externalTextareaRef={inputRef}
           mode={buildMode}

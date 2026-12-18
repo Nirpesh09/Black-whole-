@@ -1,8 +1,7 @@
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useId, useMemo, useRef, useState } from "react";
 import {
   Check,
   ChevronRight,
-  Circle,
   Copy,
   Brain,
   Files,
@@ -20,14 +19,13 @@ import {
   ArrowUpRight,
   ScrollText,
   Image as ImageIcon,
-  Search,
   Square,
   SquareTerminal,
   X,
 } from "lucide-react";
 import type { Activity, AnyPart } from "@/components/agent/activity";
 import { asText } from "@/components/agent/activity";
-import { Ember } from "./Ember";
+import { fileAction, projectPaths } from "@/lib/workspace-steps";
 import { BuildRunIntro } from "./BuildRun";
 import { PHASE_LABEL } from "@/lib/agent-phase";
 import { summaryFromParts, type RunSummary } from "@/lib/agent-run-summary";
@@ -52,8 +50,8 @@ function motionKind(row: Row) {
     .toLowerCase()
     .replace(/_/g, " ");
   if (/^writing (?:files|\d+ files)\b/.test(name)) return "files";
-  if (/^(writing|editing) /.test(name)) return "write";
-  if (/^reading project files/.test(name)) return "read";
+  if (/^(writing|editing|wrote|changed|created) /.test(name)) return "write";
+  if (/^read(ing)? /.test(name)) return "read";
   if (/^retry|^continuing|^↻/.test(name) || row.detail.startsWith("↻")) return "retry";
   if (/skill|remember|recall memory|teach|saving your preference|saved context/.test(name))
     return "skill";
@@ -93,17 +91,6 @@ const marks = {
   report: ScrollText,
   issue: CircleAlert,
 };
-
-function filePaths(input: { path?: unknown; files?: unknown } | undefined) {
-  const paths = new Set<string>();
-  if (typeof input?.path === "string" && input.path) paths.add(input.path);
-  if (Array.isArray(input?.files))
-    for (const f of input.files) {
-      const path = typeof f === "string" ? f : f?.path;
-      if (typeof path === "string" && path) paths.add(path);
-    }
-  return [...paths];
-}
 
 function pretty(v: unknown): string {
   if (v == null) return "";
@@ -231,7 +218,7 @@ export function rowsFromParts(parts: AnyPart[], live: boolean, activity: Activit
         id: `step-${d.id}`,
         kind: "tool",
         tool: d.group,
-        paths: filePaths(d),
+        paths: projectPaths(d),
         label: d.label,
         preview: d.detail || d.path || "",
         status:
@@ -262,6 +249,8 @@ export function rowsFromParts(parts: AnyPart[], live: boolean, activity: Activit
         state === "output-error" ||
         denied ||
         out?.ok === false ||
+        out?.applied === false ||
+        out?.written === false ||
         Boolean(out?.error) ||
         (exit !== undefined && exit !== 0);
       const done = state === "output-available";
@@ -273,7 +262,18 @@ export function rowsFromParts(parts: AnyPart[], live: boolean, activity: Activit
             ? "cancelled"
             : "running";
       const input = p.input ?? p.args;
-      const paths = filePaths(input);
+      const outputPaths =
+        done &&
+        (tool === "apply_patch" ||
+          tool === "write_file" ||
+          tool === "read_file" ||
+          (tool === "build_website" && out?.diffs))
+          ? projectPaths(out)
+          : [];
+      const paths = outputPaths.length ? outputPaths : projectPaths(input);
+      const action =
+        fileAction(tool, done ? out : input, done) ??
+        (done ? fileAction(tool, input, true) : undefined);
       const cmd =
         typeof input?.command === "string"
           ? input.command
@@ -290,17 +290,19 @@ export function rowsFromParts(parts: AnyPart[], live: boolean, activity: Activit
         tool,
         paths,
         label:
-          status === "running"
-            ? `${isShell ? "Running" : "Using"} ${nice}...`
-            : status === "error"
-              ? denied
-                ? `${nice} denied`
-                : `${nice} failed`
-              : status === "cancelled"
-                ? `${nice} cancelled`
-                : isShell
-                  ? "Command finished"
-                  : nice.charAt(0).toUpperCase() + nice.slice(1),
+          action && (status === "done" || status === "running")
+            ? action
+            : status === "running"
+              ? `${isShell ? "Running" : "Using"} ${nice}...`
+              : status === "error"
+                ? denied
+                  ? `${nice} denied`
+                  : `${nice} failed`
+                : status === "cancelled"
+                  ? `${nice} cancelled`
+                  : isShell
+                    ? "Command finished"
+                    : nice.charAt(0).toUpperCase() + nice.slice(1),
         preview:
           paths.length > 1 ? paths.join(" · ") : cmd ? (cmd.split("\n")[0] ?? "").slice(0, 80) : "",
         status,
@@ -407,103 +409,115 @@ function useObservedTimes(rows: Row[]) {
   return times.current;
 }
 
-function TimelineRow({ row, duration }: { row: Row; duration?: number }) {
-  const [expanded, setExpanded] = useState(false);
-  const detailId = useId();
-  const kind = motionKind(row);
-  const Icon = marks[kind];
-  const canExpand = Boolean(row.detail);
-  const label = (
+function StepLabel({ text }: { text: string }) {
+  const file = /^(Reading|Read|Editing|Changed|Writing|Wrote|Created) ([^\s]+\.[a-zA-Z0-9]+)$/.exec(
+    text,
+  );
+  return file ? (
     <>
-      {canExpand ? (
-        <ChevronRight
-          aria-hidden="true"
-          className="size-3 shrink-0 transition-transform motion-reduce:transition-none group-aria-expanded:rotate-90"
+      {file[1]}{" "}
+      <code className="ink-path">
+        {file[2].split("/").map((part, i) => (
+          <Fragment key={i}>
+            {i > 0 && (
+              <>
+                /<wbr />
+              </>
+            )}
+            {part}
+          </Fragment>
+        ))}
+      </code>
+    </>
+  ) : (
+    <>{text}</>
+  );
+}
+
+// Only a transition observed in this mounted row gets a completion breath.
+// Scrolling back into history or expanding older steps never replays successes.
+function Step({ row, duration, fresh }: { row: Row; duration?: number; fresh: boolean }) {
+  const previous = useRef(row.status);
+  const mark = useRef<SVGSVGElement>(null);
+  const [settling, settle] = useState(false);
+  useEffect(() => {
+    if (
+      row.status === "done" &&
+      (fresh || previous.current === "running") &&
+      mark.current?.getClientRects().length &&
+      !mark.current.closest("details.ink-plan:not([open])")
+    ) {
+      settle(true);
+    }
+    previous.current = row.status;
+  }, [row.status, fresh]);
+  useEffect(() => {
+    if (!settling) return;
+    // A collapsed, paused or reduced-motion row may never fire animationend.
+    const expiry = window.setTimeout(() => settle(false), 980);
+    return () => window.clearTimeout(expiry);
+  }, [settling]);
+  const Icon = marks[motionKind(row)];
+  const preview =
+    row.preview &&
+    !row.label.includes(row.preview) &&
+    !(row.paths?.length && row.label.includes(row.paths[0]))
+      ? row.preview
+      : "";
+  const content = (
+    <>
+      <Icon size={15} aria-hidden="true" />
+      <span>
+        <StepLabel text={row.label} />
+        {preview && <code>{preview}</code>}
+      </span>
+      {duration != null && duration >= 0.1 && <small>{duration.toFixed(1)}s</small>}
+      {row.exitCode != null && <small>exit {row.exitCode}</small>}
+      {row.status === "done" && (
+        <Check
+          size={15}
+          ref={mark}
+          aria-label="Completed"
+          data-settle={settling}
+          onAnimationEnd={() => settle(false)}
         />
-      ) : (
-        <span className="size-3 shrink-0" />
       )}
-      <span className="nr-node" aria-hidden="true">
-        <Icon size={15} />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className={row.status === "running" ? "block font-medium text-foreground" : "block"}>
-          {row.label}
-        </span>
-        {row.preview && (
-          <span className="block truncate font-mono text-[11px] text-muted-foreground">
-            {row.preview}
-          </span>
-        )}
-      </span>
+      {row.status === "error" && <X size={15} aria-label="Failed" />}
+      {row.status === "cancelled" && (
+        <small>{row.detail.includes("skipped") ? "Skipped" : "Stopped"}</small>
+      )}
+      {row.status === "running" && <small>Active</small>}
     </>
   );
-
   return (
-    <li className="nr-event min-w-0" data-kind={kind} data-state={row.status}>
-      <div className="flex min-w-0 items-center gap-2 text-[12px] text-muted-foreground">
-        {canExpand ? (
-          <button
-            type="button"
-            aria-expanded={expanded}
-            aria-controls={detailId}
-            onClick={() => setExpanded((v) => !v)}
-            className="group flex min-w-0 flex-1 items-center gap-2 rounded-md px-1.5 py-1.5 text-left hover:bg-muted/60 focus-visible:outline focus-visible:outline-ring"
-          >
-            {label}
-          </button>
-        ) : (
-          <div className="flex min-w-0 flex-1 items-center gap-2 px-1.5 py-1.5">{label}</div>
-        )}
-        <span className="flex shrink-0 items-center gap-1.5 pr-1 tabular-nums">
-          {typeof duration === "number" && duration >= 0.05 && <span>{duration.toFixed(1)}s</span>}
-          {row.exitCode !== undefined && row.status !== "running" && (
-            <span className={row.exitCode ? "text-destructive" : undefined}>
-              exit {row.exitCode}
-            </span>
-          )}
-          {row.status === "done" && <Check className="nr-check size-3.5" aria-label="Completed" />}
-          {row.status === "error" && (
-            <X className="size-3.5 text-destructive" aria-label="Failed" />
-          )}
-          {row.status === "cancelled" && (
-            <span>{row.detail.includes("skipped") ? "Skipped" : "Stopped"}</span>
-          )}
-          {row.status === "running" && (
-            <>
-              <Circle className="nr-dot size-2 fill-current" aria-hidden="true" />
-              <span className="sr-only">In progress</span>
-            </>
-          )}
-        </span>
-      </div>
-      {canExpand && (
-        <div
-          id={detailId}
-          inert={!expanded}
-          className={`grid transition-[grid-template-rows] duration-200 motion-reduce:transition-none ${expanded ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`}
-        >
-          <div className="min-h-0 overflow-hidden">
-            <div className="relative mb-1 ml-6 border-l border-border p-2">
-              {row.kind === "tool" && (
-                <button
-                  type="button"
-                  className="absolute right-2 top-2 rounded p-1 text-muted-foreground hover:bg-muted focus-visible:outline focus-visible:outline-ring"
-                  aria-label="Copy details"
-                  onClick={() => void navigator.clipboard?.writeText(row.detail).catch(() => {})}
-                >
-                  <Copy className="size-3.5" aria-hidden="true" />
-                </button>
-              )}
-              <pre className="max-h-48 overflow-auto whitespace-pre-wrap [overflow-wrap:anywhere] pr-6 font-mono text-[11px] leading-relaxed text-muted-foreground">
-                {row.detail}
-              </pre>
-            </div>
+    <li className="ink-step" data-status={row.status}>
+      {row.detail && row.detail !== row.label && !row.id.startsWith("timeline-") ? (
+        <details>
+          <summary>
+            {content}
+            <ChevronRight aria-hidden size={13} />
+          </summary>
+          <div>
+            <button
+              type="button"
+              title="Copy details"
+              aria-label="Copy details"
+              onClick={() => void navigator.clipboard?.writeText(row.detail).catch(() => {})}
+            >
+              <Copy size={14} />
+            </button>
+            <pre tabIndex={0}>{row.detail}</pre>
           </div>
-        </div>
+        </details>
+      ) : (
+        <div>{content}</div>
       )}
     </li>
   );
+}
+
+export function Pulse() {
+  return <span aria-hidden="true" className="ink-pulse" />;
 }
 
 function durationLabel(ms: number) {
@@ -515,12 +529,6 @@ function count(n: number, noun: string) {
   return `${n} ${noun}${n === 1 ? "" : "s"}`;
 }
 
-function Signal({ kind }: { kind: keyof typeof marks }) {
-  if (kind !== "issue" && kind !== "report") return <Ember active />;
-  const Icon = marks[kind];
-  return <span className="nr-signal" aria-hidden="true"><Icon size={18} /></span>;
-}
-
 function Clock({ start, heartbeat }: { start?: number; heartbeat?: number }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -529,7 +537,7 @@ function Clock({ start, heartbeat }: { start?: number; heartbeat?: number }) {
   }, []);
   const quiet = heartbeat && now - heartbeat >= 15000;
   return (
-    <span className="nr-clock">
+    <span className="ink-clock">
       {start ? durationLabel(Math.max(0, now - start)) : "Live"}
       {quiet ? ` · Server updated ${durationLabel(now - heartbeat)} ago` : ""}
     </span>
@@ -538,8 +546,8 @@ function Clock({ start, heartbeat }: { start?: number; heartbeat?: number }) {
 
 export function StartingRun({ startedAt }: { startedAt?: number }) {
   return (
-    <div className="nr-run nr-start" data-live="true" data-kind="think" role="status">
-      <Signal kind="think" />
+    <div className="ink-current" data-live="true" data-kind="think" role="status">
+      <Pulse />
       Starting agent <Clock start={startedAt} />
     </div>
   );
@@ -555,7 +563,7 @@ function currentTitle(row: Row | undefined, kind: keyof typeof marks, active: Ro
   if (row.tool === "write_file" && row.paths?.length) return `Writing ${row.paths[0]}`;
   if (row.tool === "read_file" && row.paths?.length) return `Reading ${row.paths[0]}`;
   if (row.tool === "run_command") return "Running a command";
-  if (row.tool === "apply_patch") return "Applying edits";
+  if (row.tool === "apply_patch") return row.paths?.length ? row.label : "Applying edits";
   if (row.tool === "build_website") return "Building the site";
   if (row.tool === "diagnose") return "Tracing the issue";
   if (row.tool === "run_checks") return "Running checks";
@@ -571,36 +579,6 @@ function currentTitle(row: Row | undefined, kind: keyof typeof marks, active: Ro
       (_, name: string) => "Running " + name.replaceAll("_", " "),
     )
     .replace(/(…|\.\.\.)$/, "");
-}
-
-/** A checkpoint changes only when a recorded result arrives. */
-function checkpoint(rows: Row[], visible: Row[]) {
-  const completed = rows.filter((r) => r.status === "done");
-  const latest = rows.filter((r) => r.status === "error" || r.status === "done").at(-1);
-  if (!latest) return null;
-  const writes = new Set(
-    completed
-      .filter((r) => motionKind(r) === "write" || motionKind(r) === "files")
-      .flatMap((r) => r.paths ?? []),
-  );
-  const Icon =
-    latest.status === "error" ? CircleAlert : motionKind(latest) === "skill" ? BookOpen : Check;
-  const text =
-    latest.status === "error"
-      ? latest.label
-      : writes.size && ["files", "write"].includes(motionKind(latest))
-        ? `${count(writes.size, "file")} written`
-        : latest.label + (latest.paths?.length === 1 ? ` · ${latest.paths[0]}` : "");
-  if (text === latest.label && visible.includes(latest)) return null;
-  return (
-    <p key={latest.id + text} className="nr-milestone" role="status" data-state={latest.status}>
-      <Icon size={14} />
-      <span>
-        {completed.length > 1 && latest.status === "done" ? `${completed.length} completed · ` : ""}
-        {text}
-      </span>
-    </p>
-  );
 }
 
 function Report({
@@ -641,7 +619,7 @@ function Report({
     activity.skills.length ? count(activity.skills.length, "skill") + " loaded" : "",
   ].filter(Boolean);
   return (
-    <div className="nr-report">
+    <div className="ink-report">
       {facts.length > 0 && <p>{facts.join(" · ")}</p>}
       {summary && (
         <p data-warning={summary.checksOk === false || summary.preview?.ready === false}>
@@ -661,7 +639,7 @@ function Report({
         <details>
           <summary>Review results</summary>
           {files.map((f, i) => (
-            <div key={i} className="nr-file">
+            <div key={i} className="ink-file">
               <span>{f.path}</span>
               <small>
                 {f.status}
@@ -689,12 +667,14 @@ export function NormalRunTimeline({
   live,
   startedAt,
   onStop,
+  detailed = false,
 }: {
   parts: AnyPart[];
   activity: Activity;
   live: boolean;
   startedAt?: number;
   onStop?: () => void;
+  detailed?: boolean;
 }) {
   const rows = useMemo(() => rowsFromParts(parts, live, activity), [parts, live, activity]);
   const summary = useMemo(() => summaryFromParts(parts), [parts]);
@@ -704,7 +684,7 @@ export function NormalRunTimeline({
   const [expanded, setExpanded] = useState<boolean | null>(null);
   const [all, setAll] = useState(false);
   const bodyId = useId();
-  const open = expanded ?? live;
+  const open = expanded ?? (detailed || live);
   const tasks = rows.filter((r) => r.id.startsWith("task-"));
   const finished = tasks.filter((t) => t.status === "done").length;
   const blocked = tasks.filter((t) => t.status === "error").length;
@@ -737,110 +717,126 @@ export function NormalRunTimeline({
     : issues
       ? "issue"
       : "report";
-  const timeline =
-    live && !all
-      ? events.filter((r, i) => i >= events.length - 4 || r.status === "running")
+  // Polls append new completion lines instead of mutating tool rows. Animate
+  // only a newly observed result, never the initial snapshot or a history reveal.
+  const latestResult = events
+    .slice()
+    .reverse()
+    .find((row) => row.id.startsWith("timeline-") && row.status === "done");
+  const resultKey = latestResult && latestResult.id + latestResult.detail;
+  const previousResult = useRef(resultKey);
+  const fresh = live && resultKey !== previousResult.current;
+  useEffect(() => {
+    previousResult.current = resultKey;
+  }, [resultKey]);
+  // Keep the full log available. In compact view, omit superseded "starting"
+  // lines and the tool already described by the live headline.
+  const compact = events.filter(
+    (row) =>
+      !row.id.startsWith("timeline-") ||
+      (row !== current &&
+        !(row.status === "recorded" && /^→/.test(row.detail)) &&
+        !(tasks.length && /^📋 Plan —/.test(row.detail))),
+  );
+  const visible =
+    live && !all && !detailed
+      ? compact.filter((row, i) => row.status === "running" || i >= compact.length - 5)
       : events;
-  const renderRow = (row: Row) => {
+  const omitted = compact.length - visible.length;
+  const written = new Set(
+    events
+      .filter((row) => row.status === "done" && ["files", "write"].includes(motionKind(row)))
+      .flatMap((row) => row.paths ?? []),
+  );
+  const renderStep = (row: Row) => {
     const time = times.get(row.id);
     const end = time?.end ?? (time && row.status !== "running" ? performance.now() : undefined);
     return (
-      <TimelineRow
+      <Step
         key={row.id}
         row={row}
+        fresh={fresh && row === latestResult}
         duration={time && end !== undefined ? (end - time.start) / 1000 : undefined}
       />
     );
   };
+  const hasSteps = !!events.length;
+  const SummaryIcon = marks[kind];
   const title = (
     <>
-      <Signal kind={kind} />
-      <span className="nr-title">
-        <strong key={headline}>{headline}</strong>
-        <span>
-          {events.length > 0 && count(events.length, "event")}
-          {events.length > 0 && (live || !!summary?.durationMs) ? " · " : ""}
-          {live ? (
-            <Clock start={startedAt} heartbeat={heartbeat} />
-          ) : summary?.durationMs ? (
-            durationLabel(summary.durationMs)
-          ) : null}
-        </span>
-      </span>
-      {events.length > 0 && <ChevronRight size={15} className="nr-chevron" aria-hidden="true" />}
+      {live && !detailed ? <Pulse /> : <SummaryIcon size={16} aria-hidden="true" />}
+      <strong role={live && !detailed ? "status" : undefined} aria-atomic="true">
+        <StepLabel text={headline} />
+      </strong>
+      {live ? (
+        <Clock start={startedAt} heartbeat={heartbeat} />
+      ) : summary?.durationMs ? (
+        <small>{durationLabel(summary.durationMs)}</small>
+      ) : null}
+      {hasSteps && <ChevronRight aria-hidden size={14} />}
     </>
   );
   return (
-    <div className="min-w-0 space-y-2">
-      {typeof opening === "string" ? (
-        <p className="bw-opening">{opening}</p>
-      ) : (
-        <BuildRunIntro parts={parts} />
-      )}
-      {(rows.length > 0 || live || summary) && (
-        <section className="nr-run" data-live={live} data-kind={kind} aria-label="Agent execution">
-          <span className="sr-only" role={live ? "status" : undefined} aria-atomic="true">
-            {headline}
-          </span>
-          <div className="nr-head">
-            {events.length > 0 ? (
+    <>
+      {!detailed &&
+        (typeof opening === "string" ? (
+          <p className="ink-opening">{opening}</p>
+        ) : parts.some((p) => p?.type === "data-timeline") ? null : (
+          <BuildRunIntro parts={parts} />
+        ))}
+      {(live || hasSteps || summary) && (
+        <section className="ink-run" data-live={live} data-kind={kind} aria-label="Agent execution">
+          <header>
+            {hasSteps ? (
               <button
-                className="nr-toggle"
                 type="button"
-                aria-expanded={open}
+                className="ink-current"
                 aria-controls={bodyId}
+                aria-expanded={open}
                 onClick={() => setExpanded(!open)}
               >
                 {title}
               </button>
             ) : (
-              <div className="nr-toggle">{title}</div>
+              <div className="ink-current">{title}</div>
             )}
             {live && onStop && (
-              <button type="button" className="nr-stop" aria-label="Stop agent" onClick={onStop}>
-                <Square size={12} fill="currentColor" />
+              <button
+                type="button"
+                className="ink-stop"
+                onClick={onStop}
+                aria-label="Stop agent"
+                title="Stop agent"
+              >
+                <Square size={11} fill="currentColor" />
               </button>
             )}
-          </div>
+          </header>
           {tasks.length > 0 && (
-            <details className="nr-plan">
+            <details className="ink-plan" open={detailed || undefined}>
               <summary>
-                <ListChecks size={15} />
-                Plan{" "}
-                <span>
-                  {finished}/{tasks.length} done
-                  {blocked > 0 && ` · ${blocked} failed`}
-                  {skipped > 0 && ` · ${skipped} stopped or skipped`}
-                </span>
-                <span className="nr-track" aria-hidden="true">
-                  <i style={{ transform: `scaleX(${finished / tasks.length})` }} />
-                </span>
-                <ChevronRight size={13} className="nr-chevron" />
+                Plan · {finished}/{tasks.length} done{blocked ? ` · ${blocked} failed` : ""}
+                {skipped ? ` · ${skipped} skipped` : ""}
               </summary>
-              <ol aria-label="Task plan">{tasks.map(renderRow)}</ol>
+              <ol>{tasks.map(renderStep)}</ol>
             </details>
           )}
-          {events.length > 0 && (
-            <div id={bodyId} className="bw-x-collapse" data-open={open} inert={!open}>
-              <div>
-                {live && (all || timeline.length < events.length) && (
-                  <button className="nr-history" type="button" onClick={() => setAll(!all)}>
-                    {all ? "Show recent activity" : `Show all ${events.length} events`}
-                  </button>
-                )}
-                <ol className="nr-events" aria-label="Agent activity">
-                  {timeline.map(renderRow)}
-                </ol>
-              </div>
+          {live && written.size > 0 && (
+            <p className="ink-count">{count(written.size, "file")} written</p>
+          )}
+          {hasSteps && (
+            <div id={bodyId} hidden={!open}>
+              {omitted > 0 && (
+                <button type="button" className="ink-earlier" onClick={() => setAll(true)}>
+                  Show {omitted} earlier {omitted === 1 ? "step" : "steps"}
+                </button>
+              )}
+              <ol>{visible.map(renderStep)}</ol>
             </div>
           )}
-          {live ? (
-            checkpoint(events, open ? timeline : [])
-          ) : (
-            <Report summary={summary} rows={events} activity={activity} />
-          )}
+          {!live && <Report summary={summary} rows={events} activity={activity} />}
         </section>
       )}
-    </div>
+    </>
   );
 }

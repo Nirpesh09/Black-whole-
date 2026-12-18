@@ -125,7 +125,7 @@ export function useConnectionGate(projectId: string, restore: (draft: Draft) => 
         if (!open) finish(false);
       }}
     >
-      <DialogContent className="um-workspace um-connect">
+      <DialogContent className="ink ink-connect">
         <Plug aria-hidden="true" size={24} />
         <DialogTitle>
           {checking
@@ -154,7 +154,7 @@ export function useConnectionGate(projectId: string, restore: (draft: Draft) => 
             )}
             <div>
               <a
-                className="um-primary"
+                className="ink-primary"
                 href={href}
                 target="_blank"
                 rel="noopener noreferrer"

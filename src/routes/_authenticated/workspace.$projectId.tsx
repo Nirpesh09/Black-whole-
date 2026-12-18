@@ -15,21 +15,15 @@ import {
   Check,
   AlertTriangle,
   Maximize2,
-  Minimize2,
   MessageSquare,
   RotateCcw,
-  Columns2,
   ListChecks,
   Users,
   Download,
-  Monitor,
-  Tablet,
-  Smartphone,
-  Gamepad2,
-  Settings,} from "lucide-react";
+  Settings,
+} from "lucide-react";
 import { Spinner } from "@/components/ui/spinner";
 import { ShareDialog } from "@/components/workspace/ShareDialog";
-import { CosmicLogo } from "@/components/cosmic/cosmic-logo";
 import { WarpWordmark } from "@/components/WarpLogo";
 import { LiveClock } from "@/components/cosmic/cosmic-background";
 import { UserMenu } from "@/components/cosmic/user-menu";
@@ -49,12 +43,11 @@ import { HistoryPanel } from "@/components/workspace/HistoryPanel";
 import { GithubDialog } from "@/components/github/GithubDialog";
 import { ToolsPanel } from "@/components/workspace/ToolsPanel";
 import { ConsolePanel } from "@/components/agent/run/ConsolePanel";
-import "@/components/workspace/umber.css";
-import { Ember } from "@/components/workspace/Ember";
+import { StudioWorkspace } from "@/components/workspace/StudioWorkspace";
 import { AgentCore } from "@/components/agent/AgentCore";
 import { BusyCanvas } from "@/components/agent/run/BusyCanvas";
 import type { Activity } from "@/components/agent/activity";
-import { PHASE_HUE, PHASE_LABEL } from "@/lib/agent-phase";
+import { PHASE_HUE } from "@/lib/agent-phase";
 import {
   Dialog,
   DialogContent,
@@ -161,12 +154,10 @@ function Workspace() {
   const [mobilePane, setMobilePane] = useState<"chat" | "preview">(pane ?? "chat");
   const [focusMode, setFocusMode] = useState<"split" | "chat" | "preview">(pane ?? "chat");
   const [githubOpen, setGithubOpen] = useState(panel === "github");
-  const [previewFull, setPreviewFull] = useState(false);
   const [publishOpen, setPublishOpen] = useState(panel === "publish");
   const [shareOpen, setShareOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [xrayOn, setXrayOn] = useState(false);
-  const [device, setDevice] = useState<"desktop" | "tablet" | "mobile">("desktop");
   const [xrayRequest, setXrayRequest] = useState<{ text: string; nonce: number } | null>(null);
   const previewFrameRef = useRef<HTMLIFrameElement>(null);
   // The preview is served by Node: a signed URL for this project's HTML.
@@ -246,14 +237,7 @@ function Workspace() {
   // the OS marker (the dashboard prepends it). The frame kind comes from
   // the prompt, and the toolbar toggle can override how it is shown.
   const isOs = isOsBuild(projectQ.data?.prompt ?? "");
-  const studioRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (isOs || isGame) return;
-    const pause = () => studioRef.current?.toggleAttribute("data-paused", document.hidden);
-    pause();
-    document.addEventListener("visibilitychange", pause);
-    return () => document.removeEventListener("visibilitychange", pause);
-  }, [isOs, isGame]);
+
   const detectedOsKind = detectOsKind(projectQ.data?.prompt ?? "") ?? "windows";
   const [frameKind, setFrameKind] = useState<OsKind | null>(null);
   const osKind: OsKind = frameKind ?? detectedOsKind;
@@ -426,68 +410,223 @@ function Workspace() {
     );
   }
 
+  const actions = (
+    <>
+      {showUsageWarning && (
+        <Link
+          to="/usage"
+          className="hidden items-center gap-1.5 rounded-md border border-warning/20 bg-warning/10 px-2.5 py-1.5 text-xs font-medium text-warning xl:flex"
+        >
+          <AlertTriangle className="h-3 w-3" />
+          Low build credits — {buildCredits} left
+        </Link>
+      )}
+      <HistoryPanel projectId={projectId} onRestored={(h) => setHtml(h)} />
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        onClick={() => setShareOpen(true)}
+        title="Share this project with your team"
+      >
+        <Users className="h-4 w-4" />
+        <span className="hidden lg:inline">Share</span>
+      </Button>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        onClick={() => setGithubOpen(true)}
+        title="GitHub"
+      >
+        <Github className="h-4 w-4" />
+        <span className="hidden lg:inline">{projectQ.data?.github_repo ? "Synced" : "GitHub"}</span>
+      </Button>
+      <Button
+        type="button"
+        size="sm"
+        aria-label="Publish"
+        title={html ? "Publish" : "Build a preview to publish"}
+        className={isOs ? undefined : "ink-primary"}
+        onClick={() => setPublishOpen(true)}
+        disabled={!html}
+      >
+        <Rocket className="h-4 w-4" /> <span className="hidden lg:inline">Publish</span>
+      </Button>
+      <ToolsPanel
+        projectId={projectId}
+        projectName={projectQ.data?.name}
+        onAgentRequest={(text) => setXrayRequest({ text, nonce: Date.now() })}
+      />
+      <Button asChild variant="outline" size="sm">
+        <Link
+          to="/workspace/$projectId/settings"
+          params={{ projectId }}
+          aria-label="Project settings"
+        >
+          <Settings className="h-4 w-4" />
+          <span className="hidden lg:inline">Settings</span>
+        </Link>
+      </Button>
+      <UserMenu showCredits={isOs} />
+    </>
+  );
+  const chat = (
+    <BuildChat
+      key={projectId}
+      projectId={projectId}
+      initialPrompt={seedPrompt}
+      templateId={templateId}
+      xrayRequest={xrayRequest}
+      onSite={onSite}
+      activityOpen={view === "activity"}
+      onBusyChange={onBusyChange}
+      onVerifiedEdit={onVerifiedEdit}
+      onFilesSaved={onFilesSaved}
+      onActivityChange={(next, parts) => {
+        setActivity(next);
+        if (!isOs) setActivityParts(parts ?? []);
+      }}
+      previewErrors={previewErrors}
+      onDismissPreviewErrors={dismissPreviewErrors}
+      isOs={isOs}
+      onOpenActivity={(a, p) => {
+        setActivity(a);
+        setActivityParts(p ?? []);
+        setView("activity");
+        setFocusMode("split");
+        setMobilePane("preview");
+      }}
+    />
+  );
+  const dialogs = (
+    <>
+      {" "}
+      <PublishDialog
+        projectId={projectId}
+        open={publishOpen}
+        onOpenChange={setPublishOpen}
+        defaultName={projectQ.data?.name ?? "my-site"}
+        existingSlug={projectQ.data?.published ? projectQ.data.slug : null}
+        upToDate={
+          !!projectQ.data?.published &&
+          !!projectQ.data?.published_html &&
+          projectQ.data.published_html === projectQ.data.preview_html
+        }
+        onRepair={(message) => {
+          setPublishOpen(false);
+          setFocusMode("chat");
+          setMobilePane("chat");
+          setXrayRequest({
+            text: `Fix the publishing blockers in this existing project, preserving its design. Inspect the files, create the real missing destination pages or correct links to their intended existing sections, and verify the links again. Do not redirect unrelated links to the homepage or publish automatically. Report: ${message}`,
+            nonce: Date.now(),
+          });
+        }}
+        onPublish={async (name) => {
+          // Publish the project's real file tree, not one merged document: the
+          // site then has pages, assets and working form endpoints.
+          const tree: Record<string, string> = {};
+          for (const f of codeFiles) {
+            const path = f.path.startsWith("/") ? f.path : `/${f.path}`;
+            tree[path] = f.content;
+          }
+          if (!tree["/index.html"] && html) tree["/index.html"] = html;
+
+          const res = await publishSiteFn({
+            data: { projectId, files: tree, useSavedFiles: true, siteName: name, subdomain: name },
+          });
+          if (!res.ok) {
+            const first = res.issues?.[0];
+            throw new Error(
+              first
+                ? `${first.reason} — ${first.target} in ${first.file}. Every link and button must work before a site goes live.`
+                : res.error,
+            );
+          }
+          qc.invalidateQueries({ queryKey: ["project", projectId] });
+          qc.invalidateQueries({ queryKey: ["projects"] });
+          return { slug: res.slug, subdomain: res.subdomain };
+        }}
+      />
+      <ShareDialog
+        projectId={projectId}
+        projectName={projectQ.data?.name ?? "this project"}
+        open={shareOpen}
+        onOpenChange={setShareOpen}
+      />
+      <GithubDialog
+        open={githubOpen}
+        onOpenChange={setGithubOpen}
+        projectId={projectId}
+        projectName={projectQ.data?.name ?? "my-site"}
+        files={codeFiles.length ? codeFiles : html ? [{ path: "index.html", content: html }] : []}
+        linkedRepo={projectQ.data?.github_repo ?? null}
+        autoSync={!!projectQ.data?.github_sync}
+        onPulled={(h) => {
+          setHtml(h);
+          setView("preview");
+        }}
+      />
+    </>
+  );
+  if (!isOs)
+    return (
+      <StudioWorkspace
+        key={projectId}
+        projectId={projectId}
+        name={projectQ.data?.name ?? "Project"}
+        chat={chat}
+        actions={actions}
+        dialogs={dialogs}
+        layout={focusMode}
+        view={view}
+        mobile={mobilePane}
+        navigate={(layout, tab) => {
+          setFocusMode(layout);
+          setView(tab);
+          setMobilePane(layout === "chat" ? "chat" : "preview");
+        }}
+        busy={busy}
+        files={codeFiles.length ? codeFiles : html ? [{ path: "index.html", content: html }] : []}
+        activity={activity}
+        parts={activityParts}
+        preview={{
+          ready: canRenderPreview,
+          pending: waitingForNativePreview,
+          src: previewUrl ? (xrayOn ? previewUrl + "&xray=1" : previewUrl) : undefined,
+          doc: previewUrl ? undefined : previewDoc,
+          published:
+            projectQ.data?.published && projectQ.data.slug
+              ? `https://${projectQ.data.slug}.blackwhole.online`
+              : undefined,
+          frame: previewFrameRef,
+        }}
+        xray={xrayOn}
+        toggleXray={() => setXrayOn((x) => !x)}
+        download={html ? downloadSite : undefined}
+      />
+    );
   return (
     <div
-      ref={studioRef}
       data-busy={busy}
-      className={`${isOs ? "agent-black workspace-root" : "um-workspace um-shell"} relative flex h-[100dvh] flex-col overflow-hidden bg-background`}
+      className="agent-black workspace-root relative flex h-[100dvh] flex-col overflow-hidden bg-background"
     >
-      {isOs && <><div aria-hidden className="fx-aurora" /><LiveClock /></>}
+      <div aria-hidden className="fx-aurora" />
+      <LiveClock />
       {/* Top bar — wraps to a second row on phones instead of squeezing
           every control into one line and clipping the ends off-screen. */}
       <header className="relative z-[70] flex min-h-14 shrink-0 flex-wrap items-center justify-between gap-y-1 border-b border-border bg-card px-3 py-1.5 sm:px-4 md:flex-nowrap md:py-0">
         <div className="flex min-w-0 items-center gap-2">
-          {gameMode ? (
-            <>
-              <Link
-                to="/agent/games"
-                className="flex shrink-0 items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1.5 transition hover:bg-white/10"
-              >
-                <Gamepad2 className="h-4 w-4 text-zinc-300" />
-                <span className="text-[12px] font-bold tracking-[0.14em] text-zinc-100">
-                  GAME BUILDER
-                </span>
-              </Link>
-              <span className="hidden text-muted-foreground sm:inline">/</span>
-              <ProjectSwitcher
-                projectId={projectId}
-                projectName={projectQ.data?.name ?? "Loading…"}
-              />
-            </>
-          ) : (
-            <>
-              <Link to={isOs ? "/" : "/dashboard"} aria-label={isOs ? "Home" : "Dashboard"} className="shrink-0">
-                <WarpWordmark size={28} />
-              </Link>
-              <span className="hidden text-muted-foreground sm:inline">/</span>
-              <ProjectSwitcher
-                projectId={projectId}
-                projectName={projectQ.data?.name ?? "Loading…"}
-              />
-            </>
-          )}
+          <Link to="/" aria-label="Home" className="shrink-0">
+            <WarpWordmark size={28} />
+          </Link>
+          <span className="hidden text-muted-foreground sm:inline">/</span>
+          <ProjectSwitcher projectId={projectId} projectName={projectQ.data?.name ?? "Loading…"} />
         </div>
-        {!isOs && (
-          <nav className="um-layout" aria-label="Workspace layout">
-            {([
-              ["chat", MessageSquare, "Chat"],
-              ["split", Columns2, "Split"],
-              ["preview", Eye, "Preview"],
-            ] as const).map(([value, Icon, label]) => (
-              <button key={value} type="button" aria-pressed={focusMode === value}
-                onClick={() => {
-                  setFocusMode(value);
-                  setPreviewFull(false);
-                  if (value === "preview") setView("preview");
-                  setMobilePane(value === "preview" ? "preview" : "chat");
-                }}>
-                <Icon size={15} />{label}
-              </button>
-            ))}
-          </nav>
-        )}
-        <div className={`${isOs ? "" : "um-actions"} flex min-w-0 shrink items-center gap-1.5 overflow-x-auto no-scrollbar sm:gap-2`}>
-          {isOs && <div className="hidden items-center rounded-md border border-border bg-secondary p-0.5 md:flex">
+        <div
+          className={`flex min-w-0 shrink items-center gap-1.5 overflow-x-auto no-scrollbar sm:gap-2`}
+        >
+          <div className="hidden items-center rounded-md border border-border bg-secondary p-0.5 md:flex">
             <Button
               type="button"
               variant="ghost"
@@ -495,7 +634,6 @@ function Workspace() {
               onClick={() => {
                 setFocusMode("chat");
                 setMobilePane("chat");
-                setPreviewFull(false);
               }}
               className={focusMode === "chat" ? "bg-card shadow-sm" : "text-muted-foreground"}
             >
@@ -508,7 +646,6 @@ function Workspace() {
               onClick={() => {
                 setFocusMode("preview");
                 setMobilePane("preview");
-                setPreviewFull(false);
                 setView("preview");
               }}
               className={focusMode === "preview" ? "bg-card shadow-sm" : "text-muted-foreground"}
@@ -522,7 +659,6 @@ function Workspace() {
               onClick={() => {
                 setFocusMode("split");
                 setMobilePane("chat");
-                setPreviewFull(false);
                 setView("preview");
               }}
               aria-label="Reset workspace layout"
@@ -530,8 +666,8 @@ function Workspace() {
             >
               <RotateCcw className="h-3.5 w-3.5" />
             </Button>
-          </div>}
-          {isOs && busy && (
+          </div>
+          {busy && (
             <span className="mr-1 hidden items-center gap-2 rounded-full border border-primary/30 bg-primary/10 px-3 py-1.5 text-xs font-mono font-medium text-primary xl:flex">
               <span
                 className="h-1.5 w-1.5 rounded-full"
@@ -546,57 +682,7 @@ function Workspace() {
               </span>
             </span>
           )}
-          {showUsageWarning && (
-            <Link
-              to="/usage"
-              className="hidden items-center gap-1.5 rounded-md border border-warning/20 bg-warning/10 px-2.5 py-1.5 text-xs font-medium text-warning xl:flex"
-            >
-              <AlertTriangle className="h-3 w-3" />
-              Low build credits — {buildCredits} left
-            </Link>
-          )}
-          <HistoryPanel projectId={projectId} onRestored={(h) => setHtml(h)} />
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => setShareOpen(true)}
-            title="Share this project with your team"
-          >
-            <Users className="h-4 w-4" />
-            <span className="hidden lg:inline">Share</span>
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => setGithubOpen(true)}
-            title="GitHub"
-          >
-            <Github className="h-4 w-4" />
-            <span className="hidden lg:inline">
-              {projectQ.data?.github_repo ? "Synced" : "GitHub"}
-            </span>
-          </Button>
-          <Button type="button" size="sm" aria-label="Publish" title={html ? "Publish" : "Build a preview to publish"} className={isOs ? undefined : "um-primary"} onClick={() => setPublishOpen(true)} disabled={!html}>
-            <Rocket className="h-4 w-4" /> <span className="hidden lg:inline">Publish</span>
-          </Button>
-          <ToolsPanel
-            projectId={projectId}
-            projectName={projectQ.data?.name}
-            onAgentRequest={(text) => setXrayRequest({ text, nonce: Date.now() })}
-          />
-          <Button asChild variant="outline" size="sm">
-            <Link
-              to="/workspace/$projectId/settings"
-              params={{ projectId }}
-              aria-label="Project settings"
-            >
-              <Settings className="h-4 w-4" />
-              <span className="hidden lg:inline">Settings</span>
-            </Link>
-          </Button>
-          <UserMenu />
+          {actions}
         </div>
       </header>
 
@@ -605,59 +691,30 @@ function Workspace() {
 
         {/* Chat panel */}
         <section
-          className={`um-chat w-full min-w-0 flex-col border-r border-border bg-[#0b0e10] pb-14 transition-[width] duration-200 ease-out md:pb-0 ${
+          className={`w-full min-w-0 flex-col border-r border-border bg-[#0b0e10] pb-14 transition-[width] duration-200 ease-out md:pb-0 ${
             focusMode === "preview" ? "hidden" : "md:flex"
           } ${
             focusMode === "chat" ? "md:w-full" : split ? "md:w-[380px] md:shrink-0" : "md:w-full"
           } ${mobilePane === "chat" ? "flex" : "hidden"}`}
         >
-          <BuildChat
-            key={projectId}
-            projectId={projectId}
-            initialPrompt={seedPrompt}
-            templateId={templateId}
-            xrayRequest={xrayRequest}
-            onSite={onSite}
-            activityOpen={view === "activity"}
-            onBusyChange={onBusyChange}
-            onVerifiedEdit={onVerifiedEdit}
-            onFilesSaved={onFilesSaved}
-            onActivityChange={(next, parts) => {
-              setActivity(next);
-              if (!isOs) setActivityParts(parts ?? []);
-            }}
-            previewErrors={previewErrors}
-            onDismissPreviewErrors={dismissPreviewErrors}
-            isOs={isOs}
-            onOpenActivity={(a, p) => {
-              setActivity(a);
-              setActivityParts(p ?? []);
-              setView("activity");
-              setFocusMode("split");
-              setMobilePane("preview");
-            }}
-          />
+          {chat}
         </section>
 
         {/* Preview / Code panel */}
         <section
-          className={`${isOs ? "" : "um-stage"} relative min-w-0 flex-col bg-transparent pb-14 md:pb-0 ${
-            isOs && busy && !previewFull ? "fx-live-border" : ""
-          } ${
-            previewFull
-              ? "fixed inset-0 z-[75] flex w-full"
-              : `relative w-full transition-[width] duration-200 ease-out ${
-                  focusMode === "chat"
-                    ? "md:hidden md:w-0"
-                    : focusMode === "preview"
-                      ? "md:flex md:w-full"
-                      : split
-                        ? "md:flex md:flex-1"
-                        : "md:hidden md:w-0"
-                } ${mobilePane === "preview" ? "flex" : "hidden"}`
-          }`}
+          className={`relative min-w-0 flex-col bg-transparent pb-14 md:pb-0 ${
+            busy ? "fx-live-border" : ""
+          } w-full transition-[width] duration-200 ease-out ${
+            focusMode === "chat"
+              ? "md:hidden md:w-0"
+              : split
+                ? "md:flex md:flex-1"
+                : "md:flex md:w-full"
+          } ${mobilePane === "preview" ? "flex" : "hidden"}`}
         >
-          <div className={`${isOs ? "fx-toolbar" : "um-toolbar"} flex h-12 shrink-0 items-center justify-between px-3 sm:px-5`}>
+          <div
+            className={`fx-toolbar flex h-12 shrink-0 items-center justify-between px-3 sm:px-5`}
+          >
             <div className="flex h-full min-w-0 items-center gap-4 overflow-x-auto sm:gap-6">
               <button
                 aria-selected={view === "preview"}
@@ -673,7 +730,7 @@ function Workspace() {
               >
                 <Code2 className="h-3.5 w-3.5" /> Code
               </button>
-              {(activity || !isOs) && (
+              {activity && (
                 <button
                   aria-selected={view === "activity"}
                   onClick={() => setView("activity")}
@@ -687,50 +744,17 @@ function Workspace() {
               {html && view === "preview" && (
                 <div className="hidden lg:flex items-center gap-1.5 rounded-md border border-white/10 bg-black/40 px-2.5 py-1 font-mono text-[11px] text-muted-foreground shadow-inner">
                   <span className="text-foreground/80 truncate max-w-[200px]">
-                    {projectQ.data?.published && projectQ.data.slug ? `${projectQ.data.slug}.blackwhole.online` : "Draft preview"}
+                    {projectQ.data?.published && projectQ.data.slug
+                      ? `${projectQ.data.slug}.blackwhole.online`
+                      : "Draft preview"}
                   </span>
                 </div>
               )}
               {/* OS preview frame switch — Phone / Desktop. The OS is
                   shown in its device frame, so the generic width buttons
                   are hidden for OS projects. */}
-              {canRenderPreview && view === "preview" && isOs && (
+              {canRenderPreview && view === "preview" && (
                 <OsFrameToggle kind={osKind} onChange={setFrameKind} />
-              )}
-              {canRenderPreview && view === "preview" && !isOs && (
-                <div
-                  role="group"
-                  aria-label="Preview device width"
-                  className="hidden items-center rounded-md border border-border bg-secondary p-0.5 sm:flex"
-                >
-                  {(
-                    [
-                      { id: "desktop", Icon: Monitor, label: "Desktop width", width: "100%" },
-                      { id: "tablet", Icon: Tablet, label: "Tablet width (768px)", width: "768px" },
-                      {
-                        id: "mobile",
-                        Icon: Smartphone,
-                        label: "Mobile width (390px)",
-                        width: "390px",
-                      },
-                    ] as const
-                  ).map(({ id, Icon, label }) => (
-                    <button
-                      key={id}
-                      type="button"
-                      onClick={() => setDevice(id)}
-                      aria-pressed={device === id}
-                      title={label}
-                      className={`flex h-7 w-7 items-center justify-center rounded-[5px] transition-colors ${
-                        device === id
-                          ? "bg-card text-foreground shadow-sm"
-                          : "text-muted-foreground hover:text-foreground"
-                      }`}
-                    >
-                      <Icon className="h-3.5 w-3.5" />
-                    </button>
-                  ))}
-                </div>
               )}
               {html && (
                 <Button
@@ -745,7 +769,7 @@ function Workspace() {
                   <span className="hidden md:inline">Download</span>
                 </Button>
               )}
-              {html && (isOs || view === "preview") && (
+              {html && (
                 <Button
                   type="button"
                   variant={xrayOn ? "default" : "outline"}
@@ -772,26 +796,11 @@ function Workspace() {
                 type="button"
                 variant="outline"
                 size="icon-sm"
-                // OS projects open the full-screen OS viewer (/os/$projectId)
-                // instead of the plain fullscreen preview — clicking the
-                // preview opens the OS in its frame.
-                onClick={() =>
-                  isOs
-                    ? navigate({ to: "/os/$projectId", params: { projectId } })
-                    : setPreviewFull((f) => !f)
-                }
-                aria-label={
-                  previewFull ? "Exit full screen" : isOs ? "Open the OS full screen" : "Open full screen"
-                }
-                title={
-                  previewFull ? "Exit full screen" : isOs ? "Open the OS full screen" : "Full screen preview"
-                }
+                onClick={() => navigate({ to: "/os/$projectId", params: { projectId } })}
+                aria-label="Open the OS full screen"
+                title="Open the OS full screen"
               >
-                {previewFull ? (
-                  <Minimize2 className="h-4 w-4" />
-                ) : (
-                  <Maximize2 className="h-4 w-4" />
-                )}
+                <Maximize2 className="h-4 w-4" />
               </Button>
             </div>
           </div>
@@ -800,14 +809,13 @@ function Workspace() {
             {view === "activity" && activity && (
               <ConsolePanel
                 activity={activity}
-                workspace={!isOs}
                 parts={activityParts}
                 onClose={() => setView("preview")}
               />
             )}
             {view === "activity" && !activity && (
               <div className="flex h-full flex-col items-center justify-center gap-2 px-6 text-center">
-                {isOs ? <AgentCore state="idle" size={88} /> : <Ember />}
+                <AgentCore state="idle" size={88} />
                 <p className="font-display text-sm font-semibold text-foreground">
                   Mission Control is standing by
                 </p>
@@ -817,27 +825,21 @@ function Workspace() {
                 </p>
               </div>
             )}
-            {((view === "preview" && !canRenderPreview) ||
-              (view === "code" && !canRenderCode)) && !busy && (
-              <div className="flex h-full flex-col items-center justify-center gap-3 text-center text-muted-foreground">
-                {isOs ? <AgentCore state="idle" size={72} /> : <Ember />}
-                <p className="text-sm">
-                  {view === "preview" && waitingForNativePreview
-                    ? "Preparing your private draft preview…"
-                    : "Your live preview will appear here."}
-                </p>
-              </div>
-            )}
+            {((view === "preview" && !canRenderPreview) || (view === "code" && !canRenderCode)) &&
+              !busy && (
+                <div className="flex h-full flex-col items-center justify-center gap-3 text-center text-muted-foreground">
+                  <AgentCore state="idle" size={72} />
+                  <p className="text-sm">
+                    {view === "preview" && waitingForNativePreview
+                      ? "Preparing your private draft preview…"
+                      : "Your live preview will appear here."}
+                  </p>
+                </div>
+              )}
             {busy &&
               ((view === "preview" && !canRenderPreview) ||
-                (view === "code" && !canRenderCode)) && (isOs ? <BusyCanvas activity={activity} /> : (
-                  <div className="um-wait">
-                    <Ember active={focusMode === "preview" || mobilePane === "preview"} />
-                    <span>{view === "code" ? "Waiting for saved files" : "Waiting for a verified preview"}</span>
-                    <button onClick={() => { setFocusMode("chat"); setMobilePane("chat"); }}>View agent activity</button>
-                  </div>
-                ))}
-            {canRenderPreview && view === "preview" && isOs && (
+                (view === "code" && !canRenderCode)) && <BusyCanvas activity={activity} />}
+            {canRenderPreview && view === "preview" && (
               <div className="flex h-full w-full items-stretch justify-center overflow-auto bg-secondary/40 p-4 sm:p-6">
                 <OsDeviceFrame
                   kind={osKind}
@@ -856,45 +858,8 @@ function Workspace() {
                 </OsDeviceFrame>
               </div>
             )}
-            {canRenderPreview && view === "preview" && !isOs && (
-              <div
-                className={
-                  device === "desktop"
-                    ? "h-full w-full"
-                    : "workspace-scroll flex h-full w-full justify-center overflow-auto bg-secondary/40 py-6"
-                }
-              >
-                <div
-                  className={
-                    device === "desktop"
-                      ? "h-full w-full"
-                      : "h-full overflow-hidden rounded-2xl border border-white/10 bg-white shadow-2xl"
-                  }
-                  style={
-                    device === "desktop"
-                      ? undefined
-                      : { width: device === "mobile" ? 390 : 768, maxWidth: "100%" }
-                  }
-                >
-                  <iframe
-                    ref={previewFrameRef}
-                    title="Live preview"
-                    // Node-served preview: the app's server renders this project's
-                    // HTML as a real HTTP response (src). The srcDoc path is only a
-                    // fallback while the signed URL is being minted.
-                    src={previewUrl ? (xrayOn ? `${previewUrl}&xray=1` : previewUrl) : undefined}
-                    srcDoc={previewUrl ? undefined : previewDoc}
-                    // No `allow-same-origin` and no `allow-top-navigation`: links and
-                    // buttons inside a generated page stay inside the preview frame
-                    // and can never navigate the workspace itself.
-                    sandbox="allow-scripts allow-forms allow-modals"
-                    className="h-full w-full border-0 bg-white"
-                  />
-                </div>
-              </div>
-            )}
             {canRenderCode && view === "code" && (
-              <div className={`${isOs ? "" : "um-code"} flex h-full min-h-0`}>
+              <div className={`flex h-full min-h-0`}>
                 <div className="w-48 shrink-0 overflow-y-auto border-r border-border bg-card p-2 workspace-scroll">
                   <p className="px-2 pb-1 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
                     Files
@@ -932,7 +897,9 @@ function Workspace() {
         </section>
 
         {/* Mobile pane switch */}
-        <div className={`${isOs ? "" : "um-mobile"} fixed inset-x-0 bottom-0 z-[60] grid h-14 grid-cols-4 border-t border-border bg-card px-1 pb-[env(safe-area-inset-bottom)] md:hidden`}>
+        <div
+          className={`fixed inset-x-0 bottom-0 z-[60] grid h-14 grid-cols-4 border-t border-border bg-card px-1 pb-[env(safe-area-inset-bottom)] md:hidden`}
+        >
           {[
             {
               label: "Chat",
@@ -961,7 +928,6 @@ function Workspace() {
                 type="button"
                 onClick={() => {
                   setMobilePane(item.pane);
-                  if (!isOs) { setPreviewFull(false); setFocusMode(item.pane); }
                   if (item.pane === "preview") setView(item.target);
                 }}
                 className={`flex min-w-0 flex-col items-center justify-center gap-0.5 text-[10px] font-medium ${active ? "text-primary" : "text-muted-foreground"}`}
@@ -974,70 +940,7 @@ function Workspace() {
         </div>
       </div>
 
-      <PublishDialog
-        projectId={projectId}
-        open={publishOpen}
-        onOpenChange={setPublishOpen}
-        defaultName={projectQ.data?.name ?? "my-site"}
-        existingSlug={projectQ.data?.published ? projectQ.data.slug : null}
-        upToDate={
-          !!projectQ.data?.published &&
-          !!projectQ.data?.published_html &&
-          projectQ.data.published_html === projectQ.data.preview_html
-        }
-        onRepair={(message) => {
-          setPublishOpen(false);
-          setFocusMode("chat");
-          setMobilePane("chat");
-          setXrayRequest({ text: `Fix the publishing blockers in this existing project, preserving its design. Inspect the files, create the real missing destination pages or correct links to their intended existing sections, and verify the links again. Do not redirect unrelated links to the homepage or publish automatically. Report: ${message}`, nonce: Date.now() });
-        }}
-        onPublish={async (name) => {
-          // Publish the project's real file tree, not one merged document: the
-          // site then has pages, assets and working form endpoints.
-          const tree: Record<string, string> = {};
-          for (const f of codeFiles) {
-            const path = f.path.startsWith("/") ? f.path : `/${f.path}`;
-            tree[path] = f.content;
-          }
-          if (!tree["/index.html"] && html) tree["/index.html"] = html;
-
-          const res = await publishSiteFn({
-            data: { projectId, files: tree, useSavedFiles: true, siteName: name, subdomain: name },
-          });
-          if (!res.ok) {
-            const first = res.issues?.[0];
-            throw new Error(
-              first
-                ? `${first.reason} — ${first.target} in ${first.file}. Every link and button must work before a site goes live.`
-                : res.error,
-            );
-          }
-          qc.invalidateQueries({ queryKey: ["project", projectId] });
-          qc.invalidateQueries({ queryKey: ["projects"] });
-          return { slug: res.slug, subdomain: res.subdomain };
-        }}
-      />
-
-      <ShareDialog
-        projectId={projectId}
-        projectName={projectQ.data?.name ?? "this project"}
-        open={shareOpen}
-        onOpenChange={setShareOpen}
-      />
-
-      <GithubDialog
-        open={githubOpen}
-        onOpenChange={setGithubOpen}
-        projectId={projectId}
-        projectName={projectQ.data?.name ?? "my-site"}
-        files={codeFiles.length ? codeFiles : html ? [{ path: "index.html", content: html }] : []}
-        linkedRepo={projectQ.data?.github_repo ?? null}
-        autoSync={!!projectQ.data?.github_sync}
-        onPulled={(h) => {
-          setHtml(h);
-          setView("preview");
-        }}
-      />
+      {dialogs}
     </div>
   );
 }
@@ -1124,85 +1027,91 @@ function PublishDialog({
         </DialogHeader>
 
         <div className="space-y-4">
-            {publishError && (
-              <div role="alert" className="space-y-3 rounded-lg border border-destructive/30 bg-destructive/5 p-4">
-                <p className="font-semibold">Publishing needs attention</p>
-                <p className="break-words text-sm text-muted-foreground">{publishError}</p>
-                <Button variant="outline" onClick={() => onRepair(publishError)}>
-                  <Code2 /> Fix with agent
-                </Button>
-              </div>
-            )}
-            {slug && (
-              <div className="rounded-xl border border-accent/30 bg-accent/5 p-4 text-center">
-                <p className="text-sm text-muted-foreground">Your site is live at</p>
-                <a
-                  href={liveUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="mt-1 block break-all font-display text-lg font-semibold text-foreground hover:underline"
-                >
-                  {liveUrl}
-                </a>
-              </div>
-            )}
-            <div>
-              <label className="mb-1.5 block text-sm font-medium">Site name</label>
-              <Input
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="my-awesome-site"
-              />
-              <p className="mt-1.5 text-xs text-muted-foreground">
-                {slug ? (
-                  <>
-                    Public address (unchanged by renaming):{" "}
-                    <span className="text-foreground">{shownAddress}</span>
-                  </>
-                ) : (
-                  <>
-                    Will be published at{" "}
-                    <span className="text-foreground">{shownAddress}</span>
-                  </>
-                )}
-              </p>
-            </div>
-            <button
-              onClick={publish}
-              disabled={loading || !name.trim() || (!!slug && !!upToDate)}
-              title={slug && upToDate ? "Your live site is already up to date" : undefined}
-              className="flex w-full items-center justify-center gap-2 rounded-lg bg-primary py-3 font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
+          {publishError && (
+            <div
+              role="alert"
+              className="space-y-3 rounded-lg border border-destructive/30 bg-destructive/5 p-4"
             >
-              {loading ? (
-                <Spinner className="h-4 w-4 animate-spin" />
+              <p className="font-semibold">Publishing needs attention</p>
+              <p className="break-words text-sm text-muted-foreground">{publishError}</p>
+              <Button variant="outline" onClick={() => onRepair(publishError)}>
+                <Code2 /> Fix with agent
+              </Button>
+            </div>
+          )}
+          {slug && (
+            <div className="rounded-xl border border-accent/30 bg-accent/5 p-4 text-center">
+              <p className="text-sm text-muted-foreground">Your site is live at</p>
+              <a
+                href={liveUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="mt-1 block break-all font-display text-lg font-semibold text-foreground hover:underline"
+              >
+                {liveUrl}
+              </a>
+            </div>
+          )}
+          <div>
+            <label className="mb-1.5 block text-sm font-medium">Site name</label>
+            <Input
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="my-awesome-site"
+            />
+            <p className="mt-1.5 text-xs text-muted-foreground">
+              {slug ? (
+                <>
+                  Public address (unchanged by renaming):{" "}
+                  <span className="text-foreground">{shownAddress}</span>
+                </>
               ) : (
-                <Rocket className="h-4 w-4" />
+                <>
+                  Will be published at <span className="text-foreground">{shownAddress}</span>
+                </>
               )}
-              {slug ? (upToDate ? "Site is up to date" : "Update live site") : "Publish to Black Whole"}
-            </button>
-            {slug && (
-              <div className="flex gap-2">
-                <button
-                  onClick={() => {
-                    navigator.clipboard.writeText(liveUrl);
-                    setCopied(true);
-                    setTimeout(() => setCopied(false), 1500);
-                  }}
-                  className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-border bg-card py-2.5 text-sm font-medium hover:bg-secondary"
-                >
-                  {copied ? <Check className="h-4 w-4 text-accent" /> : <Copy className="h-4 w-4" />}
-                  {copied ? "Copied" : "Copy link"}
-                </button>
-                <a
-                  href={liveUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-primary py-2.5 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
-                >
-                  <ExternalLink className="h-4 w-4" /> Visit site
-                </a>
-              </div>
+            </p>
+          </div>
+          <button
+            onClick={publish}
+            disabled={loading || !name.trim() || (!!slug && !!upToDate)}
+            title={slug && upToDate ? "Your live site is already up to date" : undefined}
+            className="flex w-full items-center justify-center gap-2 rounded-lg bg-primary py-3 font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {loading ? (
+              <Spinner className="h-4 w-4 animate-spin" />
+            ) : (
+              <Rocket className="h-4 w-4" />
             )}
+            {slug
+              ? upToDate
+                ? "Site is up to date"
+                : "Update live site"
+              : "Publish to Black Whole"}
+          </button>
+          {slug && (
+            <div className="flex gap-2">
+              <button
+                onClick={() => {
+                  navigator.clipboard.writeText(liveUrl);
+                  setCopied(true);
+                  setTimeout(() => setCopied(false), 1500);
+                }}
+                className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-border bg-card py-2.5 text-sm font-medium hover:bg-secondary"
+              >
+                {copied ? <Check className="h-4 w-4 text-accent" /> : <Copy className="h-4 w-4" />}
+                {copied ? "Copied" : "Copy link"}
+              </button>
+              <a
+                href={liveUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-primary py-2.5 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
+              >
+                <ExternalLink className="h-4 w-4" /> Visit site
+              </a>
+            </div>
+          )}
         </div>
       </DialogContent>
     </Dialog>

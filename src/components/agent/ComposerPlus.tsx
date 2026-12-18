@@ -213,6 +213,7 @@ export function ComposerPlusMenu({
       {open && typeof document !== "undefined" && createPortal(
         <div
           ref={menuRef}
+          data-composer-actions=""
           className="fixed z-[120] w-64 overflow-hidden border border-border bg-popover text-popover-foreground shadow-elevated"
           style={{ left: Math.max(8, position.left), bottom: position.bottom }}
         >

@@ -1,3 +1,4 @@
+import { fireEvent, render as mount } from "@testing-library/react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { collectActivity, type AnyPart } from "@/components/agent/activity";
@@ -9,6 +10,11 @@ function render(parts: AnyPart[], live = true) {
   return renderToStaticMarkup(
     <NormalRunTimeline parts={parts} activity={collectActivity(parts, live)} live={live} />,
   );
+}
+
+// File names have inline code styling. Assert the text read by users.
+function visibleText(markup: string) {
+  return new DOMParser().parseFromString(markup, "text/html").body.textContent ?? "";
 }
 
 describe("Normal Agent motion and recaps", () => {
@@ -29,7 +35,7 @@ describe("Normal Agent motion and recaps", () => {
     const b = write("two.ts");
     expect(render([a, a, b])).toContain("Writing 2 files");
     const updated = render([a, b, { ...a, state: "output-available", output: { ok: true } }]);
-    expect(updated).toContain("Writing two.ts");
+    expect(visibleText(updated)).toContain("Writing two.ts");
     expect(updated).toContain("1 file written");
     expect(updated).not.toContain("Writing 2 files");
   });
@@ -103,4 +109,78 @@ describe("Normal Agent motion and recaps", () => {
     expect(html).toContain("2 commands (1 failed)");
     expect(html).not.toContain("Checks passed");
   });
+});
+
+describe("Studio execution details", () => {
+  it("names the actual files edited and never renders a completion bar", () => {
+    const html = render([
+      {
+        type: "tool-apply_patch",
+        toolCallId: "edit",
+        input: { edits: [{ path: "src/menu.tsx", find: "private input" }] },
+        state: "output-available",
+        output: { applied: true, diffs: [{ path: "src/menu.tsx" }] },
+      },
+    ]);
+    expect(visibleText(html)).toContain("Changed src/menu.tsx");
+    expect(html).not.toContain("private input");
+    expect(html).not.toMatch(/progressbar|<progress|nr-track/);
+  });
+  it("keeps the current background action in one place", () => {
+    const html = render([
+      {
+        type: "data-timeline",
+        entries: ["→ Reading menu.tsx…", "✓ Read menu.tsx", "→ Editing menu.tsx…"],
+      },
+    ]);
+    expect(visibleText(html).match(/Editing menu.tsx/g)).toHaveLength(1);
+    expect(visibleText(html)).toContain("Read menu.tsx");
+    expect(visibleText(html)).not.toContain("Reading menu.tsx");
+  });
+  it("does not count a rejected patch or animate a historical failure", () => {
+    const html = render(
+      [
+        {
+          type: "tool-apply_patch",
+          toolCallId: "edit",
+          input: { edits: [{ path: "menu.tsx" }] },
+          state: "output-available",
+          output: { applied: false, errors: ["missing"] },
+        },
+      ],
+      false,
+    );
+    expect(html).toContain("apply patch failed");
+    expect(html).not.toMatch(/file written|ink-pulse|data-settle="true"/);
+  });
+});
+
+it("breathes once for a new server result and never replays the recovered log", () => {
+  const timeline = (entries: string[], live = true) => {
+    const parts = [{ type: "data-timeline", entries }];
+    return <NormalRunTimeline parts={parts} activity={collectActivity(parts, live)} live={live} />;
+  };
+  // jsdom has no layout. Give rendered marks a client rect as in a visible tab.
+  const rect = new DOMRect(0, 0, 15, 15);
+  const bounds = vi
+    .spyOn(SVGElement.prototype, "getClientRects")
+    .mockReturnValue(Object.assign([rect], { item: (i: number) => (i === 0 ? rect : null) }));
+  try {
+    const entries = ["✓ Read header.tsx", "→ Editing header.tsx…"];
+    const { container, rerender, unmount } = mount(timeline(entries));
+    const settling = () => container.querySelectorAll('[data-settle="true"]');
+    expect(container.querySelectorAll(".ink-pulse")).toHaveLength(1);
+    expect(settling()).toHaveLength(0);
+    const updated = [...entries, "✓ Changed header.tsx", "→ Running checks…"];
+    rerender(timeline(updated));
+    expect(settling()).toHaveLength(1);
+    fireEvent.animationEnd(settling()[0]);
+    rerender(timeline(updated));
+    expect(settling()).toHaveLength(0);
+    rerender(timeline(updated, false));
+    expect(container.querySelector(".ink-pulse")).toBeNull();
+    unmount();
+  } finally {
+    bounds.mockRestore();
+  }
 });

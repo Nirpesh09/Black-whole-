@@ -1,4 +1,4 @@
-import "@/components/workspace/umber.css";
+import "@/components/workspace/studio-workspace.css";
 import { setupChannel } from "@/components/workspace/workspace-connections";
 import { isOsBuild } from "@/lib/os-mode";
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
@@ -88,7 +88,7 @@ function ProjectSettingsPage() {
   );
 
   return (
-    <div className={`min-h-screen bg-[#0a0a0c] text-white ${isOsBuild(project?.prompt ?? "") ? "" : "um-workspace um-settings"}`}>
+    <div className={`min-h-screen bg-[#0a0a0c] text-white ${isOsBuild(project?.prompt ?? "") ? "" : "ink ink-settings"}`}>
       <header className="flex items-center gap-3 border-b border-white/10 px-4 py-3 sm:px-6">
         {provider ? <button type="button" onClick={() => {
           const channel = setupChannel(projectId);
