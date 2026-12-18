@@ -54,14 +54,15 @@ export async function issueEmailVerificationCode(
       .is("consumed_at", null);
   }
 
-  const { error } = await supabaseAdmin.from("email_verifications").insert({
-    user_id: userId,
+  const { saveVerificationCode } = await import("./email-verification-store.server");
+  await saveVerificationCode(supabaseAdmin as never, {
+    userId,
     email,
-    code_hash: sha256(`${salt}:${code}`),
-    code_salt: salt,
-    expires_at: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
-  } as never);
-  if (error) throw new Error(error.message);
+    code,
+    salt,
+    expiresAt: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
+    sha256,
+  });
 
   return sendVerificationCodeEmail(email, code);
 }
