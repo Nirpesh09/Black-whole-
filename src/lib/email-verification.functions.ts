@@ -253,11 +253,23 @@ export const resendEmailCode = createServerFn({ method: "POST" })
         .eq("id", row.user_id)
         .maybeSingle();
       if (prof?.email_verified_at) return { ok: true };
-      const { data: hits } = await supabaseAdmin.rpc("bw_rate_limit_hit", {
+      const { data: hits, error: hitsError } = await supabaseAdmin.rpc("bw_rate_limit_hit", {
         p_key: `ev-resend:${data.email}`,
         p_window_ms: 60 * 60_000,
       });
       if (typeof hits === "number" && hits > 3) return { ok: true };
+      if (hitsError) {
+        // Shared counter not installed on this database: count the codes
+        // already issued to this address in the last hour instead, so the
+        // per-address cap still holds.
+        const { tooManyRecentCodes } = await import("./email-verification-store.server");
+        const { count } = await supabaseAdmin
+          .from("email_verifications")
+          .select("id", { count: "exact", head: true })
+          .eq("email", data.email)
+          .gt("created_at", new Date(Date.now() - 60 * 60_000).toISOString());
+        if (tooManyRecentCodes(count)) return { ok: true };
+      }
       try {
         await issueEmailVerificationCode(data.email, row.user_id, { keepExisting: true });
       } catch (err) {

@@ -46,3 +46,10 @@ export async function saveVerificationCode(
   if (second.error) throw new Error(second.error.message);
   return { salted: false };
 }
+
+/** Per-address resend cap used when the shared counter is unavailable:
+ *  the sign-up code plus three resends an hour, then no more emails. */
+export const MAX_CODES_PER_HOUR = 4;
+export function tooManyRecentCodes(issuedInLastHour: number | null | undefined): boolean {
+  return (issuedInLastHour ?? 0) >= MAX_CODES_PER_HOUR;
+}

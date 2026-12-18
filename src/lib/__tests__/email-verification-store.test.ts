@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { saveVerificationCode, type CodeStoreDb } from "../email-verification-store.server";
+import { saveVerificationCode, tooManyRecentCodes, type CodeStoreDb } from "../email-verification-store.server";
 
 const sha256 = (v: string) => `h(${v})`;
 const input = { userId: "u1", email: "a@b.co", code: "123456", salt: "s", expiresAt: "x", sha256 };
@@ -46,5 +46,13 @@ describe("saving an email verification code", () => {
     const { db, rows } = fakeDb(true, "permission denied for table email_verifications");
     await expect(saveVerificationCode(db, input)).rejects.toThrow("permission denied");
     expect(rows).toEqual([]);
+  });
+});
+
+describe("resend cap without the shared counter", () => {
+  it("allows the sign-up code plus three resends an hour, then stops", () => {
+    expect(tooManyRecentCodes(null)).toBe(false);
+    expect(tooManyRecentCodes(3)).toBe(false);
+    expect(tooManyRecentCodes(4)).toBe(true);
   });
 });
