@@ -1,3 +1,6 @@
+import "@/components/workspace/umber.css";
+import { setupChannel } from "@/components/workspace/workspace-connections";
+import { isOsBuild } from "@/lib/os-mode";
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -29,7 +32,8 @@ import { HistoryPanel } from "@/components/workspace/HistoryPanel";
 import { CustomDomainPanel } from "@/components/workspace/CustomDomainPanel";
 
 export const Route = createFileRoute("/_authenticated/workspace/$projectId_/settings")({
-  validateSearch: ({ section }: Record<string, unknown>): { section?: SectionId } => ({
+  validateSearch: ({ section, provider }: Record<string, unknown>): { section?: SectionId; provider?: string } => ({
+    provider: provider === "render" ? "render" : INTEGRATIONS.find(i => i.id === provider)?.id,
     section: SECTIONS.find((item) => item.id === section)?.id,
   }),
   loader: async ({ params }) => {
@@ -69,7 +73,7 @@ const SECTIONS: { id: SectionId; label: string; icon: typeof Users }[] = [
 
 function ProjectSettingsPage() {
   const { projectId } = Route.useParams();
-  const { section = "general" } = Route.useSearch();
+  const { section = "general", provider } = Route.useSearch();
   const { project: initialProject } = Route.useLoaderData();
   const { data: project } = useQuery({
     queryKey: ["project", projectId],
@@ -84,15 +88,23 @@ function ProjectSettingsPage() {
   );
 
   return (
-    <div className="min-h-screen bg-[#0a0a0c] text-white">
+    <div className={`min-h-screen bg-[#0a0a0c] text-white ${isOsBuild(project?.prompt ?? "") ? "" : "um-workspace um-settings"}`}>
       <header className="flex items-center gap-3 border-b border-white/10 px-4 py-3 sm:px-6">
-        <Link
+        {provider ? <button type="button" onClick={() => {
+          const channel = setupChannel(projectId);
+          channel?.postMessage(provider);
+          channel?.close();
+          window.close();
+          window.setTimeout(() => window.location.assign("/workspace/" + encodeURIComponent(projectId)), 200);
+        }} className="flex items-center gap-1.5">
+          <ChevronLeft size={16} /> Return to agent
+        </button> : <Link
           to="/workspace/$projectId"
           params={{ projectId }}
           className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm text-zinc-400 hover:bg-white/5 hover:text-white"
         >
           <ChevronLeft className="h-4 w-4" /> Back to workspace
-        </Link>
+        </Link>}
         <h1 className="text-base font-semibold">Project settings</h1>
       </header>
       <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-6 sm:px-6 lg:flex-row">
@@ -131,7 +143,7 @@ function ProjectSettingsPage() {
             <p role="status" className="px-3 py-2 text-sm text-zinc-400">No settings match your search.</p>
           )}
         </nav>
-        <main className="min-w-0 flex-1">
+        <main key={section} className="min-w-0 flex-1">
           {section === "general" && project && (
             <GeneralSection key={projectId} project={project} canRename={isProjectOwner} />
           )}
@@ -370,7 +382,7 @@ function DatabaseSection({ projectId }: { projectId: string }) {
   const upsertConfigFn = useServerFn(upsertConfig);
   const qc = useQueryClient();
 
-  const [showSb, setShowSb] = useState(false);
+  const [showSb, setShowSb] = useState(Route.useSearch().provider === "supabase");
   const [sbUrl, setSbUrl] = useState("");
   const [sbAnon, setSbAnon] = useState("");
   const [sbService, setSbService] = useState("");
@@ -728,7 +740,10 @@ function IntegrationsSection() {
   const saveFn = useServerFn(saveIntegrationKey);
   const delFn = useServerFn(disconnectIntegration);
   const qc = useQueryClient();
-  const [connectFor, setConnectFor] = useState<IntegrationDef | null>(null);
+  const { provider } = Route.useSearch();
+  const [connectFor, setConnectFor] = useState<IntegrationDef | null>(() =>
+    INTEGRATIONS.find(i => i.id === provider && i.kind === "api_key") ?? null,
+  );
   const [key, setKey] = useState("");
   const [label, setLabel] = useState("");
   const [saving, setSaving] = useState(false);
@@ -941,7 +956,7 @@ function SecretsSection({ projectId }: { projectId: string }) {
   const addFn = useServerFn(addSecret);
   const delFn = useServerFn(deleteSecret);
   const qc = useQueryClient();
-  const [k, setK] = useState("");
+  const [k, setK] = useState(Route.useSearch().provider === "render" ? "RENDER_API_KEY" : "");
   const [v, setV] = useState("");
   const [showV, setShowV] = useState(false);
   const [saving, setSaving] = useState(false);

@@ -200,6 +200,8 @@ async function consumeRunStream(
 }
 
 export function useBackgroundChat(opts: {
+  beforeSend?: (draft: {text:string;files?:FileList}) => boolean | Promise<boolean>;
+  onAccepted?: () => void;
   projectId: string;
   /** Build the POST body for /api/agent-background from the message list. */
   getBody: (messages: UIMessage[]) => Record<string, unknown>;
@@ -247,6 +249,10 @@ export function useBackgroundChat(opts: {
   const pollTimer = useRef<number | null>(null);
   // Never-pause: consecutive immediate resumes for a server-"paused" run,
   // reset whenever the run record shows fresh progress.
+  const beforeSend = useRef(opts.beforeSend);
+  beforeSend.current = opts.beforeSend;
+  const onAccepted = useRef(opts.onAccepted);
+  onAccepted.current = opts.onAccepted;
   const getBodyRef = useRef(getBody);
   getBodyRef.current = getBody;
   // Last filesTouched snapshot seen by pollOnce, so a file written mid-run
@@ -361,6 +367,7 @@ export function useBackgroundChat(opts: {
   const finishRun = useCallback(
     async (finalStatus: string, serverError?: string | null, summary?: string | null) => {
       stopPolling();
+      runRef.current = null;
       setRun(null);
       clearProgressMessage();
       if (finalStatus === "failed") {
@@ -425,7 +432,8 @@ export function useBackgroundChat(opts: {
       return; // network blip; keep polling
     }
     const s = json.run;
-    if (!s) return;
+    // A late response must never reanimate an interrupted or replaced run.
+    if (!s || runRef.current?.runId !== r.runId) return;
     const timeline: string[] = Array.isArray(s.timeline) ? s.timeline : [];
     // The drain accumulates the model's real thinking on progress.reasoning.
     const progress = (s.progress ?? {}) as Record<string, unknown>;
@@ -477,12 +485,9 @@ export function useBackgroundChat(opts: {
 
   const startPolling = useCallback(
     (init: { runId: string; prompt: string; startedAt: number }) => {
-
-
-
-
-
-      setRun({ ...init, currentStep: "Starting…" });
+      const next = { ...init, currentStep: "Starting…" };
+      runRef.current = next;
+      setRun(next);
       renderProgress(["▶ Agent started — working in background"]);
       // A new run starts with an empty file set: reset the touched
       // snapshot so files this run re-writes still fire onFilesTouched.
@@ -549,6 +554,7 @@ export function useBackgroundChat(opts: {
         await consumeRunStream(res, (envelope) => {
           if (envelope.resumed) toast.info("The agent is already working — watching the live run.");
           startPolling({ runId: envelope.runId, prompt, startedAt: Date.now() });
+          if (!envelope.resumed) onAccepted.current?.();
         });
         return; // polling owns the UI from here
       } catch (e) {
@@ -587,6 +593,10 @@ export function useBackgroundChat(opts: {
         setQueued({ text, files, displayText });
         toast.info("Queued — it will send when this run finishes.");
         return;
+      }
+      if (beforeSend.current) {
+        const allowed = beforeSend.current({ text, files });
+        if (!(typeof allowed === "boolean" ? allowed : await allowed)) return;
       }
       setError(null);
 
@@ -627,6 +637,7 @@ export function useBackgroundChat(opts: {
 
   const stop = useCallback(async () => {
     const r = runRef.current;
+    runRef.current = null;
     stopPolling();
     setRun(null);
     clearProgressMessage();

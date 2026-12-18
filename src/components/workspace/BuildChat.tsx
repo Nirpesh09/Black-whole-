@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import "./normal-agent-motion.css";
+import { Ember } from "./Ember";
+import { useConnectionGate } from "./ConnectionGate";
+import { useQuietEffects } from "@/components/global/useQuietEffects";
 import { NormalRunTimeline, StartingRun } from "./NormalRunTimeline";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { useNavigate } from "@tanstack/react-router";
@@ -75,9 +78,6 @@ type AnyPart = any;
 
 export type BuiltSite = { html: string; files: { path: string; content: string }[] };
 
-function OrbitMark() {
-  return <span className="bw-orbit" aria-hidden="true"><i /></span>;
-}
 
 function Bubble({
   normalMotion,
@@ -85,6 +85,7 @@ function Bubble({
   streaming,
   onSend,
   onApprovePlan,
+  onDenyPlan,
   planDecisions,
   onOpenActivity,
   activityOpen,
@@ -103,6 +104,7 @@ function Bubble({
   rating?: 1 | -1;
   streaming: boolean;
   onSend: (text: string) => void;
+  onDenyPlan: (plan: AgentPlan, key?: string) => void;
   onApprovePlan: (plan: import("@/components/agent/PlanCard").AgentPlan, key?: string) => void;
   /** Decisions already recorded about plans in this project (approved/denied, keyed by plan key). A decided plan's inline card goes quiet — it shares its state with the approval pop-up above the prompt bar. */
   planDecisions?: Readonly<Record<string, PlanDecision>>;
@@ -202,10 +204,10 @@ function Bubble({
     typeof ownModelPart?.data?.label === "string" ? ownModelPart.data.label : null;
 
   return (
-    <div className="flex gap-2.5">
-      <div className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center">
+    <div className={normalMotion ? "um-reply" : "flex gap-2.5"}>
+      {!normalMotion && <div className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center">
         <BotAvatar type={botAvatarType} state={streaming ? "working" : "default"} size={24} />
-      </div>
+      </div>}
       <div className="min-w-0 flex-1 space-y-3">
         {/* What the agent understood, and its real reasoning stream — both
             honest, both streamed from the server, never fabricated. */}
@@ -232,16 +234,15 @@ function Bubble({
         {!normalMotion && !streaming && !awaiting && <BuildRunIntro parts={parts} />}
         {!normalMotion && !streaming && !awaiting && <SettledStepsSummary parts={parts} />}
         {/* Inline file diffs, rendered from the real streamed parts. */}
-        <InlineDiffs parts={parts} />
+        {(!normalMotion || !streaming) && <InlineDiffs parts={parts} />}
         {/* Real generated images, shown the moment they are ready. */}
-        <ImageArtifacts parts={parts} />
+        {(!normalMotion || !streaming) && <ImageArtifacts parts={parts} />}
         {/* The card-free flow: a breathing glowing live stream while the agent
             works, and ONE full summary message when it finishes. */}
         <AnimatePresence mode="wait" initial={false}>
         {streaming && normalMotion ? null : streaming ? (
           <motion.div
             key="live"
-            className={normalMotion ? "bw-work-panel" : undefined}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0, y: -5 }}
@@ -266,16 +267,15 @@ function Bubble({
               }}
               className="mb-1 flex w-full items-center gap-2 border border-border bg-background px-2.5 py-1.5 text-left text-[12.5px] font-semibold text-foreground transition-colors hover:bg-muted"
             >
-              {normalMotion ? <OrbitMark /> : cardOpen ? (
+              {cardOpen ? (
                 <ChevronUp className="h-3.5 w-3.5 shrink-0" />
               ) : (
                 <ChevronDown className="h-3.5 w-3.5 shrink-0" />
               )}
-              <span>{normalMotion ? "Agent activity" : cardOpen ? "Hide agent work" : "Show agent work"}</span>
+              <span>{cardOpen ? "Hide agent work" : "Show agent work"}</span>
               <span className="agent-live-chip" data-live="false">
                 {liveActivity.steps.length || liveActivity.timelineEntries.length} step{(liveActivity.steps.length || liveActivity.timelineEntries.length) === 1 ? "" : "s"}
               </span>
-              {normalMotion && <ChevronDown className="bw-work-chevron" aria-hidden="true" />}
             </button>
             <LiveRun parts={parts} streaming={streaming} startedAt={startedAt} timelineFallback reasoningShownElsewhere avatarType={botAvatarType} collapsed={!cardOpen} />
           </motion.div>
@@ -322,8 +322,15 @@ function Bubble({
         </AnimatePresence>
 
         {plans
-          .filter(({ plan }) => plan.awaiting_approval === true)
-          .map(({ key, plan }) => (
+          .filter(({ plan }) => (!streaming || !normalMotion) && plan.awaiting_approval === true)
+          .map(({ key, plan }) => normalMotion && !planDecisions?.[key] ? (
+            <div key={key} className="um-decision">
+              <PlanApprovalBar plan={plan} disabled={streaming}
+                onApprove={(approved) => onApprovePlan(approved,key)}
+                onDeny={(denied) => onDenyPlan(denied,key)}
+                onEdit={(current,change) => onSend(editMessage(current,change))} />
+            </div>
+          ) : (
             <PlanCard
               key={key}
               plan={plan}
@@ -336,7 +343,7 @@ function Bubble({
           ))}
 
         <AnimatePresence initial={false}>
-          {clarify && (
+          {clarify && (!streaming || !normalMotion) && (
             <motion.div
               key={clarify.key}
               initial={{ opacity: 0, y: 10 }}
@@ -388,7 +395,7 @@ export function BuildChat({
   onVerifiedEdit?: () => void;
   /** A file was just written mid-run: refresh the saved preview (no view change). */
   onFilesSaved?: () => void;
-  onActivityChange?: (activity: Activity) => void;
+  onActivityChange?: (activity: Activity, parts?: AnyPart[]) => void;
   isGame?: boolean;
   /** OS project: the run carries buildKind "os" so build-chat loads the OS spec. */
   isOs?: boolean;
@@ -396,6 +403,8 @@ export function BuildChat({
   previewErrors?: PreviewError[];
   onDismissPreviewErrors?: () => void;
 }) {
+  const normal = !isGame && !isOs;
+  const quiet = useQuietEffects();
   const [input, setInput] = useState("");
   const [attachments, setAttachments] = useState<File[]>([]);
   // Owner-only model picker: the selector renders only for the owner
@@ -422,6 +431,12 @@ export function BuildChat({
   const heroAvatar = useMemo(() => avatarForProject(projectId), [projectId]);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const restoreDraft = useCallback(({ text, files }: { text: string; files?: FileList }) => {
+    setInput(current => current ? text + "\n" + current : text);
+    if (files) setAttachments(current => [...Array.from(files), ...current]);
+    requestAnimationFrame(() => inputRef.current?.focus());
+  }, []);
+  const gate = useConnectionGate(normal ? projectId : "", restoreDraft);
   const seededRef = useRef(false);
   const resumedRef = useRef(false);
   const [runStart, setRunStart] = useState<number | undefined>(undefined);
@@ -505,6 +520,13 @@ export function BuildChat({
     clearQueuedPrompt,
   } = useBackgroundChat({
     projectId,
+    beforeSend: normal && modeRef.current === "build" ? gate.beforeSend : undefined,
+    onAccepted: normal ? () => {
+      setRunStart(Date.now());
+      if (!quiet && !document.hidden) {
+        try { navigator.vibrate?.([12, 32, 8]); } catch { /* Optional device feedback. */ }
+      }
+    } : undefined,
     getBody,
     // Mid-run preview refresh via the drain's progress.filesTouched (see
     // use-background-chat): the write_file scan effect below cannot fire
@@ -739,7 +761,7 @@ export function BuildChat({
   // (2026-12-06 Max live test: header "3 files" vs 4 in the panel).
   useEffect(() => {
     if (!isGame && !isOs && messages[messages.length - 1]?.role !== "assistant") {
-      activityChangeRef.current?.(collectActivity([], busy));
+      activityChangeRef.current?.({ ...collectActivity([], busy), running: busy }, []);
       return;
     }
     const latest = [...messages].reverse().find((m) => m.role === "assistant");
@@ -751,7 +773,8 @@ export function BuildChat({
         for (const f of collectFiles((m.parts ?? []) as AnyPart[])) byPath.set(f.path, f);
       }
       activity.files = [...byPath.values()];
-      activityChangeRef.current?.(activity);
+      if (!isGame && !isOs) activity.running = busy;
+      activityChangeRef.current?.(activity, latest.parts as AnyPart[]);
     }
   }, [messages, busy, isGame, isOs]);
 
@@ -897,7 +920,8 @@ export function BuildChat({
 
   return (
     <>
-      <MotionConfig reducedMotion={!isGame && !isOs ? "user" : undefined}>
+      <MotionConfig reducedMotion={normal ? (quiet ? "always" : "user") : undefined}>
+      {normal && gate.dialog}
       <div data-normal-motion={!isGame && !isOs ? "" : undefined} className={`${isGame ? "contents" : "normal-agent-pane flex min-h-0 flex-1 flex-col"}`}>
       {/* Section-level Fable control — always visible in the workspace
           header for Ultra/staff, never in the prompt bar. Game projects
@@ -941,7 +965,15 @@ export function BuildChat({
           </div>
         )}
 
-        {historyLoaded && messages.length === 0 && (
+        {normal && historyLoaded && messages.length === 0 && !busy && !initialPrompt && (
+          <div className="um-intro">
+            <Ember />
+            <h2>{templateId ? WEBSITE_TEMPLATES.find(x=>x.id===templateId)?.name ?? "Your template" : <>What shall we <em>build?</em></>}</h2>
+            <p>{templateId ? "Describe the changes you’d like to make." : "Start with an idea, or pick a place to begin."}</p>
+            <div>{[["Landing page","Build a responsive landing page for "],["Dashboard","Create an interactive dashboard for "],["Review code","Review my project and suggest improvements to "]].map(([label,prompt])=><button type="button" key={label} onClick={()=>{setInput(prompt);inputRef.current?.focus()}}>{label}</button>)}</div>
+          </div>
+        )}
+        {!normal && historyLoaded && messages.length === 0 && (
           <div className="mx-auto mt-10 max-w-md text-center">
             {isGame ? (
               <>
@@ -1023,6 +1055,7 @@ export function BuildChat({
               setRunStart(Date.now());
               void sendMessage({ text });
             }}
+            onDenyPlan={handleDenyPlan}
             onApprovePlan={(plan, key) => handleApprovePlan(plan, key)}
             planDecisions={planDecisions}
             onOpenActivity={(a, p) => onOpenActivity?.(a, p)}
@@ -1033,7 +1066,7 @@ export function BuildChat({
             rating={ratings[m.id]}
             // Only the latest run gets a "Worked for …" duration — older
             // messages keep no stale timer.
-            startedAt={m.id === messages[messages.length - 1]?.id ? runStart : undefined}
+            startedAt={m.id === messages[messages.length - 1]?.id ? activeRun?.startedAt ?? runStart : undefined}
             isLatest={m.id === messages[messages.length - 1]?.id}
             onStop={busy ? stop : undefined}
           />
@@ -1069,12 +1102,12 @@ export function BuildChat({
         )}
       </div>
 
-      <div className="relative shrink-0 border-t border-border bg-card px-3 pb-3 pt-2 text-foreground">
+      <div className="um-compose relative shrink-0 border-t border-border bg-card px-3 pb-3 pt-2 text-foreground">
         {/* Status rail — fixed height, so the prompt bar never moves as the
             agent starts, stops, or suggests something. */}
         <div className="mb-1 flex h-7 min-w-0 items-center justify-between gap-2">
-          <LiveStatusLine parts={liveParts} busy={busy} />
-          {!busy && followUps.length > 0 && (
+          {!normal && <LiveStatusLine parts={liveParts} busy={busy} />}
+          {!busy && (!normal || messages.length > 0) && followUps.length > 0 && (
             <div className="min-w-0 flex-1 overflow-x-auto whitespace-nowrap text-right [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               <FollowUpChips
                 items={followUps}
@@ -1089,7 +1122,7 @@ export function BuildChat({
         </div>
         {/* The task card floats above the composer instead of sitting in its
             flow — expanding it can no longer push the prompt bar around. */}
-        {showTasks && !showPlanPopup && (
+        {!normal && showTasks && !showPlanPopup && (
           <div className="pointer-events-none absolute inset-x-3 bottom-full z-20 mb-1 flex max-h-[45vh] flex-col overflow-y-auto">
             <div className="pointer-events-auto bg-card">
               <FloatingTasksCard tasks={latestTasks} busy={busy} projectId={projectId} />
@@ -1102,7 +1135,7 @@ export function BuildChat({
             ends it cleanly with no run, Review shows the full plan, Edit
             revises it before approving. The task card yields this slot
             while the pop-up is up: the decision outranks the task list. */}
-        {showPlanPopup && pendingPlan && (
+        {!normal && showPlanPopup && pendingPlan && (
           <div className="pointer-events-none absolute inset-x-3 bottom-full z-20 mb-1 flex max-h-[45vh] flex-col overflow-y-auto">
             <div className="pointer-events-auto">
               <PlanApprovalBar
@@ -1158,6 +1191,7 @@ export function BuildChat({
             </div>
           )}
         <RectanglePromptBar
+          className={normal ? "um-prompt" : undefined}
           value={input}
           onChange={setInput}
           onSubmit={() => submit()}
@@ -1186,7 +1220,7 @@ export function BuildChat({
             />
           }
           urlHighlight={<UrlHighlightOverlay value={input} />}
-          tabAcceptText={!busy && !input.trim() ? followUps[0] ?? null : null}
+          tabAcceptText={!busy && (!normal || messages.length > 0) && !input.trim() ? followUps[0] ?? null : null}
           onTabAccept={() => {
             if (followUps[0]) setInput(followUps[0]);
           }}

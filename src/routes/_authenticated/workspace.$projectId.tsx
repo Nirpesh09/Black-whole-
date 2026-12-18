@@ -18,6 +18,7 @@ import {
   Minimize2,
   MessageSquare,
   RotateCcw,
+  Columns2,
   ListChecks,
   Users,
   Download,
@@ -48,6 +49,8 @@ import { HistoryPanel } from "@/components/workspace/HistoryPanel";
 import { GithubDialog } from "@/components/github/GithubDialog";
 import { ToolsPanel } from "@/components/workspace/ToolsPanel";
 import { ConsolePanel } from "@/components/agent/run/ConsolePanel";
+import "@/components/workspace/umber.css";
+import { Ember } from "@/components/workspace/Ember";
 import { AgentCore } from "@/components/agent/AgentCore";
 import { BusyCanvas } from "@/components/agent/run/BusyCanvas";
 import type { Activity } from "@/components/agent/activity";
@@ -236,13 +239,21 @@ function Workspace() {
     (file) => file.path.replace(/^\/+/, "") === "index.html" && file.content.trim(),
   );
   const canRenderPreview = Boolean(html || (nativeDraftHasHome && previewUrl));
-  const canRenderCode = Boolean(html || nativeDraftFiles.length);
+  const canRenderCode = Boolean(html || codeFiles.length || nativeDraftFiles.length);
   const waitingForNativePreview = nativeDraftHasHome && !previewUrl;
 
   // OS Builder: the project is an OS build when its stored prompt carries
   // the OS marker (the dashboard prepends it). The frame kind comes from
   // the prompt, and the toolbar toggle can override how it is shown.
   const isOs = isOsBuild(projectQ.data?.prompt ?? "");
+  const studioRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (isOs || isGame) return;
+    const pause = () => studioRef.current?.toggleAttribute("data-paused", document.hidden);
+    pause();
+    document.addEventListener("visibilitychange", pause);
+    return () => document.removeEventListener("visibilitychange", pause);
+  }, [isOs, isGame]);
   const detectedOsKind = detectOsKind(projectQ.data?.prompt ?? "") ?? "windows";
   const [frameKind, setFrameKind] = useState<OsKind | null>(null);
   const osKind: OsKind = frameKind ?? detectedOsKind;
@@ -417,10 +428,11 @@ function Workspace() {
 
   return (
     <div
-      className={`agent-black workspace-root relative flex h-[100dvh] flex-col overflow-hidden bg-background`}
+      ref={studioRef}
+      data-busy={busy}
+      className={`${isOs ? "agent-black workspace-root" : "um-workspace um-shell"} relative flex h-[100dvh] flex-col overflow-hidden bg-background`}
     >
-      <div aria-hidden className="fx-aurora" />
-      <LiveClock />
+      {isOs && <><div aria-hidden className="fx-aurora" /><LiveClock /></>}
       {/* Top bar — wraps to a second row on phones instead of squeezing
           every control into one line and clipping the ends off-screen. */}
       <header className="relative z-[70] flex min-h-14 shrink-0 flex-wrap items-center justify-between gap-y-1 border-b border-border bg-card px-3 py-1.5 sm:px-4 md:flex-nowrap md:py-0">
@@ -444,7 +456,7 @@ function Workspace() {
             </>
           ) : (
             <>
-              <Link to="/" className="shrink-0">
+              <Link to={isOs ? "/" : "/dashboard"} aria-label={isOs ? "Home" : "Dashboard"} className="shrink-0">
                 <WarpWordmark size={28} />
               </Link>
               <span className="hidden text-muted-foreground sm:inline">/</span>
@@ -455,8 +467,27 @@ function Workspace() {
             </>
           )}
         </div>
-        <div className="flex min-w-0 shrink items-center gap-1.5 overflow-x-auto no-scrollbar sm:gap-2">
-          <div className="hidden items-center rounded-md border border-border bg-secondary p-0.5 md:flex">
+        {!isOs && (
+          <nav className="um-layout" aria-label="Workspace layout">
+            {([
+              ["chat", MessageSquare, "Chat"],
+              ["split", Columns2, "Split"],
+              ["preview", Eye, "Preview"],
+            ] as const).map(([value, Icon, label]) => (
+              <button key={value} type="button" aria-pressed={focusMode === value}
+                onClick={() => {
+                  setFocusMode(value);
+                  setPreviewFull(false);
+                  if (value === "preview") setView("preview");
+                  setMobilePane(value === "preview" ? "preview" : "chat");
+                }}>
+                <Icon size={15} />{label}
+              </button>
+            ))}
+          </nav>
+        )}
+        <div className={`${isOs ? "" : "um-actions"} flex min-w-0 shrink items-center gap-1.5 overflow-x-auto no-scrollbar sm:gap-2`}>
+          {isOs && <div className="hidden items-center rounded-md border border-border bg-secondary p-0.5 md:flex">
             <Button
               type="button"
               variant="ghost"
@@ -499,8 +530,8 @@ function Workspace() {
             >
               <RotateCcw className="h-3.5 w-3.5" />
             </Button>
-          </div>
-          {busy && (
+          </div>}
+          {isOs && busy && (
             <span className="mr-1 hidden items-center gap-2 rounded-full border border-primary/30 bg-primary/10 px-3 py-1.5 text-xs font-mono font-medium text-primary xl:flex">
               <span
                 className="h-1.5 w-1.5 rounded-full"
@@ -547,7 +578,7 @@ function Workspace() {
               {projectQ.data?.github_repo ? "Synced" : "GitHub"}
             </span>
           </Button>
-          <Button type="button" size="sm" onClick={() => setPublishOpen(true)} disabled={!html}>
+          <Button type="button" size="sm" aria-label="Publish" title={html ? "Publish" : "Build a preview to publish"} className={isOs ? undefined : "um-primary"} onClick={() => setPublishOpen(true)} disabled={!html}>
             <Rocket className="h-4 w-4" /> <span className="hidden lg:inline">Publish</span>
           </Button>
           <ToolsPanel
@@ -574,13 +605,14 @@ function Workspace() {
 
         {/* Chat panel */}
         <section
-          className={`w-full min-w-0 flex-col border-r border-border bg-[#0b0e10] pb-14 transition-[width] duration-200 ease-out md:pb-0 ${
+          className={`um-chat w-full min-w-0 flex-col border-r border-border bg-[#0b0e10] pb-14 transition-[width] duration-200 ease-out md:pb-0 ${
             focusMode === "preview" ? "hidden" : "md:flex"
           } ${
             focusMode === "chat" ? "md:w-full" : split ? "md:w-[380px] md:shrink-0" : "md:w-full"
           } ${mobilePane === "chat" ? "flex" : "hidden"}`}
         >
           <BuildChat
+            key={projectId}
             projectId={projectId}
             initialPrompt={seedPrompt}
             templateId={templateId}
@@ -590,7 +622,10 @@ function Workspace() {
             onBusyChange={onBusyChange}
             onVerifiedEdit={onVerifiedEdit}
             onFilesSaved={onFilesSaved}
-            onActivityChange={setActivity}
+            onActivityChange={(next, parts) => {
+              setActivity(next);
+              if (!isOs) setActivityParts(parts ?? []);
+            }}
             previewErrors={previewErrors}
             onDismissPreviewErrors={dismissPreviewErrors}
             isOs={isOs}
@@ -606,8 +641,8 @@ function Workspace() {
 
         {/* Preview / Code panel */}
         <section
-          className={`relative min-w-0 flex-col bg-transparent pb-14 md:pb-0 ${
-            busy && !previewFull ? "fx-live-border" : ""
+          className={`${isOs ? "" : "um-stage"} relative min-w-0 flex-col bg-transparent pb-14 md:pb-0 ${
+            isOs && busy && !previewFull ? "fx-live-border" : ""
           } ${
             previewFull
               ? "fixed inset-0 z-[75] flex w-full"
@@ -622,7 +657,7 @@ function Workspace() {
                 } ${mobilePane === "preview" ? "flex" : "hidden"}`
           }`}
         >
-          <div className="fx-toolbar flex h-12 shrink-0 items-center justify-between px-3 sm:px-5">
+          <div className={`${isOs ? "fx-toolbar" : "um-toolbar"} flex h-12 shrink-0 items-center justify-between px-3 sm:px-5`}>
             <div className="flex h-full min-w-0 items-center gap-4 overflow-x-auto sm:gap-6">
               <button
                 aria-selected={view === "preview"}
@@ -638,7 +673,7 @@ function Workspace() {
               >
                 <Code2 className="h-3.5 w-3.5" /> Code
               </button>
-              {activity && (
+              {(activity || !isOs) && (
                 <button
                   aria-selected={view === "activity"}
                   onClick={() => setView("activity")}
@@ -651,9 +686,8 @@ function Workspace() {
             <div className="flex items-center gap-2">
               {html && view === "preview" && (
                 <div className="hidden lg:flex items-center gap-1.5 rounded-md border border-white/10 bg-black/40 px-2.5 py-1 font-mono text-[11px] text-muted-foreground shadow-inner">
-                  <span className="text-emerald-400 text-xs">🔒</span>
                   <span className="text-foreground/80 truncate max-w-[200px]">
-                    {projectQ.data?.slug ? `${projectQ.data.slug}.blackwhole.online` : `localhost:3000`}
+                    {projectQ.data?.published && projectQ.data.slug ? `${projectQ.data.slug}.blackwhole.online` : "Draft preview"}
                   </span>
                 </div>
               )}
@@ -711,7 +745,7 @@ function Workspace() {
                   <span className="hidden md:inline">Download</span>
                 </Button>
               )}
-              {html && (
+              {html && (isOs || view === "preview") && (
                 <Button
                   type="button"
                   variant={xrayOn ? "default" : "outline"}
@@ -766,13 +800,14 @@ function Workspace() {
             {view === "activity" && activity && (
               <ConsolePanel
                 activity={activity}
+                workspace={!isOs}
                 parts={activityParts}
                 onClose={() => setView("preview")}
               />
             )}
             {view === "activity" && !activity && (
               <div className="flex h-full flex-col items-center justify-center gap-2 px-6 text-center">
-                <AgentCore state="idle" size={88} />
+                {isOs ? <AgentCore state="idle" size={88} /> : <Ember />}
                 <p className="font-display text-sm font-semibold text-foreground">
                   Mission Control is standing by
                 </p>
@@ -785,7 +820,7 @@ function Workspace() {
             {((view === "preview" && !canRenderPreview) ||
               (view === "code" && !canRenderCode)) && !busy && (
               <div className="flex h-full flex-col items-center justify-center gap-3 text-center text-muted-foreground">
-                <AgentCore state="idle" size={72} />
+                {isOs ? <AgentCore state="idle" size={72} /> : <Ember />}
                 <p className="text-sm">
                   {view === "preview" && waitingForNativePreview
                     ? "Preparing your private draft preview…"
@@ -795,7 +830,13 @@ function Workspace() {
             )}
             {busy &&
               ((view === "preview" && !canRenderPreview) ||
-                (view === "code" && !canRenderCode)) && <BusyCanvas activity={activity} />}
+                (view === "code" && !canRenderCode)) && (isOs ? <BusyCanvas activity={activity} /> : (
+                  <div className="um-wait">
+                    <Ember active={focusMode === "preview" || mobilePane === "preview"} />
+                    <span>{view === "code" ? "Waiting for saved files" : "Waiting for a verified preview"}</span>
+                    <button onClick={() => { setFocusMode("chat"); setMobilePane("chat"); }}>View agent activity</button>
+                  </div>
+                ))}
             {canRenderPreview && view === "preview" && isOs && (
               <div className="flex h-full w-full items-stretch justify-center overflow-auto bg-secondary/40 p-4 sm:p-6">
                 <OsDeviceFrame
@@ -853,7 +894,7 @@ function Workspace() {
               </div>
             )}
             {canRenderCode && view === "code" && (
-              <div className="flex h-full min-h-0">
+              <div className={`${isOs ? "" : "um-code"} flex h-full min-h-0`}>
                 <div className="w-48 shrink-0 overflow-y-auto border-r border-border bg-card p-2 workspace-scroll">
                   <p className="px-2 pb-1 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
                     Files
@@ -862,6 +903,8 @@ function Workspace() {
                     (f, i) => (
                       <button
                         key={f.path + i}
+                        title={f.path}
+                        aria-pressed={i === activeCode}
                         onClick={() => setActiveCode(i)}
                         className={`flex w-full items-center gap-1.5 truncate rounded-md px-2 py-1.5 text-left text-xs transition-colors ${
                           i === activeCode
@@ -889,7 +932,7 @@ function Workspace() {
         </section>
 
         {/* Mobile pane switch */}
-        <div className="fixed inset-x-0 bottom-0 z-[60] grid h-14 grid-cols-4 border-t border-border bg-card px-1 pb-[env(safe-area-inset-bottom)] md:hidden">
+        <div className={`${isOs ? "" : "um-mobile"} fixed inset-x-0 bottom-0 z-[60] grid h-14 grid-cols-4 border-t border-border bg-card px-1 pb-[env(safe-area-inset-bottom)] md:hidden`}>
           {[
             {
               label: "Chat",
@@ -914,9 +957,11 @@ function Workspace() {
             return (
               <button
                 key={item.label}
+                aria-pressed={active}
                 type="button"
                 onClick={() => {
                   setMobilePane(item.pane);
+                  if (!isOs) { setPreviewFull(false); setFocusMode(item.pane); }
                   if (item.pane === "preview") setView(item.target);
                 }}
                 className={`flex min-w-0 flex-col items-center justify-center gap-0.5 text-[10px] font-medium ${active ? "text-primary" : "text-muted-foreground"}`}

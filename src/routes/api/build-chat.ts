@@ -1198,6 +1198,22 @@ export const Route = createFileRoute("/api/build-chat")({
         // injected into the system prompt so the agent knows its real tools.
         const { getConnectionSnapshot } = await import("@/lib/agent-connections.server");
         const connections = await getConnectionSnapshot(uid).catch(() => null);
+        // Workspace setup stores database and hosting settings on this project.
+        // Keep their values out of the model context and check the owner-scoped
+        // records ourselves, even if a browser reports a successful connection.
+        const projectSetup: string[] = [];
+        if (canBuild && !isGameProject && body.buildKind !== "os" && !isOsBuild(project.prompt ?? "") &&
+            /\b(supabase|render|database)\b/i.test(lastUserText)) {
+          const [keys, urls] = await Promise.all([
+            supabase.from("project_secrets").select("key").eq("project_id", pid)
+              .in("key", ["SUPABASE_ANON_KEY", "RENDER_API_KEY"]),
+            supabase.from("project_configs").select("key").eq("project_id", pid)
+              .eq("key", "SUPABASE_URL").neq("value", ""),
+          ]);
+          const saved = new Set(keys.data?.map(row => row.key));
+          if (urls.data?.length && saved.has("SUPABASE_ANON_KEY")) projectSetup.push("Supabase URL and anon key");
+          if (saved.has("RENDER_API_KEY")) projectSetup.push("Render API key");
+        }
         const extraConnected = Object.entries(connections?.integrations ?? {})
           .filter(([, v]) => v)
           .map(([k]) => k)
@@ -1350,6 +1366,10 @@ export const Route = createFileRoute("/api/build-chat")({
             existingFiles.length ? existingFiles.map((f) => f.path).join(", ") : "(none yet)"
           }.`,
           ...(connections ? [connRule] : []),
+          ...(projectSetup.length ? [
+            "Project settings already configured: " + projectSetup.join(", ") +
+            ". Do not ask to reconnect these. This confirms saved configuration only, not service access. Never expose credentials or claim deployment without an approved operation and its result.",
+          ] : []),
           ...(armedSkills.length ? [``, skillPromptBlock(armedSkills)] : []),
           ``,
           permanentSeoRule,

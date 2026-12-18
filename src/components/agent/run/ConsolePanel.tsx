@@ -125,10 +125,12 @@ function PhaseSection({ phase, label, steps, running }: { phase: AgentPhase; lab
 }
 
 export function ConsolePanel({
+  workspace = false,
   activity,
   parts,
   onClose,
 }: {
+  workspace?: boolean;
   activity: Activity;
   parts?: AnyParts;
   onClose?: () => void;
@@ -141,14 +143,19 @@ export function ConsolePanel({
   // activity.steps is empty for the whole run. Count those stages too, or
   // Mission Control shows "0/0 steps — No steps yet" for a 126-stage run
   // (2026-12-05 Max live test).
-  const { done: doneCount, total: totalSteps } = activityStepTotals(activity);
+  const totals = activityStepTotals(activity);
+  const totalSteps = totals.total;
+  // A background line can mark a start, retry or failure. Only ticks confirm completion.
+  const doneCount = workspace
+    ? totals.done - activity.timelineEntries.filter((line) => !/^✓/.test(line)).length
+    : totals.done;
   const pct = totalSteps ? Math.round((doneCount / totalSteps) * 100) : 0;
   // A verification error the agent fixed and re-verified clean is a
   // resolved issue, not an open one (2026-12-06 Max live test: one stale
   // verify-audit error step kept a clean run at "Finished with issues",
   // 35/36). Only errors no later re-run has cleared count here.
   const anyError = hasUnresolvedErrors(activity.steps);
-  const accent = activity.phase ? PHASE_ACCENT[activity.phase.phase] : PHASE_ACCENT.build;
+  const accent = workspace ? "var(--primary)" : activity.phase ? PHASE_ACCENT[activity.phase.phase] : PHASE_ACCENT.build;
 
   const orderedPhases: AgentPhase[] = ["understand", "plan", "research", "build", "command", "verify", "debug"];
 
@@ -162,10 +169,10 @@ export function ConsolePanel({
             <p className="text-[13px] font-semibold text-slate-900">Mission Control</p>
             <p className={`text-[11px] ${activity.running ? "text-indigo-600" : INK.meta}`}>
               {activity.running
-                ? activity.phase?.note ?? PHASE_LABEL[activity.phase?.phase ?? "build"]
+                ? activity.phase?.note ?? (workspace ? "Working" : PHASE_LABEL[activity.phase?.phase ?? "build"])
                 : anyError
                   ? "Finished with issues"
-                  : `Completed${activity.seconds ? ` in ${activity.seconds}s` : ""}`}
+                  : workspace ? "Activity log" : `Completed${activity.seconds ? ` in ${activity.seconds}s` : ""}`}
             </p>
           </div>
           {onClose && (
@@ -195,9 +202,9 @@ export function ConsolePanel({
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-3 py-3">
         {/* Connector suggestion — appears only when this run needs a
             service the user has not connected yet. */}
-        <ConnectorSuggestionCard parts={parts ?? []} />
+        {!workspace && <ConnectorSuggestionCard parts={parts ?? []} />}
         {groups.length === 0 && activity.timelineEntries.length === 0 && (
-          <p className="px-2 py-8 text-center text-[12px] text-slate-400">No steps yet — the agent is just starting.</p>
+          <p className="px-2 py-8 text-center text-[12px] text-slate-400">{workspace && !activity.running ? "No steps recorded." : "No steps yet — the agent is just starting."}</p>
         )}
         {/* Background-run stages: the run's real timeline lines, shown when
             no tool steps exist yet (otherwise the panel would read "No steps

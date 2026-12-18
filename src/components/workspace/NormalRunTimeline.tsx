@@ -27,6 +27,7 @@ import {
 } from "lucide-react";
 import type { Activity, AnyPart } from "@/components/agent/activity";
 import { asText } from "@/components/agent/activity";
+import { Ember } from "./Ember";
 import { BuildRunIntro } from "./BuildRun";
 import { PHASE_LABEL } from "@/lib/agent-phase";
 import { summaryFromParts, type RunSummary } from "@/lib/agent-run-summary";
@@ -483,7 +484,7 @@ function TimelineRow({ row, duration }: { row: Row; duration?: number }) {
           className={`grid transition-[grid-template-rows] duration-200 motion-reduce:transition-none ${expanded ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`}
         >
           <div className="min-h-0 overflow-hidden">
-            <div className="relative mb-1 ml-5 rounded-md border border-border bg-muted/35 p-2">
+            <div className="relative mb-1 ml-6 border-l border-border p-2">
               {row.kind === "tool" && (
                 <button
                   type="button"
@@ -515,24 +516,9 @@ function count(n: number, noun: string) {
 }
 
 function Signal({ kind }: { kind: keyof typeof marks }) {
+  if (kind !== "issue" && kind !== "report") return <Ember active />;
   const Icon = marks[kind];
-  return (
-    <span className="nr-signal" aria-hidden="true">
-      <svg viewBox="0 0 44 44" className="nr-rings" fill="none" stroke="currentColor">
-        <circle cx="22" cy="22" r="19" opacity=".25" />
-        <circle
-          cx="22"
-          cy="22"
-          r="19"
-          strokeDasharray="24 16 2 77.38"
-          strokeWidth="2"
-          strokeLinecap="round"
-        />
-        <circle cx="41" cy="22" r="2.5" fill="currentColor" stroke="none" />
-      </svg>
-      <Icon key={kind} size={18} strokeWidth={1.8} />
-    </span>
-  );
+  return <span className="nr-signal" aria-hidden="true"><Icon size={18} /></span>;
 }
 
 function Clock({ start, heartbeat }: { start?: number; heartbeat?: number }) {
@@ -588,7 +574,7 @@ function currentTitle(row: Row | undefined, kind: keyof typeof marks, active: Ro
 }
 
 /** A checkpoint changes only when a recorded result arrives. */
-function checkpoint(rows: Row[]) {
+function checkpoint(rows: Row[], visible: Row[]) {
   const completed = rows.filter((r) => r.status === "done");
   const latest = rows.filter((r) => r.status === "error" || r.status === "done").at(-1);
   if (!latest) return null;
@@ -605,6 +591,7 @@ function checkpoint(rows: Row[]) {
       : writes.size && ["files", "write"].includes(motionKind(latest))
         ? `${count(writes.size, "file")} written`
         : latest.label + (latest.paths?.length === 1 ? ` · ${latest.paths[0]}` : "");
+  if (text === latest.label && visible.includes(latest)) return null;
   return (
     <p key={latest.id + text} className="nr-milestone" role="status" data-state={latest.status}>
       <Icon size={14} />
@@ -792,7 +779,7 @@ export function NormalRunTimeline({
       )}
       {(rows.length > 0 || live || summary) && (
         <section className="nr-run" data-live={live} data-kind={kind} aria-label="Agent execution">
-          <span className="sr-only" role="status" aria-atomic="true">
+          <span className="sr-only" role={live ? "status" : undefined} aria-atomic="true">
             {headline}
           </span>
           <div className="nr-head">
@@ -848,7 +835,7 @@ export function NormalRunTimeline({
             </div>
           )}
           {live ? (
-            checkpoint(events)
+            checkpoint(events, open ? timeline : [])
           ) : (
             <Report summary={summary} rows={events} activity={activity} />
           )}
