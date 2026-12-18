@@ -1,13 +1,11 @@
-import { useState as useReactState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { useState as useReactState, useRef } from "react";
 import { Globe, ExternalLink, Hand, Play } from "lucide-react";
 import { Spinner } from "@/components/ui/spinner";
 import { AdStrip } from "@/components/ads/AdStrip";
 import { Button } from "@/components/ui/button";
-import { safeHref, safeHttpUrl, safeImageSrc } from "@/lib/html-sanitize";
-import {
-  takeBrowserControl,
-  releaseBrowserControl,
-} from "@/lib/superagent-browser.functions";
+import { safeHref, safeImageSrc } from "@/lib/html-sanitize";
+import { startBrowserComputer, controlBrowserComputer } from "@/lib/superagent-browser.functions";
 
 export type BrowsedPage = {
   url: string;
@@ -33,37 +31,36 @@ export type BrowsedPage = {
  * Nothing here is mocked; a row only appears for a page the agent really loaded.
  */
 export function LiveBrowser({ pages }: { pages: BrowsedPage[] }) {
-  const current = pages[pages.length - 1];
+  const start = useServerFn(startBrowserComputer);
+  const control = useServerFn(controlBrowserComputer);
+  const [session, setSession] = useReactState<Awaited<ReturnType<typeof start>>>();
+  const [error, setError] = useReactState("");
   const [view, setView] = useReactState<"live" | "shots">("live");
-  const [takeover, setTakeover] = useReactState(false);
-  const [takeoverBusy, setTakeoverBusy] = useReactState(false);
-
-  // All three URLs come from pages the agent visited, so they are
-  // attacker-influenced: the live-view URL must be an absolute http(s) URL
-  // (the HyperBrowser session URL), the page link must be a safe href, and
-  // the screenshot must be an https/data:image source. Anything else renders
-  // as plain text or not at all instead of becoming a live frame or link.
-  const liveUrl = safeHttpUrl(current?.liveUrl ?? null);
+  const [takeoverBusy, setBusy] = useReactState(false);
+  const frame = useRef<HTMLIFrameElement>(null);
+  const current =
+    pages[pages.length - 1] ?? (session ? ({ url: "Cloud browser" } as BrowsedPage) : undefined);
+  const takeover = session?.takeover;
+  const liveUrl = session?.liveUrl;
   const pageHref = safeHref(current?.url ?? null);
   const screenshotSrc = safeImageSrc(current?.screenshot ?? null);
 
-  async function onTakeControl() {
-    setTakeoverBusy(true);
+  async function change(action: "start" | "take" | "release" | "stop") {
+    setBusy(true);
+    setError("");
     try {
-      await takeBrowserControl({});
-      setTakeover(true);
+      if (action === "start") {
+        setSession(await start());
+        setView("live");
+      } else if (session) {
+        const { takeover } = await control({ data: { sessionId: session.sessionId, action } });
+        setSession(action === "stop" ? undefined : { ...session, takeover });
+        if (takeover) requestAnimationFrame(() => frame.current?.focus());
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Computer unavailable. Reconnect and retry.");
     } finally {
-      setTakeoverBusy(false);
-    }
-  }
-
-  async function onReleaseControl() {
-    setTakeoverBusy(true);
-    try {
-      await releaseBrowserControl({});
-      setTakeover(false);
-    } finally {
-      setTakeoverBusy(false);
+      setBusy(false);
     }
   }
 
@@ -94,11 +91,28 @@ export function LiveBrowser({ pages }: { pages: BrowsedPage[] }) {
         </span>
       </div>
 
+      <div className="flex items-center flex-wrap gap-2 border-b border-border px-3 py-2">
+        <Button size="sm" variant="outline" disabled={takeoverBusy} onClick={() => change("start")}>
+          {takeoverBusy ? "Connecting…" : session ? "Reconnect" : "Start or join computer"}
+        </Button>
+        {session && (
+          <Button size="sm" variant="ghost" disabled={takeoverBusy} onClick={() => change("stop")}>
+            End session
+          </Button>
+        )}
+        <span className="text-xs text-muted-foreground">HyperBrowser · up to 30 min</span>
+      </div>
+      {error && (
+        <p role="alert" className="p-3 text-sm text-destructive">
+          {error}
+        </p>
+      )}
       {!current ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center">
           <Globe className="h-8 w-8 text-muted-foreground/50" />
           <p className="text-sm text-muted-foreground">
-            When Superagent opens a page, you will see exactly what it sees here.
+            Join the browser, then take control to type or complete a human check. Release it when
+            you’re done.
           </p>
         </div>
       ) : (
@@ -131,22 +145,20 @@ export function LiveBrowser({ pages }: { pages: BrowsedPage[] }) {
                       variant="outline"
                       className="ml-auto h-7 text-xs"
                       disabled={takeoverBusy}
-                      onClick={onReleaseControl}
+                      onClick={() => change("release")}
                     >
                       <Play className="mr-1 h-3 w-3" /> Release to agent
                     </Button>
                   </>
                 ) : (
                   <>
-                    <span className="text-xs text-muted-foreground">
-                      Watching the agent live.
-                    </span>
+                    <span className="text-xs text-muted-foreground">Watching the agent live.</span>
                     <Button
                       size="sm"
                       variant="outline"
                       className="ml-auto h-7 text-xs"
                       disabled={takeoverBusy}
-                      onClick={onTakeControl}
+                      onClick={() => change("take")}
                     >
                       <Hand className="mr-1 h-3 w-3" /> Take control
                     </Button>
@@ -154,10 +166,13 @@ export function LiveBrowser({ pages }: { pages: BrowsedPage[] }) {
                 )}
               </div>
               <iframe
+                ref={frame}
+                tabIndex={takeover ? 0 : -1}
+                style={{ pointerEvents: takeover ? "auto" : "none" }}
+                referrerPolicy="no-referrer"
                 src={liveUrl}
                 title={`Live browser: ${current.title ?? current.url}`}
                 className="min-h-0 w-full flex-1 border-0"
-                allow="clipboard-read; clipboard-write"
               />
               <p className="px-3 py-1.5 text-[11px] text-muted-foreground">
                 {takeover
@@ -203,7 +218,7 @@ export function LiveBrowser({ pages }: { pages: BrowsedPage[] }) {
                       .map((page, index) => (
                         <li key={`${page.url}-${index}`} className="truncate text-xs">
                           <a
-                            href={page.url}
+                            href={safeHref(page.url) ?? undefined}
                             target="_blank"
                             rel="noreferrer noopener"
                             className="text-primary hover:underline"

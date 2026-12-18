@@ -967,7 +967,6 @@ export async function browserAct(
       })),
       links: result.links,
       screenshot: result.screenshot,
-      liveUrl: result.liveUrl,
       summary: result.summary,
     };
     if (result.ok) return withModelLimits(userId, mapped);

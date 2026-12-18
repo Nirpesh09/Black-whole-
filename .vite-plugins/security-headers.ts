@@ -75,7 +75,7 @@ export const APP_CSP = [
   "connect-src 'self' https: wss: data: " + ANALYTICS.join(" "),
   // `self` covers the /showcase thumbnails; the ad frames are third-party;
   // the Google sign-in button iframe loads from accounts.google.com.
-  "frame-src 'self' " + ADSENSE_FRAMES + " " + GOOGLE_IDENTITY,
+  "frame-src 'self' https://app.hyperbrowser.ai/live " + ADSENSE_FRAMES + " " + GOOGLE_IDENTITY,
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",

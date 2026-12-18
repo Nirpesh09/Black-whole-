@@ -8,28 +8,37 @@ import { z } from "zod";
  * refuse politely so the two don't fight over the same browser.
  */
 
-export const takeBrowserControl = createServerFn({ method: "POST" })
+export const startBrowserComputer = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({}).parse(d))
   .handler(async ({ context }) => {
-    const { setBrowserTakeover } = await import("./superagent-browser.server");
-    setBrowserTakeover(context.userId, true);
-    return { ok: true, takeover: true };
+    const { builderAccess } = await import("./builder-access.server");
+    if (!(await builderAccess(context.userId)).allowed)
+      throw new Error("An active Superagent plan is required.");
+    const { openComputer } = await import("./hyperbrowser.server");
+    try {
+      return await openComputer(context.userId);
+    } catch {
+      throw new Error(
+        "Could not connect to the cloud browser. Check HyperBrowser configuration and quota, then retry.",
+      );
+    }
   });
 
-export const releaseBrowserControl = createServerFn({ method: "POST" })
+export const controlBrowserComputer = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({}).parse(d))
-  .handler(async ({ context }) => {
-    const { setBrowserTakeover } = await import("./superagent-browser.server");
-    setBrowserTakeover(context.userId, false);
-    return { ok: true, takeover: false };
-  });
-
-export const getBrowserTakeoverState = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({}).parse(d))
-  .handler(async ({ context }) => {
-    const { isBrowserTakeover } = await import("./superagent-browser.server");
-    return { takeover: isBrowserTakeover(context.userId) };
+  .inputValidator((data: unknown) =>
+    z
+      .object({
+        sessionId: z.string().min(1).max(200),
+        action: z.enum(["take", "release", "stop"]),
+      })
+      .parse(data),
+  )
+  .handler(async ({ context, data }) => {
+    const { controlComputer, hbCloseSession } = await import("./hyperbrowser.server");
+    if (data.action === "stop") {
+      await hbCloseSession(context.userId, data.sessionId);
+      return { takeover: false };
+    }
+    return controlComputer(context.userId, data.sessionId, data.action === "take");
   });

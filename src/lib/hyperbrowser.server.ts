@@ -1,3 +1,10 @@
+import {
+  sharedComputer,
+  claimComputer,
+  readComputer,
+  removeComputer,
+  handoffComputer,
+} from "./computer-store.server";
 // HyperBrowser cloud browser for Black Whole's agents.
 //
 // Replaces the E2B-based browser. HyperBrowser provides real Chrome sessions
@@ -41,15 +48,17 @@ const sessions = new Map<string, HBSessionInfo>();
 
 // userId -> true while the user has taken manual control of the browser.
 // While set, agent browser actions refuse politely so the two don't fight.
-const takeoverLocks = new Map<string, boolean>();
+const takeoverLocks = new Map<string, number>();
 
 export function setBrowserTakeover(userId: string, active: boolean): void {
-  if (active) takeoverLocks.set(userId, true);
+  if (active) takeoverLocks.set(userId, Date.now() + SESSION_TIMEOUT_MINUTES * 60000);
   else takeoverLocks.delete(userId);
 }
 
 export function isBrowserTakeover(userId: string): boolean {
-  return takeoverLocks.get(userId) === true;
+  if ((takeoverLocks.get(userId) ?? 0) > Date.now()) return true;
+  takeoverLocks.delete(userId);
+  return false;
 }
 
 async function createSession(): Promise<HBSessionInfo> {
@@ -61,6 +70,8 @@ async function createSession(): Promise<HBSessionInfo> {
     // handles most sites fine.
     body: JSON.stringify({
       useStealth: true,
+      viewOnlyLiveView: false,
+      liveViewTtlSeconds: SESSION_TIMEOUT_MINUTES * 60,
       timeoutMinutes: SESSION_TIMEOUT_MINUTES,
     }),
     signal: AbortSignal.timeout(60_000),
@@ -79,25 +90,70 @@ async function createSession(): Promise<HBSessionInfo> {
   if (!data.id || !data.wsEndpoint) {
     throw new HyperBrowserUnavailableError("HyperBrowser returned an invalid session.");
   }
-  return { id: data.id, liveUrl: data.liveUrl ?? "", wsEndpoint: data.wsEndpoint, lastUsed: Date.now() };
+  return {
+    id: data.id,
+    liveUrl: data.liveUrl ?? "",
+    wsEndpoint: data.wsEndpoint,
+    lastUsed: Date.now(),
+  };
 }
 
-async function stopSession(sessionId: string): Promise<void> {
+async function stopSession(sessionId: string): Promise<boolean> {
   try {
-    await fetch(`${API_BASE}/session/${sessionId}/stop`, {
+    const response = await fetch(`${API_BASE}/session/${sessionId}/stop`, {
       method: "PUT",
       headers: { "x-api-key": apiKey(), "content-type": "application/json" },
       body: "{}",
       signal: AbortSignal.timeout(15_000),
     });
+    return response.ok || response.status === 404;
   } catch {
-    // best effort — sessions auto-expire via timeoutMinutes
+    return false;
   }
 }
 
-async function acquireSession(userId: string): Promise<HBSessionInfo> {
-  const existing = sessions.get(userId);
+const pending = new Map<string, Promise<HBSessionInfo>>();
+function acquireSession(userId: string) {
+  const creating = pending.get(userId);
+  if (creating) return creating;
+  const next = loadSession(userId).finally(() => pending.delete(userId));
+  pending.set(userId, next);
+  return next;
+}
+
+export async function openComputer(userId: string) {
+  const session = await acquireSession(userId);
+  let url: URL;
+  try {
+    url = new URL(session.liveUrl);
+    if (
+      url.protocol !== "https:" ||
+      url.hostname !== "app.hyperbrowser.ai" ||
+      url.pathname !== "/live" ||
+      !url.searchParams.get("token")
+    )
+      throw new Error();
+  } catch {
+    await hbCloseSession(userId, session.id);
+    throw new Error("Interactive browser unavailable.");
+  }
+  return { liveUrl: url.href, takeover: isBrowserTakeover(userId), sessionId: session.id };
+}
+
+export async function controlComputer(userId: string, id: string, active: boolean) {
+  if (sharedComputer()) await handoffComputer(userId, id, active);
+  else if (sessions.get(userId)?.id !== id)
+    throw new Error("Computer session changed. Reconnect before taking control.");
+  setBrowserTakeover(userId, active);
+  return { takeover: active };
+}
+
+async function loadSession(userId: string): Promise<HBSessionInfo> {
+  const lease = sharedComputer() ? await readComputer(userId) : null;
+  const existing = sharedComputer() ? lease && { id: lease.session_id } : sessions.get(userId);
+  if (sharedComputer()) setBrowserTakeover(userId, lease?.manual === true);
   if (existing) {
+    // Never replace a running computer on a transient provider error.
     // Verify the session is still alive at HyperBrowser
     try {
       const res = await fetch(`${API_BASE}/session/${existing.id}`, {
@@ -105,19 +161,40 @@ async function acquireSession(userId: string): Promise<HBSessionInfo> {
         signal: AbortSignal.timeout(10_000),
       });
       if (res.ok) {
-        const data = (await res.json()) as { status?: string };
+        const data = (await res.json()) as Partial<HBSessionInfo> & { status?: string };
         if (data.status === "active") {
-          existing.lastUsed = Date.now();
-          return existing;
+          const cached = sessions.get(userId);
+          const prior = cached?.id === existing.id ? cached : undefined;
+          const wsEndpoint = data.wsEndpoint ?? prior?.wsEndpoint;
+          if (!wsEndpoint) throw new Error("Session connection unavailable");
+          const current = {
+            id: existing.id,
+            lastUsed: Date.now(),
+            liveUrl: data.liveUrl ?? prior?.liveUrl ?? "",
+            wsEndpoint,
+          };
+          sessions.set(userId, current);
+          return current;
         }
-      }
+      } else if (res.status !== 404) throw new Error();
     } catch {
-      // fall through to create
+      throw new Error("Cannot confirm the browser session. Retry shortly.");
     }
+    setBrowserTakeover(userId, false);
     sessions.delete(userId);
+    if (sharedComputer()) await removeComputer(userId, existing.id);
     void stopSession(existing.id);
   }
   const fresh = await createSession();
+  if (sharedComputer()) {
+    let claimed = false;
+    try {
+      claimed = await claimComputer(userId, fresh.id, SESSION_TIMEOUT_MINUTES * 60000);
+    } finally {
+      if (!claimed) await stopSession(fresh.id);
+    }
+    if (!claimed) throw new Error("Another worker started the computer. Reconnect to join it.");
+  }
   sessions.set(userId, fresh);
   return fresh;
 }
@@ -199,7 +276,7 @@ export async function hbBrowserAct(
   action: "open" | "screenshot" | "click" | "type" | "press" | "scroll" | "back" | "extract",
   params: Record<string, unknown>,
 ): Promise<HBActResult> {
-  if (isBrowserTakeover(userId)) {
+  if (sharedComputer() ? (await readComputer(userId))?.manual : isBrowserTakeover(userId)) {
     return {
       ok: false,
       error: "User has taken control of the browser.",
@@ -234,10 +311,13 @@ export async function hbBrowserAct(
   try {
     const { chromium } = await import("playwright-core");
     browser = await chromium.connectOverCDP(session.wsEndpoint, { timeout: 30_000 });
-  } catch (err) {
-    console.error(err);
-    const message = err instanceof Error ? err.message : String(err);
-    return { ok: false, error: message, summary: `Browser connection failed: ${message}` };
+  } catch {
+    // CDP exceptions can contain the credential-bearing WebSocket URL.
+    return {
+      ok: false,
+      error: "Browser connection failed: could not connect over CDP",
+      summary: "Could not connect to the browser. Reconnect and retry.",
+    };
   }
   try {
     const context = browser.contexts()[0] ?? (await browser.newContext());
@@ -245,6 +325,17 @@ export async function hbBrowserAct(
 
     let elements: HBElement[] = [];
 
+    const lease = sharedComputer() ? await readComputer(userId) : null;
+    if (
+      sharedComputer()
+        ? lease?.session_id !== session.id || lease.manual
+        : isBrowserTakeover(userId) || sessions.get(userId)?.id !== session.id
+    )
+      return {
+        ok: false,
+        error: "Browser handed off.",
+        summary: "Wait for the user to release the computer.",
+      };
     switch (action) {
       case "open": {
         const url = String(params.url ?? "");
@@ -261,7 +352,9 @@ export async function hbBrowserAct(
           // Click via evaluate using the live DOM order
           await page.evaluate((idx: number) => {
             const els = Array.from(
-              document.querySelectorAll('a[href], button, input, select, textarea, [role="button"], [role="link"]'),
+              document.querySelectorAll(
+                'a[href], button, input, select, textarea, [role="button"], [role="link"]',
+              ),
             ).filter((e) => {
               const r = (e as HTMLElement).getBoundingClientRect();
               return r.width !== 0 || r.height !== 0;
@@ -281,7 +374,9 @@ export async function hbBrowserAct(
           await page.evaluate(
             ({ idx, val }: { idx: number; val: string }) => {
               const els = Array.from(
-                document.querySelectorAll('a[href], button, input, select, textarea, [role="button"], [role="link"]'),
+                document.querySelectorAll(
+                  'a[href], button, input, select, textarea, [role="button"], [role="link"]',
+                ),
               ).filter((e) => {
                 const r = (e as HTMLElement).getBoundingClientRect();
                 return r.width !== 0 || r.height !== 0;
@@ -362,7 +457,7 @@ export async function hbBrowserAct(
       elements,
       links,
       screenshot,
-      liveUrl: session.liveUrl,
+
       summary: `Browser at ${url} — ${elements.length} interactive elements found.`,
     };
   } catch (err) {
@@ -374,11 +469,15 @@ export async function hbBrowserAct(
 }
 
 /** Stop and forget a user's browser session (frees HyperBrowser credits). */
-export async function hbCloseSession(userId: string): Promise<void> {
-  const session = sessions.get(userId);
-  if (session) {
-    sessions.delete(userId);
-    setBrowserTakeover(userId, false);
-    await stopSession(session.id);
-  }
+export async function hbCloseSession(userId: string, expectedId?: string): Promise<void> {
+  const id = sharedComputer() ? (await readComputer(userId))?.session_id : sessions.get(userId)?.id;
+  if (expectedId && id !== expectedId)
+    throw new Error("Computer session changed. Reconnect first.");
+  if (!id) return;
+  const stopped = await stopSession(id);
+  if (!stopped && expectedId)
+    throw new Error("Provider did not confirm session closure. Retry ending the session.");
+  if (sharedComputer()) await removeComputer(userId, id);
+  if (sessions.get(userId)?.id === id) sessions.delete(userId);
+  setBrowserTakeover(userId, false);
 }

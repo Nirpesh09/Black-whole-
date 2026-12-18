@@ -4,12 +4,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useChat } from "@ai-sdk/react";
 import { type UIMessage } from "ai";
 import { useServerFn } from "@tanstack/react-start";
-import { Globe, Monitor, Plus, X } from "lucide-react";
+import { Monitor, Plus, X } from "lucide-react";
 import { toast } from "sonner";
-import {
-  releaseBrowserControl,
-  takeBrowserControl,
-} from "@/lib/superagent-browser.functions";
+import {LiveBrowser,type BrowsedPage} from "@/components/agent/LiveBrowser";
+import {Dialog,DialogContent,DialogTitle,DialogTrigger} from "@/components/ui/dialog";
 import { MessageResponse } from "@/components/ai-elements/message";
 import { RectanglePromptBar } from "@/components/ui/RectanglePromptBar";
 import { useMe } from "@/hooks/use-me";
@@ -442,55 +440,11 @@ function ChatInner({
     return "Thinking…";
   }, [busy, messages]);
 
-  // Browser takeover — the same flow as the standalone agent page's
-  // LiveBrowser, driven by the same signal agent.chat.tsx derives its
-  // browsed pages from: the agent's browser tool calls arrive as message
-  // parts on this same /api/superagent-chat stream. While a run is
-  // streaming and a browser tool call has not finished yet, the agent is
-  // actively using the browser and the takeover button shows in the
-  // workspace top bar. It stays visible while the user holds control so
-  // they can hand the browser back; at all other times it is absent.
-  const browserActive = useMemo(() => {
-    if (!busy) return false;
-    for (const m of messages) {
-      for (const part of (m.parts ?? []) as AnyPart[]) {
-        if (
-          BROWSER_TOOL_TYPES.includes(part.type) &&
-          part.state !== "output-available" &&
-          part.state !== "output-error"
-        ) {
-          return true;
-        }
-      }
-    }
-    return false;
-  }, [busy, messages]);
-  const [takeover, setTakeover] = useState(false);
-  const [takeoverBusy, setTakeoverBusy] = useState(false);
-
-  async function onTakeControl() {
-    setTakeoverBusy(true);
-    try {
-      await takeBrowserControl({});
-      setTakeover(true);
-    } catch {
-      toast.error("Could not take over the browser — try again.");
-    } finally {
-      setTakeoverBusy(false);
-    }
-  }
-
-  async function onReleaseControl() {
-    setTakeoverBusy(true);
-    try {
-      await releaseBrowserControl({});
-      setTakeover(false);
-    } catch {
-      toast.error("Could not release the browser — try again.");
-    } finally {
-      setTakeoverBusy(false);
-    }
-  }
+  const pages=useMemo(()=>messages.flatMap(m=>(m.parts as AnyPart[]).flatMap((part):BrowsedPage[]=>{
+    if(!BROWSER_TOOL_TYPES.includes(part.type) || !part.output)return [];
+    const {url,title,text,screenshot,error}=part.output;
+    return [{url:url||part.input?.url||"Browser",title,text,screenshot,error}];
+  })),[messages]);
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
@@ -570,34 +524,17 @@ function ChatInner({
         fableModel={fableModel}
         onFableModelChange={setFableModel}
       />
-      {/* Takeover bar — only while the agent is actively using the browser
-          (or while the user holds control, so they can release it). The
-          button runs the existing LiveBrowser takeover flow. */}
-      {(browserActive || takeover) && (
-        <div className="flex h-11 shrink-0 items-center gap-2 border-b border-border bg-background/80 px-4">
-          <Globe className="h-4 w-4 shrink-0 text-muted-foreground" />
-          <span className="min-w-0 flex-1 truncate text-[13px] text-foreground">
-            {takeover
-              ? "You have control of the browser — the agent is waiting."
-              : "Superagent is using the browser right now."}
-          </span>
-          <button
-            type="button"
-            onClick={takeover ? onReleaseControl : onTakeControl}
-            disabled={takeoverBusy}
-            aria-label={takeover ? "Release browser to agent" : "Take over the browser"}
-            title={
-              takeover
-                ? "Hand the browser back to the agent"
-                : "Take over the browser the agent is using"
-            }
-            className="flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-border px-2.5 text-xs font-semibold text-foreground transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <Monitor className="h-3.5 w-3.5" />
-            {takeover ? "Release to agent" : "Take over"}
+      <Dialog>
+        <DialogTrigger asChild>
+          <button className="mx-3 my-2 inline-flex items-center gap-2 self-end rounded-full border border-border bg-card px-3 py-2 text-xs font-medium text-foreground hover:bg-muted">
+            <Monitor className="size-4"/> Computer
           </button>
-        </div>
-      )}
+        </DialogTrigger>
+        <DialogContent className="flex h-[92dvh] w-[96vw] max-w-6xl flex-col p-3 sm:max-w-6xl">
+          <DialogTitle className="px-2 text-sm">Superagent computer</DialogTitle>
+          <div className="min-h-0 flex-1"><LiveBrowser pages={pages}/></div>
+        </DialogContent>
+      </Dialog>
 
       {/* Thread — the loading row is inline here, never a full-screen
           swap: swapping the whole chat out is what used to kill the
