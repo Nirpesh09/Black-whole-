@@ -13,7 +13,7 @@
 // system libraries, no disk, etc.) the caller degrades honestly to the fetch
 // path instead of pretending.
 
-import { safeWebsiteUrl, safeWebsiteUrlForSandbox } from "./web-browse.server";
+import { safeWebsiteUrlForSandbox } from "./web-browse.server";
 import { supabaseAdmin } from "../integrations/supabase/client.server";
 import { validateImageBytes } from "./upload-validation.server";
 
@@ -71,6 +71,7 @@ export const isBrowserTakeover = hbIsTakeover;
 // ---------------------------------------------------------------------------
 
 export const BROWSER_SERVER_SOURCE = `import json
+import base64
 import os
 import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -240,9 +241,40 @@ def resolve_locator(page, target):
     raise RuntimeError("target must be an element index or a CSS selector")
 
 
+MANUAL = False
+PRIVATE = False
+
 def handle_act(payload):
+    global MANUAL, PRIVATE
     action = payload.get("action")
     params = payload.get("params") or {}
+    if action == "human":
+        op = params.get("op")
+        if op == "release":
+            MANUAL = False
+            return {"ok": True, "takeover": False}
+        if op not in ("view", "take") and not MANUAL:
+            return {"ok": False, "error": "Take control first."}
+        page = get_page()
+        if op == "click":
+            page.mouse.click(params["x"], params["y"])
+        elif op == "key":
+            page.keyboard.press(params["key"])
+        elif op == "text":
+            page.keyboard.insert_text(params["text"])
+        elif op == "scroll":
+            page.mouse.wheel(0, params["dy"])
+        elif op not in ("take", "view"):
+            raise RuntimeError("Unknown input")
+        page.wait_for_timeout(80)
+        jpeg = page.screenshot(type="jpeg", quality=63, timeout=8000)
+        if op == "take":
+            MANUAL = True
+            PRIVATE = True
+        return {"ok": True, "takeover": MANUAL, "frame": "data:image/jpeg;base64," + base64.b64encode(jpeg).decode("ascii")}
+
+    if MANUAL:
+        return {"ok": False, "error": "User has control. Wait until they release the computer."}
     page = get_page()
 
     if action == "open":
@@ -365,6 +397,10 @@ class Handler(BaseHTTPRequestHandler):
         self._json(404, {"ok": False})
 
     def do_POST(self):
+        # The browser itself must never drive its own control port.
+        if self.headers.get("X-BW-Computer") != "1":
+            self._json(403, {"ok": False})
+            return
         if self.path != "/act":
             self._json(404, {"ok": False})
             return
@@ -375,7 +411,10 @@ class Handler(BaseHTTPRequestHandler):
             self._json(200, {"ok": False, "error": "bad request: " + str(e)[:200]})
             return
         try:
-            self._json(200, handle_act(payload))
+            result = handle_act(payload)
+            if PRIVATE:
+                result.pop("screenshot", None)
+            self._json(200, result)
         except Exception as e:
             msg = str(e)[:500]
             self._json(200, {"ok": False, "error": msg})
@@ -393,6 +432,7 @@ if __name__ == "__main__":
 
 type SbxCommandResult = { exitCode: number; stdout?: string; stderr?: string };
 type Sbx = {
+  trafficAccessToken?: string;
   sandboxId: string;
   setTimeout: (ms: number) => Promise<unknown>;
   kill: () => Promise<unknown>;
@@ -443,40 +483,47 @@ function apiKey(): string {
 
 type BrowserSession = { sandbox: Sbx; host: string };
 
-async function acquireSession(userId: string): Promise<BrowserSession> {
+const browserSurface = "superagent-browser-private-v2";
+
+function traffic(session: BrowserSession) {
+  const token = session.sandbox.trafficAccessToken;
+  if (!token) throw new Error("Private browser access unavailable.");
+  return { "e2b-traffic-access-token": token, "X-BW-Computer": "1" };
+}
+
+async function warmSession(
+  userId: string,
+  id?: string,
+  surface = browserSurface,
+): Promise<BrowserSession | null> {
   const key = apiKey();
   const Sandbox = await loadSdk();
-  const metadata = { userId, surface: "superagent-browser" };
-
-  // 1. Reuse the warm machine.
-  try {
-    const running = await Sandbox.list({
-      apiKey: key,
-      query: { metadata, state: ["running"] },
-    }).nextItems();
-    const warm = running[0];
-    if (warm?.sandboxId) {
-      const sandbox = await Sandbox.connect(warm.sandboxId, { apiKey: key });
-      await sandbox.setTimeout(BROWSER_TTL_MS).catch(() => undefined);
-      const host = await hostOf(sandbox);
-      if (host) return { sandbox, host };
-      await sandbox.kill().catch(() => false);
-    }
-  } catch {
-    // fall through to create
-  }
-
-  // 2. Fresh machine. Network is open because a browser must reach the whole
-  //    public web; every navigation is validated server-side before it runs.
-  const sandbox = await Sandbox.create({
+  const running = await Sandbox.list({
     apiKey: key,
+    query: { metadata: { userId, surface }, state: ["running"] },
+  }).nextItems();
+  const warm = id ? running.find((s) => s.sandboxId === id) : running[0];
+  if (!warm) return null;
+  const sandbox = await Sandbox.connect(warm.sandboxId, { apiKey: key, timeoutMs: BROWSER_TTL_MS });
+  const host = await hostOf(sandbox);
+  if (!host || !sandbox.trafficAccessToken) throw new Error("Private browser unavailable.");
+  return { sandbox, host };
+}
+
+async function acquireSession(userId: string, surface = browserSurface): Promise<BrowserSession> {
+  const warm = await warmSession(userId, undefined, surface);
+  if (warm) return warm;
+  const Sandbox = await loadSdk();
+  const sandbox = await Sandbox.create({
+    apiKey: apiKey(),
     timeoutMs: BROWSER_TTL_MS,
-    metadata,
+    metadata: { userId, surface },
+    network: { allowPublicTraffic: false },
   });
   const host = await hostOf(sandbox);
-  if (!host) {
+  if (!host || !sandbox.trafficAccessToken) {
     await sandbox.kill().catch(() => false);
-    throw new Error("The browser machine did not expose a public host.");
+    throw new Error("Private sandbox access unavailable.");
   }
   return { sandbox, host };
 }
@@ -491,9 +538,13 @@ async function hostOf(sandbox: Sbx): Promise<string | null> {
   }
 }
 
-async function isHealthy(host: string): Promise<boolean> {
+async function isHealthy(session: BrowserSession): Promise<boolean> {
   try {
-    const res = await fetch(`${host}/health`, { signal: AbortSignal.timeout(HEALTH_TIMEOUT_MS) });
+    const res = await fetch(`${session.host}/health`, {
+      headers: traffic(session),
+      redirect: "error",
+      signal: AbortSignal.timeout(HEALTH_TIMEOUT_MS),
+    });
     if (!res.ok) return false;
     const body = (await res.json()) as { ready?: boolean };
     return body.ready === true;
@@ -581,7 +632,7 @@ async function bootstrap(session: BrowserSession): Promise<{ ok: boolean; detail
   const deadline = Date.now() + HEALTH_BOOT_BUDGET_MS;
   while (Date.now() < deadline) {
     await new Promise((r) => setTimeout(r, 4000));
-    if (await isHealthy(session.host)) return { ok: true, detail: "ready" };
+    if (await isHealthy(session)) return { ok: true, detail: "ready" };
   }
 
   // Diagnose for the honest failure message: server.log plus what the
@@ -596,6 +647,8 @@ async function bootstrap(session: BrowserSession): Promise<{ ok: boolean; detail
   let healthDetail = "";
   try {
     const res = await fetch(`${session.host}/health`, {
+      headers: traffic(session),
+      redirect: "error",
       signal: AbortSignal.timeout(5_000),
     });
     const body = (await res.json().catch(() => ({}))) as { ready?: boolean; error?: string };
@@ -639,7 +692,7 @@ export async function runSkillScript(
 
   let session: BrowserSession;
   try {
-    session = await acquireSession(userId);
+    session = await acquireSession(userId, "superagent-skills-private-v2");
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     return { ok: false, output: "", error: `Machine unavailable: ${message}`, durationMs: 0 };
@@ -729,8 +782,7 @@ async function withModelLimits(
   // rich pages (tiny pages answer, Wikipedia-sized pages stall). Store the
   // shot in the same `screenshots` bucket the take_screenshot tool uses and
   // hand both the panel and the model the short public URL instead. The
-  // sandbox browser holds no user session and only ever reaches public
-  // pages, so these shots contain nothing private. On upload failure, drop
+  // E2B controller suppresses shots after a manual handoff. On upload failure, drop
   // the shot rather than re-injecting megabytes: the agent can still answer
   // from the page text. Elements are capped for the same reason; the panel
   // never reads them, so capping cannot break it.
@@ -792,23 +844,60 @@ function normalizePressKey(key: string): string {
 }
 
 async function postAct(
-  host: string,
+  session: BrowserSession,
   action: string,
   params: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
-  const res = await fetch(`${host}/act`, {
+  const res = await fetch(`${session.host}/act`, {
+    redirect: "error",
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: { ...traffic(session), "content-type": "application/json" },
     body: JSON.stringify({ action, params }),
     signal: AbortSignal.timeout(ACT_TIMEOUT_MS),
   });
   return (await res.json().catch(() => ({}))) as Record<string, unknown>;
 }
 
+async function computerResult(session: BrowserSession, input: Record<string, unknown>) {
+  const result = await postAct(session, "human", input);
+  if (!result.ok) throw new Error("Browser did not accept the input. Refresh before retrying.");
+  return {
+    sessionId: session.sandbox.sandboxId,
+    takeover: result.takeover === true,
+    frame:
+      typeof result.frame === "string" && result.frame.startsWith("data:image/jpeg;base64,")
+        ? result.frame
+        : null,
+  };
+}
+
+// Never create an unrelated replacement while joining or sending input.
+export async function joinComputer(userId: string, create = false) {
+  if (!process.env.E2B_API_KEY) return null;
+  const session = create ? await acquireSession(userId) : await warmSession(userId);
+  if (!session) return null;
+  if (!(await isHealthy(session))) {
+    if (!create || !(await bootstrap(session)).ok)
+      throw new Error("Browser is starting. Retry shortly.");
+  }
+  return computerResult(session, { op: "view" });
+}
+
+export async function driveComputer(userId: string, id: string, input: Record<string, unknown>) {
+  const session = await warmSession(userId, id);
+  if (!session) throw new Error("Computer expired. Reconnect.");
+  if (input.op === "stop") {
+    await session.sandbox.kill();
+    return { sessionId: id, takeover: false, frame: null };
+  }
+  return computerResult(session, input);
+}
+
 async function e2bBrowserAct(
   userId: string,
   action: "open" | "screenshot" | "click" | "type" | "press" | "scroll" | "back" | "extract",
   params: Record<string, unknown>,
+  warm?: BrowserSession,
 ): Promise<BrowserActResult> {
   // Sandbox-appropriate guard: the sandbox resolves DNS on its own network,
   // so the edge runtime's DNS answers (which misresolve some public hosts)
@@ -825,8 +914,8 @@ async function e2bBrowserAct(
 
   let session: BrowserSession;
   try {
-    session = await acquireSession(userId);
-    if (!(await isHealthy(session.host))) {
+    session = warm ?? (await acquireSession(userId));
+    if (!(await isHealthy(session))) {
       const boot = await bootstrap(session);
       if (!boot.ok) {
         return {
@@ -835,7 +924,7 @@ async function e2bBrowserAct(
           summary: `Browser machine failed to start: ${boot.detail}`,
         };
       }
-      if (!(await isHealthy(session.host))) {
+      if (!(await isHealthy(session))) {
         return {
           ok: false,
           error: "Browser control server did not become ready.",
@@ -867,7 +956,7 @@ async function e2bBrowserAct(
   // The Python screenshot action requires a url; when the tool did not pass
   // one, learn the current page first via extract.
   if (action === "screenshot" && !actParams.url) {
-    const cur = await postAct(session.host, "extract", {});
+    const cur = await postAct(session, "extract", {});
     if (!cur.ok || !cur.url) {
       return {
         ok: false,
@@ -878,7 +967,7 @@ async function e2bBrowserAct(
     actParams.url = cur.url;
   }
 
-  const raw = await postAct(session.host, action, actParams);
+  const raw = await postAct(session, action, actParams);
   if (!raw.ok) {
     const message = (raw.error as string | undefined) ?? "Browser action failed.";
     return { ok: false, error: message, summary: `Browser action failed: ${message}` };
@@ -908,6 +997,8 @@ async function e2bBrowserAct(
   if (typeof raw.screenshot === "string" && raw.screenshot.startsWith("/shots/")) {
     try {
       const res = await fetch(`${session.host}${raw.screenshot}`, {
+        headers: traffic(session),
+        redirect: "error",
         signal: AbortSignal.timeout(15_000),
       });
       if (res.ok) {
@@ -950,6 +1041,16 @@ export async function browserAct(
   // the same actions through the E2B sandbox machine (which applies its own
   // sandbox-appropriate guard). Other failures are reported honestly.
   try {
+    // Keep subsequent tools on the handoff browser even when the primary
+    // driver has recovered. The single-threaded controller enforces manual mode.
+    if (process.env.E2B_API_KEY) {
+      const warm = await warmSession(userId).catch((error) => {
+        // A disconnected fallback should not disable an otherwise healthy primary.
+        if (!process.env.HYPERBROWSER_API_KEY) throw error;
+        return null;
+      });
+      if (warm) return withModelLimits(userId, await e2bBrowserAct(userId, action, params, warm));
+    }
     const result = await hbBrowserAct(userId, action, params);
     const mapped: BrowserActResult = {
       ok: result.ok,

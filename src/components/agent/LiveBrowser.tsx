@@ -1,11 +1,16 @@
 import { useServerFn } from "@tanstack/react-start";
-import { useState as useReactState, useRef } from "react";
+import { useState as useReactState, useRef, useEffect } from "react";
 import { Globe, ExternalLink, Hand, Play } from "lucide-react";
 import { Spinner } from "@/components/ui/spinner";
 import { AdStrip } from "@/components/ads/AdStrip";
 import { Button } from "@/components/ui/button";
 import { safeHref, safeImageSrc } from "@/lib/html-sanitize";
-import { startBrowserComputer, controlBrowserComputer } from "@/lib/superagent-browser.functions";
+import {
+  startBrowserComputer,
+  controlBrowserComputer,
+  controlSandboxComputer,
+  type ComputerInput,
+} from "@/lib/superagent-browser.functions";
 
 export type BrowsedPage = {
   url: string;
@@ -33,6 +38,8 @@ export type BrowsedPage = {
 export function LiveBrowser({ pages }: { pages: BrowsedPage[] }) {
   const start = useServerFn(startBrowserComputer);
   const control = useServerFn(controlBrowserComputer);
+  const sandbox = useServerFn(controlSandboxComputer);
+  const [typed, setTyped] = useReactState("");
   const [session, setSession] = useReactState<Awaited<ReturnType<typeof start>>>();
   const [error, setError] = useReactState("");
   const [view, setView] = useReactState<"live" | "shots">("live");
@@ -45,22 +52,67 @@ export function LiveBrowser({ pages }: { pages: BrowsedPage[] }) {
   const pageHref = safeHref(current?.url ?? null);
   const screenshotSrc = safeImageSrc(current?.screenshot ?? null);
 
-  async function change(action: "start" | "take" | "release" | "stop") {
-    setBusy(true);
+  const pending = useRef(false);
+  const afterRefresh = useRef<(() => void) | null>(null);
+  const remote = session?.driver === "sandbox";
+  // Poll only an open, visible panel. Never replay an input after failure.
+  useEffect(() => {
+    if (!remote || view !== "live" || error || takeoverBusy) return;
+    const timer = window.setInterval(() => {
+      if (!document.hidden && !pending.current) void change({ op: "view" });
+    }, 2500);
+    return () => window.clearInterval(timer);
+  });
+
+  async function change(action: "start" | "take" | "release" | "stop" | ComputerInput) {
+    if (pending.current) {
+      if (
+        !takeoverBusy &&
+        !afterRefresh.current &&
+        (typeof action === "string" || action.op !== "view")
+      ) {
+        afterRefresh.current = () => void change(action);
+      }
+      return;
+    }
+    pending.current = true;
+    const interactive = typeof action === "string" || action.op !== "view";
+    if (interactive) setBusy(true);
     setError("");
     try {
-      if (action === "start") {
-        setSession(await start());
+      const currentSession = action === "start" || !session ? await start() : session;
+      if (action === "start" || !session) {
+        setSession(currentSession);
         setView("live");
-      } else if (session) {
-        const { takeover } = await control({ data: { sessionId: session.sessionId, action } });
-        setSession(action === "stop" ? undefined : { ...session, takeover });
+        setTyped("");
+      }
+      if (action === "start") return;
+      const sessionId = currentSession.sessionId;
+      if (currentSession.driver === "sandbox") {
+        const input = typeof action === "string" ? { op: action } : action;
+        const next = await sandbox({ data: { sessionId, input } });
+        setSession(
+          action === "stop"
+            ? undefined
+            : { ...currentSession, ...next, frame: next.frame ?? currentSession.frame },
+        );
+        if (input.op === "text") setTyped("");
+      } else if (typeof action === "string") {
+        const { takeover } = await control({ data: { sessionId, action } });
+        setSession(action === "stop" ? undefined : { ...currentSession, takeover });
         if (takeover) requestAnimationFrame(() => frame.current?.focus());
       }
+      if (action === "release" || action === "stop") setTyped("");
+      if (action === "take") setView("live");
     } catch (e) {
+      afterRefresh.current = null;
       setError(e instanceof Error ? e.message : "Computer unavailable. Reconnect and retry.");
     } finally {
-      setBusy(false);
+      pending.current = false;
+      const next = afterRefresh.current;
+      afterRefresh.current = null;
+      next?.();
+      if (interactive) setBusy(false);
     }
   }
 
@@ -70,7 +122,7 @@ export function LiveBrowser({ pages }: { pages: BrowsedPage[] }) {
         <Globe className="h-4 w-4 text-primary" />
         <span className="text-sm font-semibold text-foreground">Live browser</span>
         {current?.loading && <Spinner className="h-3.5 w-3.5 animate-spin text-muted-foreground" />}
-        {liveUrl && (
+        {session && (
           <div className="ml-2 flex rounded-full border border-border p-0.5 text-[11px]">
             <button
               onClick={() => setView("live")}
@@ -92,6 +144,23 @@ export function LiveBrowser({ pages }: { pages: BrowsedPage[] }) {
       </div>
 
       <div className="flex items-center flex-wrap gap-2 border-b border-border px-3 py-2">
+        <Button
+          size="sm"
+          disabled={takeoverBusy}
+          onClick={() => change(takeover ? "release" : "take")}
+        >
+          {takeover ? (
+            <>
+              <Play />
+              Release to agent
+            </>
+          ) : (
+            <>
+              <Hand />
+              Take control
+            </>
+          )}
+        </Button>
         <Button size="sm" variant="outline" disabled={takeoverBusy} onClick={() => change("start")}>
           {takeoverBusy ? "Connecting…" : session ? "Reconnect" : "Start or join computer"}
         </Button>
@@ -100,7 +169,15 @@ export function LiveBrowser({ pages }: { pages: BrowsedPage[] }) {
             End session
           </Button>
         )}
-        <span className="text-xs text-muted-foreground">HyperBrowser · up to 30 min</span>
+        {session && (
+          <span role="status" className="text-xs text-muted-foreground">
+            {takeover
+              ? "You have control. The agent waits for release."
+              : remote
+                ? "Browser snapshots refresh every few seconds."
+                : "Watching live."}
+          </span>
+        )}
       </div>
       {error && (
         <p role="alert" className="p-3 text-sm text-destructive">
@@ -111,8 +188,7 @@ export function LiveBrowser({ pages }: { pages: BrowsedPage[] }) {
         <div className="flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center">
           <Globe className="h-8 w-8 text-muted-foreground/50" />
           <p className="text-sm text-muted-foreground">
-            Join the browser, then take control to type or complete a human check. Release it when
-            you’re done.
+            Take control to type or complete a human check. Release it when you’re done.
           </p>
         </div>
       ) : (
@@ -132,39 +208,82 @@ export function LiveBrowser({ pages }: { pages: BrowsedPage[] }) {
             ) : null}
           </div>
 
-          {view === "live" && liveUrl ? (
+          {view === "live" && remote ? (
+            <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-auto p-2">
+              {session.frame && (
+                <img
+                  alt="Current browser viewport"
+                  className="w-full shrink-0 rounded border border-border"
+                  src={session.frame}
+                  style={{ cursor: takeover ? "crosshair" : "default" }}
+                  onClick={(event) => {
+                    if (!takeover) return;
+                    const box = event.currentTarget.getBoundingClientRect();
+                    void change({
+                      op: "click",
+                      x: Math.min(
+                        1279,
+                        Math.floor((1280 * (event.clientX - box.left)) / box.width),
+                      ),
+                      y: Math.min(859, Math.floor((860 * (event.clientY - box.top)) / box.height)),
+                    });
+                  }}
+                />
+              )}
+              {takeover && (
+                <>
+                  <p className="text-xs">
+                    Tap a field in the browser, then send text. Use Tab to move focus.
+                  </p>
+                  <form
+                    className="flex gap-2"
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      if (typed) void change({ op: "text", text: typed });
+                    }}
+                  >
+                    <input
+                      className="min-w-0 flex-1 rounded border bg-background px-2 text-foreground"
+                      aria-label="Remote keyboard"
+                      autoComplete="off"
+                      maxLength={1200}
+                      value={typed}
+                      onChange={(e) => setTyped(e.target.value)}
+                      disabled={takeoverBusy}
+                    />
+                    <Button size="sm" disabled={!typed || takeoverBusy}>
+                      Send text
+                    </Button>
+                  </form>
+                  <div className="flex flex-wrap gap-1">
+                    {(["Tab", "Shift+Tab", "Enter", "Backspace", "Escape"] as const).map((key) => (
+                      <Button
+                        key={key}
+                        size="sm"
+                        variant="outline"
+                        disabled={takeoverBusy}
+                        onClick={() => change({ op: "key", key })}
+                      >
+                        {key}
+                      </Button>
+                    ))}
+                    {[-540, 540].map((dy) => (
+                      <Button
+                        key={dy}
+                        size="sm"
+                        variant="outline"
+                        disabled={takeoverBusy}
+                        onClick={() => change({ op: "scroll", dy })}
+                      >
+                        {dy < 0 ? "Scroll up" : "Scroll down"}
+                      </Button>
+                    ))}
+                  </div>
+                </>
+              )}
+            </div>
+          ) : view === "live" && liveUrl ? (
             <div className="flex min-h-0 flex-1 flex-col">
-              <div className="flex items-center gap-2 px-3 py-2">
-                {takeover ? (
-                  <>
-                    <span className="text-xs font-medium text-amber-500">
-                      You have control — drive the browser below.
-                    </span>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="ml-auto h-7 text-xs"
-                      disabled={takeoverBusy}
-                      onClick={() => change("release")}
-                    >
-                      <Play className="mr-1 h-3 w-3" /> Release to agent
-                    </Button>
-                  </>
-                ) : (
-                  <>
-                    <span className="text-xs text-muted-foreground">Watching the agent live.</span>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="ml-auto h-7 text-xs"
-                      disabled={takeoverBusy}
-                      onClick={() => change("take")}
-                    >
-                      <Hand className="mr-1 h-3 w-3" /> Take control
-                    </Button>
-                  </>
-                )}
-              </div>
               <iframe
                 ref={frame}
                 tabIndex={takeover ? 0 : -1}
