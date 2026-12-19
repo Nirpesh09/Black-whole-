@@ -5327,9 +5327,11 @@ export const Route = createFileRoute("/api/build-chat")({
               });
               if (!isResumeRound) {
               for (const thinkModelId of candidates.slice(0, 2)) {
+                const passId = "planning-pass-" + crypto.randomUUID();
                 try {
                   const thinkProvider = getModelProvider(thinkModelId);
                   const thinkStartedAt = Date.now();
+                  emitStep({ id: passId, label: "Thinking", status: "running", phase: "plan" });
                   const thought = await generateText({
                     model: thinkProvider,
                     system: buildThinkingSystem(thinkingLevel),
@@ -5342,6 +5344,8 @@ export const Route = createFileRoute("/api/build-chat")({
                     abortSignal: AbortSignal.timeout(120_000),
                   });
                   const text = (thought.text ?? "").trim();
+                  emitStep({ id: passId, label: text ? "Prepared a plan" : "Planning returned no text",
+                    status: text ? "done" : "error", phase: "plan" });
                   if (text) {
                     thinkingText = text.slice(0, MAX_THINKING_CHARS);
                     thinkingTokens =
@@ -5353,6 +5357,7 @@ export const Route = createFileRoute("/api/build-chat")({
                     break;
                   }
                 } catch (thinkError) {
+                  emitStep({ id: passId, label: "Planning attempt failed", status: "error", phase: "plan" });
                   // Failure classification via the sidecar when on; the
                   // client falls back to the TypeScript decision
                   // invisibly (and only uses the Rust answer when it

@@ -325,7 +325,7 @@ export function useBackgroundChat(opts: {
 
   /** Render the run's live timeline as a synthetic assistant message. */
   const renderProgress = useCallback(
-    (timeline: string[], reasoning?: string, tasks?: AnyPart[] | null, lastServerUpdateMs?: number, opening?: string, research?: AnyPart | null, updates?: unknown, offset?: unknown) => {
+    (timeline: string[], reasoning?: string, tasks?: AnyPart[] | null, lastServerUpdateMs?: number, opening?: string, research?: AnyPart | null, updates?: unknown, offset?: unknown, action?: unknown) => {
     const text = timeline.join("\n");
     setMessages((prev) => {
       const idx = prev.findIndex((m) => m.id === BG_MSG_ID);
@@ -344,6 +344,8 @@ export function useBackgroundChat(opts: {
       // message is cleared when the run ends, so this never lands in
       // persisted history.
       const parts: AnyPart[] = [];
+      if (action === null || typeof action === "string")
+        parts.push({ type: "data-live-action", data: { label: action } });
       if (reasoning && reasoning.trim()) parts.push({ type: "reasoning", text: reasoning });
       if (research && typeof research === "object") parts.push({ type: "data-research", data: research });
       if (opening?.trim()) parts.push({ type: "data-public-opening", data: { text: opening } });
@@ -493,7 +495,7 @@ export function useBackgroundChat(opts: {
       prev ? { ...prev, currentStep: String(s.current_step ?? prev.currentStep) } : prev,
     );
     renderProgress(timeline, reasoning, runTasks, stamp > 0 ? stamp : undefined,
-      typeof progress.publicOpening === "string" ? progress.publicOpening : undefined, research, progress.publicUpdates, progress.timelineOffset);
+      typeof progress.publicOpening === "string" ? progress.publicOpening : undefined, research, progress.publicUpdates, progress.timelineOffset, s.status === "running" ? progress.liveAction : null);
 
     if (s.status === "completed" || s.status === "failed" || s.status === "stopped") {
       await finishRun(
@@ -511,7 +513,7 @@ export function useBackgroundChat(opts: {
       runRef.current = next;
       latestSnapshot.current = 0;
       setRun(next);
-      renderProgress(["▶ Agent started — working in background"]);
+      renderProgress([]);
       // A new run starts with an empty file set: reset the touched
       // snapshot so files this run re-writes still fire onFilesTouched.
       // Reset the write counter baseline too, so the first write of the

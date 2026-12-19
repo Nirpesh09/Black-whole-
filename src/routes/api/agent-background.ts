@@ -322,6 +322,7 @@ function mapStreamEvent(
     toolCallId?: string;
     output?: {
       ok?: boolean;
+      success?: boolean;
       error?: unknown;
       exitCode?: number;
       exit_code?: number;
@@ -425,7 +426,7 @@ function mapStreamEvent(
       const exit = evt.output?.exitCode ?? evt.output?.exit_code;
       if (typeof exit === "number" && exit !== 0)
         return `⚠ ${name.replace(/_/g, " ")} failed — exit ${exit}`;
-      if (evt.output?.ok === false || evt.output?.error)
+      if (evt.output?.ok === false || evt.output?.success === false || evt.output?.error)
         return `⚠ ${name.replace(/_/g, " ")} reported an error`;
       if (evt.output?.applied === false || evt.output?.written === false)
         return evt.output.errors?.length ? "⚠ Edit failed — no changes applied" : "No changes applied";
@@ -673,7 +674,11 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
   if (progress.requiresChange===undefined && verifyCompletion && !progress.planMode) {
     progress.requiresChange=requestsEdit(extractPromptText((requestBody?.messages as unknown[])??[]));
   }
-  if (normalBuilder) progress.normalBuilder = true;
+  if (normalBuilder) {
+    progress.normalBuilder = true;
+    progress.liveAction = null;
+    delete progress.reasoning;
+  }
   // Keep the run's level and diag flag on the record: a guardian/keeper
   // resume rebuilds its body from the run record (not the original
   // request), and without these a resumed Max run silently drops to
@@ -730,9 +735,9 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
   let retrySignal: { message: string; failDetail?: string | null } | null = null;
   let transientRetries = 0;
 
-  const pushLine = (line: string) => {
+  const pushLine = (line: string, distinct = false) => {
     const t = line.trim();
-    if (!t || timeline[timeline.length - 1] === t) return;
+    if (!t || (!distinct && timeline[timeline.length - 1] === t)) return;
     timeline.push(t);
     if (timeline.length > 120) offset += timeline.splice(0, timeline.length - 120).length;
     currentStep = t;
@@ -1095,6 +1100,15 @@ The previous attempt failed because every AI provider was temporarily out of cap
     // toolCallId -> tool name so a tool-output-error line can say WHICH
     // tool failed (the SDK error part carries only the call id).
     const toolCallNames = new Map<string, string>();
+    // One active record per real operation. A completed parallel call must
+    // never clear another call. Never carry a live state across drain leases.
+    const active = new Map<string, string>();
+    const finished = new Set<string>();
+    const observe = (key: string, label: string | null) => {
+      if (label) active.set(key, label);
+      else active.delete(key);
+      progress.liveAction = Array.from(active.values()).at(-1) ?? null;
+    };
     try {
       for (;;) {
         const { done, value } = await reader.read();
@@ -1108,6 +1122,7 @@ The previous attempt failed because every AI provider was temporarily out of cap
           const payload = line.slice(5).trim();
           if (!payload || payload === "[DONE]") continue;
           let evt: {
+            id?: string;
             type?: string;
             data?: unknown;
             toolName?: string;
@@ -1151,7 +1166,7 @@ The previous attempt failed because every AI provider was temporarily out of cap
           }
           // The model's real thinking: accumulate reasoning deltas so the
           // thinking pull-down can render them live (and after resume).
-          if (evt?.type === "reasoning-delta" && typeof evt.delta === "string") {
+          if (!normalBuilder && evt?.type === "reasoning-delta" && typeof evt.delta === "string") {
             reasoningText = (reasoningText + evt.delta).slice(-MAX_REASONING_CHARS);
           }
           if (evt?.type === "data-summary") {
@@ -1353,8 +1368,54 @@ The previous attempt failed because every AI provider was temporarily out of cap
             progress.research = evt.data ?? null;
           }
           const mapped = mapStreamEvent(evt, toolCallNames, normalBuilder);
-          if (mapped) pushLine(mapped);
-          await flush();
+          let boundary = false;
+          let duplicate = false;
+          if (normalBuilder) {
+            const before = progress.liveAction;
+            const type = evt.type ?? "";
+            const key = "tool:" + (evt.toolCallId ?? evt.toolName ?? "unknown");
+            // The pre-pass replays its finished text under id "thinking".
+            // Only its actual execution markers may start the live animation.
+            if (type === "data-step") {
+              const step = evt.data as {id?:string; label?:string; status?:string; group?:string; parent?:string; path?:string} | null;
+              if (typeof step?.id === "string" && typeof step.label === "string") {
+                const id = "step:" + step.id;
+                const planning = step.id.startsWith("planning-pass-");
+                const label = sanitizeUserText(step.label, 140);
+                if (step.status === "running") {
+                  finished.delete(id);
+                  observe(id, planning ? "Thinking" : label.replace(/^(Rewrote|Created) /, "Writing "));
+                } else if ((step.status === "done" || step.status === "error") && !finished.has(id)) {
+                  finished.add(id);
+                  observe(id, null);
+                  // Keep nested file operations and failures. The enclosing
+                  // tool already supplies the top-level completion line.
+                  if (planning || step.parent || step.status === "error") {
+                    const result = label.replace(/^Reading /, "Read ").replace(/^Writing /, "Wrote ");
+                    pushLine(step.status === "error" ? "⚠ " + label : "✓ " + result, true);
+                  }
+                }
+              }
+            } else if (type === "tool-input-available" && mapped) {
+              duplicate = !!evt.toolCallId && (finished.has(key) || active.has(key));
+              if (!duplicate) observe(key, mapped.replace(/^→ /, "").replace(/…$/, ""));
+            } else if (type.startsWith("tool-output-")) {
+              duplicate = !!evt.toolCallId && finished.has(key);
+              if (evt.toolCallId) finished.add(key);
+              observe(key, null);
+            } else if (["reasoning-start","reasoning-delta","reasoning-end"].includes(type) && evt.id !== "thinking") {
+              observe("reason:" + evt.id, type === "reasoning-end" ? null : "Thinking");
+            } else if (type === "text-start" || type === "text-delta" || type === "text-end") {
+              observe("text:" + evt.id, type === "text-end" ? null : "Writing response");
+            } else if (["finish-step","finish","error","abort","data-run-error","data-run-retry"].includes(type)) {
+              active.clear();
+              progress.liveAction = null;
+            }
+            boundary = before !== progress.liveAction &&
+              (before === "Thinking" || progress.liveAction === "Thinking");
+          }
+          if (mapped && !duplicate) pushLine(mapped, !!evt.toolCallId && normalBuilder);
+          await flush(boundary);
         }
         // Heartbeat the run record even when the agent is silently thinking,
         // so the client (and stale-sweeper) know the drain is alive.
@@ -1376,6 +1437,10 @@ The previous attempt failed because every AI provider was temporarily out of cap
       streamDropped = true;
       pushLine("⏸ Connection to the agent dropped — the run can resume where it stopped");
     } finally {
+      if (normalBuilder && progress.liveAction) {
+        progress.liveAction = null;
+        await flush(true);
+      }
       try {
         reader.releaseLock();
       } catch {

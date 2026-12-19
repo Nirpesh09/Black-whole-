@@ -104,6 +104,7 @@ function pretty(v: unknown): string {
 
 export function rowsFromParts(parts: AnyPart[], live: boolean, activity: Activity): Row[] {
   const rows: Row[] = [];
+  const explicit = parts.some((p) => p?.type === "data-live-action");
   const index = new Map<string, number>();
   const put = (r: Row) => {
     const at = index.get(r.id);
@@ -226,9 +227,11 @@ export function rowsFromParts(parts: AnyPart[], live: boolean, activity: Activit
             ? "error"
             : d.status === "done"
               ? "done"
-              : live
-                ? "running"
-                : "cancelled",
+              : d.status === "running"
+                ? live
+                  ? "running"
+                  : "cancelled"
+                : "recorded",
         detail: [d.detail, d.path, d.error].filter(Boolean).join("\n"),
       });
       continue;
@@ -247,6 +250,7 @@ export function rowsFromParts(parts: AnyPart[], live: boolean, activity: Activit
       const denied = state === "output-denied";
       const failed =
         state === "output-error" ||
+        out?.success === false ||
         denied ||
         out?.ok === false ||
         out?.applied === false ||
@@ -358,7 +362,7 @@ export function rowsFromParts(parts: AnyPart[], live: boolean, activity: Activit
               ? "cancelled"
               : done
                 ? "done"
-                : live && i === entries.length - 1 && /^[→▶↻]/.test(entry)
+                : live && !explicit && i === entries.length - 1 && /^[→▶↻]/.test(entry)
                   ? "running"
                   : "recorded",
           detail: entry,
@@ -547,13 +551,13 @@ function Clock({ start, heartbeat }: { start?: number; heartbeat?: number }) {
 export function StartingRun({ startedAt }: { startedAt?: number }) {
   return (
     <div className="ink-current" data-live="true" data-kind="think" role="status">
-      <span className="ink-pulse ink-sweep">Thinking</span> <Clock start={startedAt} />
+      <span>Sending request</span> <Clock start={startedAt} />
     </div>
   );
 }
 
 function currentTitle(row: Row | undefined, kind: keyof typeof marks, active: Row[]) {
-  if (!row) return "Thinking";
+  if (!row) return "Waiting for an update";
   const paths = new Set(
     active.filter((r) => ["files", "write"].includes(motionKind(r))).flatMap((r) => r.paths ?? []),
   );
@@ -837,11 +841,37 @@ export function NormalRunTimeline({
     blocked > 0 ||
     last?.status === "error";
 
-  const headline = live
-    ? current?.label.startsWith("Agent started")
+  const signal = parts.find((p) => p?.type === "data-live-action");
+  // Only a streaming part or a server lifecycle event is evidence of thinking.
+  // A heartbeat confirms connectivity, never an inference or a tool call.
+  const directThinking = parts.some(
+    (p) => p?.type === "reasoning" && p.state === "streaming" && p.id !== "thinking",
+  );
+  const directText = parts.some((p) => p?.type === "text" && p.state === "streaming");
+  const waiting = "Waiting for an update";
+  const [expiredStamp, expire] = useState<number>();
+  useEffect(() => {
+    if (!live || typeof heartbeat !== "number") return;
+    const timer = window.setTimeout(
+      () => expire(heartbeat),
+      Math.max(0, heartbeat + 30000 - Date.now()),
+    );
+    return () => window.clearTimeout(timer);
+  }, [heartbeat, live]);
+  const stale =
+    typeof heartbeat === "number" &&
+    (expiredStamp === heartbeat || Date.now() - heartbeat >= 30000);
+  const action = signal
+    ? (typeof signal.data?.label === "string" && signal.data.label.trim()) || waiting
+    : directThinking
       ? "Thinking"
-      : currentTitle(current ?? phase, current ? motionKind(current) : "think", active)
-    : "Run summary";
+      : directText
+        ? "Writing response"
+        : current?.label.startsWith("Agent started")
+          ? "Request received"
+          : currentTitle(current ?? phase, current ? motionKind(current) : "think", active);
+  const headline = !live ? "Run summary" : stale ? "Waiting for the server" : action;
+  const moving = !stale && headline !== waiting && headline !== "Request received";
   const kind = live
     ? /^Writing \d+ files$/.test(headline)
       ? "files"
@@ -930,7 +960,7 @@ export function NormalRunTimeline({
         <header>
           <div className="ink-current">
             <strong role="status" aria-atomic="true">
-              <span key={headline} className="ink-pulse ink-sweep">
+              <span key={headline} className={moving ? "ink-pulse ink-sweep" : "ink-waiting"}>
                 <StepLabel text={headline} />
               </span>
             </strong>

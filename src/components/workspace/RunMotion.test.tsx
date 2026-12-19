@@ -186,7 +186,7 @@ it("breathes once for a new server result and never replays the recovered log", 
 });
 
 describe("Normal Agent event transitions", () => {
-  it("keeps the shimmer mounted on heartbeats and groups completed operations", () => {
+  it("keeps a neutral status on heartbeats and groups completed operations", () => {
     const entries = ["✓ Read app.ts", "✓ Read nav.ts", "✓ Codebase searched", "✓ run command done"];
     const view = (updatedAt: number) => {
       const parts = [
@@ -195,15 +195,15 @@ describe("Normal Agent event transitions", () => {
       ];
       return <NormalRunTimeline parts={parts} live activity={collectActivity(parts, true)} />;
     };
-    const { container, rerender, unmount } = mount(view(100));
-    const label = container.querySelector(".ink-sweep");
-    expect(label?.textContent).toBe("Thinking");
+    const { container, rerender, unmount } = mount(view(Date.now() - 1000));
+    const label = container.querySelector(".ink-waiting");
+    expect(label?.textContent).toBe("Waiting for an update");
     const button = container.querySelector(".ink-group button")!;
     expect(button.textContent).toBe("Read 2 files, searched 1 time, ran 1 command");
     fireEvent.click(button);
-    rerender(view(200));
+    rerender(view(Date.now()));
     expect(button.getAttribute("aria-expanded")).toBe("true");
-    expect(container.querySelector(".ink-sweep")).toBe(label);
+    expect(container.querySelector(".ink-waiting")).toBe(label);
     expect(container.querySelectorAll(".ink-step")).toHaveLength(4);
     unmount();
   });
@@ -236,5 +236,60 @@ describe("Normal Agent event transitions", () => {
     expect(container.querySelector(".ink-public")?.textContent).toBe("Checking the preview.");
     expect(container.querySelectorAll(".ink-word")).toHaveLength(1);
     unmount();
+  });
+});
+
+describe("Evidence for a live status", () => {
+  it.each([
+    [],
+    [{ type: "data-heartbeat", data: { updatedAt: Date.now() } }],
+    [{ type: "reasoning", state: "done", text: "old plan" }],
+    [{ type: "reasoning", state: "streaming", id: "thinking", text: "replayed plan" }],
+    [{ type: "data-timeline", entries: ["▶ Agent started — working in background"] }],
+  ])("does not infer thinking from silence or history %#", (...parts) => {
+    const html = render(parts);
+    expect(html).not.toContain("Thinking");
+    expect(html).not.toContain("ink-sweep");
+  });
+  it("clears the previous operation on an explicit idle snapshot", () => {
+    const parts = [
+      { type: "data-timeline", entries: ["→ Reading old.ts…"] },
+      { type: "data-live-action", data: { label: null } },
+    ];
+    expect(visibleText(render(parts))).toContain("Waiting for an update");
+    expect(render(parts)).not.toContain("ink-sweep");
+  });
+  it("only animates confirmed work and stops after a stale heartbeat", () => {
+    const view = (label: string | null, stamp = Date.now()) => {
+      const parts = [
+        { type: "data-live-action", data: { label } },
+        { type: "data-heartbeat", data: { updatedAt: stamp } },
+      ];
+      return <NormalRunTimeline parts={parts} live activity={collectActivity(parts, true)} />;
+    };
+    const { container, rerender, unmount } = mount(view("Thinking"));
+    const current = () => container.querySelector(".ink-sweep");
+    expect(current()?.textContent).toBe("Thinking");
+    rerender(view("Writing response"));
+    expect(current()?.textContent).toBe("Writing response");
+    rerender(view("Running checks"));
+    expect(current()?.textContent).toBe("Running checks");
+    rerender(view("Thinking", Date.now() - 31000));
+    expect(current()).toBeNull();
+    expect(container.textContent).toContain("Waiting for the server");
+    rerender(view(null));
+    expect(current()).toBeNull();
+    unmount();
+  });
+  it("does not mark a negative tool result as successful", () => {
+    const html = render([
+      {
+        type: "tool-run_command",
+        toolCallId: "negative",
+        state: "output-available",
+        output: { success: false },
+      },
+    ]);
+    expect(visibleText(html)).toContain("1 failed");
   });
 });
