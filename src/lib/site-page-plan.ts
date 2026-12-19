@@ -1,3 +1,5 @@
+import { requestedContent } from "./dashboard-brief";
+
 // A static site's page inventory is distinct from its shared scripts and styles.
 const counts = [
   "zero",
@@ -34,7 +36,8 @@ function pagePath(value: string): string | null {
   return "pages/" + file;
 }
 
-export function sitePlan(prompt: string): SitePlan {
+export function sitePlan(brief: string): SitePlan {
+  const prompt = requestedContent(brief);
   const none = { minimum: 0, paths: [] };
   if (
     /\b(?:single|one|1)[ -]page\b|\b(?:delete|remove|rename)\b|\b(?:react|next\.js|vue|svelte|angular|spa)\b/i.test(

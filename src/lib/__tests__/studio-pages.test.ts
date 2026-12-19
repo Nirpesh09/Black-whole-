@@ -1,3 +1,4 @@
+import { dashboardBrief, requestedContent } from "../dashboard-brief";
 import { expect, it } from "vitest";
 import { sitePlan, plannedSiteFiles, missingPages } from "../site-page-plan";
 import { applyEdits, diffFileSets } from "../project-map.server";
@@ -89,4 +90,30 @@ it.each([
   const file = { path, content: "no" };
   expect(applyEdits([], [file]).errors).toHaveLength(1);
   expect(() => projectArchive([file])).toThrow();
+});
+
+it.each(["web", "mobile", "landing"])(
+  "parses only the requested routes for a dashboard %s brief",
+  (type) => {
+    const prompt = dashboardBrief(type, "Build a three-page shop with Home, Cart and Checkout");
+    const paths = ["index.html", "pages/cart.html", "pages/checkout.html"];
+    const plan = sitePlan(prompt);
+    expect(plan).toEqual({ minimum: 3, paths });
+    expect(plannedSiteFiles(prompt, [], ["index.html"])).toEqual(paths);
+    expect(
+      missingPages(
+        plan,
+        paths.map((path) => ({ path })),
+      ),
+    ).toBeNull();
+    expect(sitePlan(dashboardBrief(type, "Build a multi-page website"))).toEqual({
+      minimum: 2,
+      paths: [],
+    });
+  },
+);
+it("keeps freeform text and embedded requests intact", () => {
+  const example = "Build a site.\n\nRequest: preserve this text.";
+  expect(requestedContent(example)).toBe(example);
+  expect(requestedContent(dashboardBrief("web", example))).toBe(example);
 });

@@ -43,6 +43,7 @@ import { DashboardChat } from "@/components/dashboard-shell/DashboardChat";
 import { SlashMenu } from "@/components/dashboard-shell/SlashMenu";
 import { MissionDialog } from "@/components/dashboard-shell/MissionDialog";
 import { useSlashCommands } from "@/components/dashboard-shell/useSlashCommands";
+import { dashboardBrief } from "@/lib/dashboard-brief";
 import { detectOsKind, osBrief, type OsKind } from "@/lib/os-mode";
 import type { DashboardTab, DashboardTabMode } from "@/components/dashboard-shell/DashboardTabs";
 import { useAuth } from "@/hooks/use-auth";
@@ -672,14 +673,6 @@ function DashboardHome() {
     return () => window.removeEventListener("keydown", keyboard);
   });
 
-  const BUILD_TYPE_BRIEF: Record<string, string> = {
-    web: "Build type: Web application — a multi-screen product with real navigation, persistent state and a data layer. Build the working app shell first, then each screen.",
-    mobile:
-      "Build type: Mobile application — phone-first for a 390px viewport, bottom navigation, thumb-reachable primary actions, native-feeling transitions and an installable web-app manifest.",
-    landing:
-      "Build type: Landing page — one scrolling page built to convert: a single hero promise, proof, features, pricing, FAQ and one strong closing call to action. No app navigation.",
-  };
-
   const startBuild = async (text: string) => {
     const body = text.trim();
     if (!body || starting) return;
@@ -701,7 +694,7 @@ function DashboardHome() {
     const brief =
       buildType === "os"
         ? osBrief(detectOsKind(body) ?? osKind, briefBody)
-        : `${BUILD_TYPE_BRIEF[buildType] ?? BUILD_TYPE_BRIEF.web}\n\nRequest: ${briefBody}`;
+        : dashboardBrief(buildType, briefBody);
     retitleActiveTab(body);
     setStarting(true);
     slash.clearChips();
