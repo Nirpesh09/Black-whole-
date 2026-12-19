@@ -324,7 +324,7 @@ export function useBackgroundChat(opts: {
 
   /** Render the run's live timeline as a synthetic assistant message. */
   const renderProgress = useCallback(
-    (timeline: string[], reasoning?: string, tasks?: AnyPart[] | null, lastServerUpdateMs?: number, opening?: string, research?: AnyPart | null) => {
+    (timeline: string[], reasoning?: string, tasks?: AnyPart[] | null, lastServerUpdateMs?: number, opening?: string, research?: AnyPart | null, updates?: unknown, offset?: unknown) => {
     const text = timeline.join("\n");
     setMessages((prev) => {
       const idx = prev.findIndex((m) => m.id === BG_MSG_ID);
@@ -346,7 +346,7 @@ export function useBackgroundChat(opts: {
       if (reasoning && reasoning.trim()) parts.push({ type: "reasoning", text: reasoning });
       if (research && typeof research === "object") parts.push({ type: "data-research", data: research });
       if (opening?.trim()) parts.push({ type: "data-public-opening", data: { text: opening } });
-      parts.push({ type: "data-timeline", entries: [...timeline] });
+      parts.push({ type: "data-timeline", entries: [...timeline], updates: Array.isArray(updates) ? updates : [], offset: typeof offset === "number" ? offset : 0 });
       if (lastServerUpdateMs && lastServerUpdateMs > 0)
         parts.push({ type: "data-heartbeat", data: { updatedAt: lastServerUpdateMs } });
       if (Array.isArray(tasks) && tasks.length)
@@ -430,6 +430,7 @@ export function useBackgroundChat(opts: {
     [projectId, loadHistory, stopPolling, clearProgressMessage],
   );
 
+  const latestSnapshot = useRef(0);
   const pollOnce = useCallback(async () => {
     // Hidden tabs do not poll: a run left running for hours would otherwise
     // hit the server every 2 s for status nobody is reading. The interval
@@ -458,6 +459,8 @@ export function useBackgroundChat(opts: {
       Date.parse(String(s.updated_at ?? "")) || 0,
       Number(progress.drainClaimedAt) || 0,
     );
+    if (s.status === "running" && stamp && stamp < latestSnapshot.current) return;
+    latestSnapshot.current = stamp;
     const reasoning = typeof progress.reasoning === "string" ? progress.reasoning : "";
     const research = (progress.research ?? null) as AnyPart | null;
     const runTasks = Array.isArray(progress.tasks) ? (progress.tasks as AnyPart[]) : null;
@@ -489,7 +492,7 @@ export function useBackgroundChat(opts: {
       prev ? { ...prev, currentStep: String(s.current_step ?? prev.currentStep) } : prev,
     );
     renderProgress(timeline, reasoning, runTasks, stamp > 0 ? stamp : undefined,
-      typeof progress.publicOpening === "string" ? progress.publicOpening : undefined, research);
+      typeof progress.publicOpening === "string" ? progress.publicOpening : undefined, research, progress.publicUpdates, progress.timelineOffset);
 
     if (s.status === "completed" || s.status === "failed" || s.status === "stopped") {
       await finishRun(
@@ -505,6 +508,7 @@ export function useBackgroundChat(opts: {
       const next = { ...init, currentStep: "Starting…" };
       finishingRef.current=null;
       runRef.current = next;
+      latestSnapshot.current = 0;
       setRun(next);
       renderProgress(["▶ Agent started — working in background"]);
       // A new run starts with an empty file set: reset the touched

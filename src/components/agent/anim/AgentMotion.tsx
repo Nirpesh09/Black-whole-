@@ -176,6 +176,7 @@ export function ParticleBurst({ fire }: { fire: number }) {
  */
 export function useLiveScroll(ref: React.RefObject<HTMLElement | null>, deps: unknown[]) {
   const [following, setFollowing] = useState(true);
+  const animating = useRef(false);
   const userIntent = useRef<"follow" | "review">("follow");
 
   const atLiveEdge = useCallback((el: HTMLElement, threshold = 64) => {
@@ -186,6 +187,7 @@ export function useLiveScroll(ref: React.RefObject<HTMLElement | null>, deps: un
     const el = ref.current;
     if (!el) return;
     const onScroll = () => {
+      if (animating.current) return;
       const near = atLiveEdge(el);
       userIntent.current = near ? "follow" : "review";
       setFollowing(near);
@@ -198,9 +200,41 @@ export function useLiveScroll(ref: React.RefObject<HTMLElement | null>, deps: un
     const el = ref.current;
     if (!el) return;
     if (userIntent.current !== "follow") return;
-    // Instant anchoring while streaming: queued smooth scrolls fight each other
-    // and produce the stutter this is meant to remove.
-    el.scrollTop = el.scrollHeight;
+    const distance = el.scrollHeight - el.clientHeight - el.scrollTop;
+    if (
+      !el.classList.contains("ink-scroll") ||
+      reducedMotion() ||
+      el.closest('[data-quiet="true"]') ||
+      distance <= 1 ||
+      distance > el.clientHeight
+    ) {
+      el.scrollTop = el.scrollHeight;
+      return;
+    }
+    // Track the changing bottom in one cancellable frame loop. User input
+    // immediately hands control back, including during a paragraph reveal.
+    const start = el.scrollTop;
+    const since = performance.now();
+    let frame = 0;
+    animating.current = true;
+    const cancel = () => {
+      animating.current = false;
+      cancelAnimationFrame(frame);
+    };
+    const advance = (now: number) => {
+      const t = Math.max(0, Math.min(1, (now - since) / 260));
+      const bottom = el.scrollHeight - el.clientHeight;
+      el.scrollTop = start + (bottom - start) * (1 - (1 - t) ** 3);
+      if (t < 1) frame = requestAnimationFrame(advance);
+      else animating.current = false;
+    };
+    frame = requestAnimationFrame(advance);
+    const interrupts = ["wheel", "touchstart", "pointerdown", "keydown"];
+    for (const event of interrupts) el.addEventListener(event, cancel, { passive: true });
+    return () => {
+      cancel();
+      for (const event of interrupts) el.removeEventListener(event, cancel);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);
 

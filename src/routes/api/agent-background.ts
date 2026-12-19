@@ -703,6 +703,12 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
   const timeline: string[] = opts.resumeTimeline?.length
     ? [...opts.resumeTimeline.slice(-80), "▶ Resumed — continuing where it left off"]
     : ["▶ Agent started — working in background"];
+  // Anchor public assistant paragraphs to the absolute operation index so
+  // rolling the timeline or reclaiming a drain cannot reorder the chat.
+  let offset = Number(progress.timelineOffset ?? 0) + Math.max(0, (opts.resumeTimeline?.length ?? 0) - 80);
+  const updates = Array.isArray(progress.publicUpdates)
+    ? progress.publicUpdates.slice(-8) as {after:number; text:string}[] : [];
+  let paragraph: {after:number; text:string} | undefined;
   let reasoningText = typeof progress.reasoning === "string" ? (progress.reasoning as string) : "";
   let currentStep = opts.resumeTimeline?.length ? "Resuming…" : "Starting…";
   let lastFlush = 0;
@@ -727,7 +733,7 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
     const t = line.trim();
     if (!t || timeline[timeline.length - 1] === t) return;
     timeline.push(t);
-    if (timeline.length > 120) timeline.splice(0, timeline.length - 120);
+    if (timeline.length > 120) offset += timeline.splice(0, timeline.length - 120).length;
     currentStep = t;
     opts.onLine?.(t);
   };
@@ -735,6 +741,10 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
     if (!force && Date.now() - lastFlush < 1500) return;
     lastFlush = Date.now();
     progress.drainClaimedAt = Date.now();
+    if (normalBuilder) {
+      progress.timelineOffset = offset;
+      progress.publicUpdates = updates.map(item => ({...item}));
+    }
     if (reasoningText) progress.reasoning = reasoningText;
     // Persist the facts the done/left summaries read (tasks are set on
     // data-tasks events; files/summary facts are drain locals).
@@ -1103,6 +1113,20 @@ The previous attempt failed because every AI provider was temporarily out of cap
             evt = JSON.parse(payload);
           } catch {
             continue;
+          }
+          if (normalBuilder && progress.openingClosed) {
+            if (evt.type === "text-delta" && typeof evt.delta === "string" && evt.delta) {
+              if (!paragraph) {
+                paragraph = { after: offset + timeline.length, text: "" };
+                updates.push(paragraph);
+                if (updates.length > 8) updates.shift();
+              }
+              // Only public answer deltas. Never forward tool arguments or reasoning.
+              paragraph.text = (paragraph.text + evt.delta).slice(0, 4000);
+            } else if (evt.type === "text-end" || evt.type === "text-start" ||
+                       evt.type === "tool-input-start" || evt.type === "tool-input-available") {
+              paragraph = undefined;
+            }
           }
           if (normalBuilder && !progress.openingClosed) {
             if (evt.type === "text-delta" && typeof evt.delta === "string") {
