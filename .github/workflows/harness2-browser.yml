@@ -1,0 +1,28 @@
+name: Harness² offline browser fixtures
+
+on:
+  pull_request:
+    paths:
+      - "scripts/harness2-*.mjs"
+      - ".github/workflows/harness2-browser.yml"
+      - "package-lock.json"
+
+permissions:
+  contents: read
+
+jobs:
+  browser-fixtures:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npx --no-install playwright-core install --with-deps --only-shell chromium
+      - run: node --test scripts/harness2-browser-inspector.check.mjs scripts/harness2-pilot-e2e.check.mjs scripts/harness2-paired-controller.test.mjs scripts/harness2-paired-score.test.mjs scripts/harness2-local-profile.test.mjs scripts/harness2-offline-artifact.test.mjs scripts/harness2-candidate-policy.test.mjs scripts/harness2-offline-propose.test.mjs
+      - run: node scripts/harness2-shadow-demo.mjs

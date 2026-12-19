@@ -1,0 +1,33 @@
+name: Harness² offline provider wire smoke
+
+on:
+  pull_request:
+    paths:
+      - "scripts/harness2-scripted-provider.check.mjs"
+      - "scripts/harness2-local-profile.mjs"
+      - ".github/workflows/harness2-provider.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  loopback-provider:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Acquire Node image
+        run: docker pull node:22-bookworm-slim
+      - name: Run synthetic provider smoke without egress
+        shell: bash
+        run: |
+          image_id="$(docker image inspect --format '{{.Id}}' node:22-bookworm-slim)"
+          name="harness2-wire-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          trap 'docker rm -f "$name" >/dev/null 2>&1 || true' EXIT
+          timeout --kill-after=5s 35s docker run --rm --pull=never --name "$name" \
+            --network none --read-only --cap-drop ALL --security-opt no-new-privileges \
+            --pids-limit 64 --memory 192m --cpus 1 --user 1000:1000 \
+            --volume "$PWD/scripts:/qa:ro" --workdir /qa \
+            "$image_id" node harness2-scripted-provider.check.mjs
