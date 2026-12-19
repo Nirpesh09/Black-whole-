@@ -10,7 +10,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { savedSiteFiles } from "./saved-site-files";
 import { hashSitePassword, loadSite, normalizeSitePath, verifySiteLinks } from "./site-platform.server";
 import { purgeSiteEdgeCache } from "./site-edge-cache.server";
 
@@ -153,12 +152,8 @@ export const publishSiteFiles = createServerFn({ method: "POST" })
     // Publishing must read its durable pages, not treat that as the whole site.
     let sourceFiles = data.files;
     if (data.useSavedFiles) {
-      const { data: rows, error } = await context.supabase.from("messages")
-        .select("parts").eq("project_id", project.id)
-        .in("role", ["file", "assistant"])
-        .order("created_at", { ascending: false }).limit(200);
-      if (error) throw new Error("Could not load saved project files. Nothing was published.");
-      const saved = savedSiteFiles(rows ?? []);
+      const { projectSource }=await import("./project-source.server");
+      const saved=await projectSource(supabaseAdmin,project.id);
       if (saved.length) sourceFiles = Object.fromEntries(saved.map(f => [f.path, f.content]));
     }
     // Normalise + drop anything that is not a real page or asset.

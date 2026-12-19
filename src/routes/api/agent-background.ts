@@ -1,3 +1,4 @@
+import {sitePlan,missingPages} from "@/lib/site-page-plan";
 import {requestsEdit, savedPaths, changedPaths} from "@/lib/build-evidence";
 import { fileAction } from "@/lib/workspace-steps";
 import { PHASE_LABEL, type AgentPhase } from "@/lib/agent-phase";
@@ -859,7 +860,13 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
   let waitingForUser = false;
   let streamDropped = false;
   const missingChange = () => progress.requiresChange === true && !filesTouched.size && !planProposed && !waitingForUser;
+  if(normalBuilder && progress.requiresChange && !progress.planMode && !progress.pagePlan){
+    progress.pagePlan=sitePlan(extractPromptText((requestBody?.messages as unknown[])??[]));
+  }
+  const pagePlan=(progress.pagePlan as ReturnType<typeof sitePlan>|undefined)??sitePlan("");
+  let pageIssue:string|null=null;
   const canFinish = () => {
+    if(pageIssue&&!waitingForUser&&!planProposed)return false;
     if (!verifyCompletion) return sawSummary && !isEmptyBuildSummary();
     if (!sawSummary || runError || streamDropped) return false;
     if (waitingForUser) return true;
@@ -1151,6 +1158,17 @@ The previous attempt failed because every AI provider was temporarily out of cap
             if (normalBuilder && summaryFiles > 0) progress.needsBuildCheck = true;
             if (verifyCompletion && d.checksOk === true) progress.needsBuildCheck = false;
             if (verifyCompletion && d.checksOk === false) progress.needsBuildCheck = true;
+            if(pagePlan.minimum && !planProposed && !waitingForUser && Array.isArray(d.projectFiles)){
+              pageIssue = missingPages(pagePlan, d.projectFiles.filter(
+                (file):file is {path:string}=>typeof file?.path==="string" && file.bytes!==0,
+              ));
+              if(pageIssue){
+                d.checksOk=false;
+                d.checksSummary=pageIssue;
+                progress.needsBuildCheck=true;
+                pushLine(pageIssue);
+              }
+            }
             // Trimmed copy for the final summary written to the run record.
             // Read the previous verdict before the assignment: inside the
             // object literal TypeScript narrows `lastSummary` to the type
@@ -1491,6 +1509,9 @@ The previous attempt failed for a temporary reason (the AI service was busy or t
     }
 
     const totalNudges = (progress.totalNudges as number | undefined) ?? 0;
+    if(pageIssue && !planProposed && !waitingForUser && totalNudges>=Math.min(2,runCaps.maxTotalNudges)){
+      runError=pageIssue+" Open Code to inspect saved work. Retry the missing pages.";
+    }
     const terminal =
       canFinish() || ownModelServed || runError || streamDropped
         ? true
@@ -1536,7 +1557,7 @@ The previous attempt failed for a temporary reason (the AI service was busy or t
     await flush(true);
     const continued = await buildContinueBody(
       normalBuilder
-        ? CONTINUE_PREAMBLE +
+        ? CONTINUE_PREAMBLE + (pageIssue ? "\n"+pageIssue+" Write the missing pages with apply_patch and verify their links." : "") +
             "\nDo NOT re-read files you already read this run — the files on disk are unchanged since your last round unless you wrote them. Continue unfinished items: write the missing fix, run the failing check, or report plainly what is still missing and stop. Do not end the turn after only reading files."
         : emptyBuildRound
           ? CONTINUE_PREAMBLE + `\n\n${emptyBuildContinueInstruction()}`

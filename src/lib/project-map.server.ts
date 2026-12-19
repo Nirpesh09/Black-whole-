@@ -1,3 +1,4 @@
+import {projectPath} from "./project-path";
 // Project understanding, search, patching and diffs for the build agent.
 // Pure functions over the project's real stored files — no model calls.
 import { createTwoFilesPatch, diffLines } from "diff";
@@ -137,7 +138,9 @@ export function applyEdits(files: CodeFile[], edits: PatchEdit[]) {
   const next = new Map(files.map((f) => [f.path, f.content]));
   const errors: string[] = [];
   for (const e of edits) {
-    const path = e.path.replace(/^\/+/, "");
+    let path:string;
+    try{path=projectPath(e.path.replace(/^\/(?!\/)/,""))}
+    catch{errors.push("Invalid project file path: "+e.path.slice(0,120));continue}
     if (e.delete) {
       if (!next.delete(path)) errors.push(`${path}: cannot delete, file not found`);
       continue;
@@ -160,7 +163,7 @@ export function applyEdits(files: CodeFile[], edits: PatchEdit[]) {
       errors.push(`${path}: find text matched ${count} times (must match exactly once) — read_file and copy the exact text`);
       continue;
     }
-    next.set(path, current.replace(e.find, e.replace ?? ""));
+    next.set(path, current.replace(e.find, () => e.replace ?? ""));
   }
   return { files: [...next].map(([path, content]) => ({ path, content })), errors };
 }

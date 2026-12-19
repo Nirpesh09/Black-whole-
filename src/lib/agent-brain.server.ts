@@ -1,3 +1,4 @@
+import {plannedSiteFiles} from "./site-page-plan";
 // Shared "agent brain" used by BOTH agents (Superagent and the project builder).
 // It owns the four stages that make a build feel deliberate instead of random:
 //   1. analyse the brief   2. propose a plan   3. build premium output   4. self-review
@@ -594,6 +595,7 @@ export function orderBuildPaths(rawList: string[]): {
 }
 export async function buildPremiumSite(opts: {
   prompt: string;
+  pageRequest?:string;
   analysis?: BriefAnalysis | null;
   planSteps?: string[];
   previousFiles?: GeneratedFile[];
@@ -805,7 +807,7 @@ ${GAME_BUILD_RULES}` + FILE_FORMAT_INSTRUCTIONS;
     // analysis order, deduped. A page is never written before the manifest
     // and data it must agree with. The entry is the index, not whatever
     // happens to be first in the order (site.json).
-    const { orderedPaths, indexPath, entryPath } = orderBuildPaths(rawList);
+    const { orderedPaths, indexPath, entryPath } = orderBuildPaths(plannedSiteFiles(opts.pageRequest ?? opts.prompt,a?.pages??[],rawList));
     const generated = new Map<string, string>();
     // Sticky provider cursor: each file starts on the provider that
     // delivered the previous file (a backend that just worked is the most

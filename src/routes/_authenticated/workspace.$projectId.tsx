@@ -272,7 +272,7 @@ function Workspace() {
     return () => {
       cancelled = true;
     };
-  }, [projectId, html]);
+  }, [projectId, html, filesQ.data]);
 
   // A brand-new project auto-starts from its brief — unless it was created from
   // a template, in which case the agent asks what changes to make first.
@@ -371,24 +371,30 @@ function Workspace() {
     return () => window.removeEventListener("message", onMsg);
   }, [xrayOn]);
 
-  // Export: download the current site as a single, self-contained index.html.
-  const downloadSite = useCallback(() => {
-    if (!html) return;
+  const downloadSite = useCallback(async () => {
+    if (!html && !codeFiles.length) return;
     try {
-      const blob = new Blob([html], { type: "text/html;charset=utf-8" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = "index.html";
+      const archive = !isOs && codeFiles.length>1;
+      let blob:Blob;
+      if(archive){
+        const {projectArchive}=await import("@/lib/project-archive");
+        blob=projectArchive(codeFiles);
+      }else{
+        blob=new Blob([html || codeFiles[0].content],{type:"text/html;charset=utf-8"});
+      }
+      const url=URL.createObjectURL(blob);
+      const a=document.createElement("a");
+      a.href=url;
+      a.download=archive?"project.zip":"index.html";
       document.body.appendChild(a);
       a.click();
       a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 5000);
-      toast.success("Downloaded index.html");
-    } catch {
-      toast.error("Could not download the site.");
+      setTimeout(()=>URL.revokeObjectURL(url),5000);
+      toast.success("Downloaded "+a.download);
+    }catch{
+      toast.error("Could not download the site. Check your project file paths.");
     }
-  }, [html]);
+  },[html,codeFiles,isOs]);
 
   const plan = me?.profile?.plan ?? "free";
 
@@ -603,7 +609,7 @@ function Workspace() {
         }}
         xray={xrayOn}
         toggleXray={() => setXrayOn((x) => !x)}
-        download={html ? downloadSite : undefined}
+        download={html || codeFiles.length ? downloadSite : undefined}
       />
     );
   return (

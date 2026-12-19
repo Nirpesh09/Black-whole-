@@ -203,6 +203,16 @@ export function StudioWorkspace({
   }, []);
   const [device, setDevice] = useState<Device>("desktop");
   const [actionsOpen, setActionsOpen] = useState(false);
+  const [selectedPage, setSelectedPage] = useState("");
+  const pages = files
+    .map((file) => file.path.replace(/^\//, ""))
+    .filter((path) => /\.html?$/i.test(path))
+    .sort((a, b) => (a === "index.html" ? -1 : b === "index.html" ? 1 : a.localeCompare(b)));
+  const page = pages.includes(selectedPage) ? selectedPage : pages[0];
+  const pageSrc =
+    preview.src && page && page !== "index.html"
+      ? preview.src + (preview.src.includes("?") ? "&" : "?") + "page=" + encodeURIComponent(page)
+      : preview.src;
   const [full, setFull] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -328,8 +338,8 @@ export function StudioWorkspace({
             {download && (
               <button
                 type="button"
-                aria-label="Download HTML"
-                title="Download index.html"
+                aria-label={files.length > 1 ? "Download project ZIP" : "Download HTML"}
+                title={files.length > 1 ? "Download project ZIP" : "Download index.html"}
                 onClick={download}
               >
                 <Download />
@@ -355,6 +365,22 @@ export function StudioWorkspace({
               {full ? <Minimize2 /> : <Maximize2 />}
             </button>
           </header>
+          {view === "preview" && preview.ready && preview.src && pages.length > 1 && (
+            <label className="flex items-center gap-3 border-b border-white/10 px-4 py-2 text-xs">
+              Project page
+              <select
+                className="min-w-0 flex-1 rounded-md bg-neutral-900 p-2 text-white"
+                value={page}
+                onChange={(e) => setSelectedPage(e.target.value)}
+              >
+                {pages.map((path) => (
+                  <option key={path} value={path}>
+                    {path}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           {view === "activity" && <ActivityLog activity={activity} busy={busy} parts={parts} />}
           {view === "code" && <SourceBrowser files={files} />}
           {/* Keep the same frame when inspecting a file or run. Navigation and
@@ -364,7 +390,8 @@ export function StudioWorkspace({
               <iframe
                 ref={preview.frame}
                 title="Live preview"
-                src={preview.src}
+                src={pageSrc}
+                referrerPolicy="no-referrer"
                 srcDoc={preview.doc}
                 sandbox="allow-scripts allow-forms allow-modals"
               />

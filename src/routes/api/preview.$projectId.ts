@@ -22,8 +22,8 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { verifyPreviewToken } from "@/lib/preview-token.server";
 import { injectXray } from "@/components/workspace/xray";
 import { injectPreviewErrorBridge } from "@/lib/preview-error-bridge";
-import { assembleHtml, type GeneratedFile } from "@/lib/cosmic-agent.server";
-import { savedSiteFiles } from "@/lib/saved-site-files";
+import { assembleHtml } from "@/lib/cosmic-agent.server";
+import { projectSource } from "@/lib/project-source.server";
 import { contentTypeFor, normalizeSitePath, pickFile } from "@/lib/site-platform.server";
 import { cleanPreviewPage, inlinePreviewAssets, previewResponseHeaders, rewriteCssUrls, rewritePreviewLinks } from "@/lib/preview-links";
 import { injectNavShim } from "@/lib/site-nav-shim";
@@ -83,15 +83,9 @@ export const Route = createFileRoute("/api/preview/$projectId")({
           files: Record<string, string>;
           nativeDraft: boolean;
         }> => {
-          const { data: rows } = await supabaseAdmin
-            .from("messages")
-            .select("parts")
-            .eq("project_id", projectId)
-            .in("role", ["file", "assistant"])
-            .order("created_at", { ascending: false })
-            .limit(200);
+          const revision=await projectSource(supabaseAdmin,projectId);
           const files: Record<string, string> = {};
-          for (const f of savedSiteFiles(rows ?? [])) {
+          for (const f of revision) {
             files[normalizeSitePath(f.path)] = f.content;
           }
           if (!canUseNativeDraftFiles(project, Object.keys(files).length > 0)) {
@@ -186,35 +180,11 @@ export const Route = createFileRoute("/api/preview/$projectId")({
         let rawHtml = project.preview_html;
         let nativeDraft = false;
         if (!rawHtml) {
-          // The build has written real files but no completed build_website
-          // call has stamped preview_html yet (still building, or a run
-          // paused mid-way). Serve the latest file set assembled exactly
-          // the way a finished build would, so the Preview tab always
-          // shows the site as it currently exists instead of a dead 404.
-          const { data: rows } = await supabaseAdmin
-            .from("messages")
-            .select("parts, created_at")
-            .eq("project_id", projectId)
-            .eq("role", "file")
-            .order("created_at", { ascending: false })
-            .limit(200);
-          const latestByPath = new Map<string, string>();
-          for (const row of rows ?? []) {
-            const pf = (row.parts as { project_file?: { path?: string; content?: string } } | null)
-              ?.project_file;
-            if (pf?.path && typeof pf.content === "string" && !latestByPath.has(pf.path)) {
-              latestByPath.set(pf.path, pf.content);
-            }
-          }
-          const files: GeneratedFile[] = [...latestByPath.entries()].map(([path, content]) => ({
-            path,
-            content,
-          }));
-          if (files.length) rawHtml = assembleHtml(files);
-        }
-        if (!rawHtml) {
           const draft = await loadDraftFiles();
-          if (draft.nativeDraft) {
+          if(!draft.nativeDraft){
+            const files=Object.entries(draft.files).map(([path,content])=>({path:path.slice(1),content}));
+            if(files.length)rawHtml=assembleHtml(files);
+          }else {
             const home = pickFile(draft.files, "/index.html");
             if (home) {
               rawHtml = inlinePreviewAssets(home, draft.files, "/index.html");

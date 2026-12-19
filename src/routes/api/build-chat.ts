@@ -1,3 +1,5 @@
+import {projectPath as normaliseProjectPath} from "@/lib/project-path";
+import {sitePlan,missingPages} from "@/lib/site-page-plan";
 import {languageGuide,setupCommands,TOOLCHAINS} from "@/lib/agent-toolchains";
 import {requestsEdit} from "@/lib/build-evidence";
 import { keepTrustedAssistantTurns } from "@/lib/trusted-history";
@@ -169,22 +171,6 @@ type FileOperation = {
   bytes?: number;
   status: "done";
 };
-
-function normaliseProjectPath(input: string): string {
-  const path = input
-    .trim()
-    .replaceAll("\\", "/")
-    .replace(/^\.\/+/, "");
-  if (
-    !path ||
-    path.startsWith("/") ||
-    path.includes("\0") ||
-    path.split("/").some((segment) => segment === "..")
-  ) {
-    throw new Error(`Invalid project file path: ${input}`);
-  }
-  return path;
-}
 
 function textOf(m: UIMessage): string {
   return (m.parts ?? [])
@@ -1519,6 +1505,29 @@ export const Route = createFileRoute("/api/build-chat")({
         // Detection is the buildKind flag OR the marker in the stored
         // prompt, so follow-up runs in the project stay OS runs.
         const isOsProject = body.buildKind === "os" || isOsBuild(project.prompt ?? "");
+        const pageRequest = isResumeInstruction(lastUserText)
+          ? [...messages].reverse().find(m=>m.role==="user"&&!isResumeInstruction(textOf(m)))
+          : lastUser;
+        const pagePrompt=pageRequest?textOf(pageRequest):"";
+        const pagePlan=sitePlan(canBuild&&!isGameProject&&!isOsProject?pagePrompt:"");
+        const verifyPages = pagePlan.minimum ? (await import("@/lib/site-platform.server")).verifySiteLinks : null;
+        function checkPages(report:import("@/lib/project-checks.server").CheckReport, files:CodeFile[]){
+          if(!verifyPages)return;
+          const site=Object.fromEntries(files.map(f=>["/"+f.path.replace(/^\//,""),f.content]));
+          for(const issue of verifyPages(site)){
+            if(issue.reason!=="link points at a page that does not exist")continue;
+            report.ok=false;
+            report.issues.push({path:issue.file,line:null,severity:"error",message:"Broken link: "+issue.target.slice(0,160)});
+          }
+          const message=missingPages(pagePlan,files);
+          if(message){
+            report.ok=false;
+            report.issues.push({path:"index.html",line:null,severity:"error",message});
+          }
+        }
+        if(pagePlan.minimum){
+          system+="\nCreate at least "+pagePlan.minimum+" separate, populated HTML files. Required paths: "+pagePlan.paths.join(", ")+". Use nested folders, shared styles and scripts, relative links at the correct depth and working navigation back to home. Do not replace pages with hash sections. Use apply_patch for missing files, then run_checks.";
+        }
         if (canBuild && !isGameProject && !isOsProject) {
           system += "\n\nAutonomous workspace build: turn the user's goal into observable acceptance criteria. For multi-step builds, use update_tasks to track implementation and verification. Read existing files before editing. On continuation, inspect saved changes and resume at the first unmet criterion. After the final edit run_checks, and exercise the affected entry point with the available project tools. Report the actual result and any remaining blocker.";
         }
@@ -2100,6 +2109,7 @@ export const Route = createFileRoute("/api/build-chat")({
             phase: "verify",
           });
           const report = runProjectChecks(files, []);
+          checkPages(report,files);
           const errors = report.issues.filter((i) => i.severity === "error");
           if (errors.length) failedCheckRounds += 1;
           const byPath = new Map<string, typeof errors>();
@@ -3042,6 +3052,7 @@ export const Route = createFileRoute("/api/build-chat")({
               const { runProjectChecks } = await import("@/lib/project-checks.server");
               const requested = commands ?? [];
               const report = runProjectChecks(files, requested);
+              checkPages(report,files);
 
               const errors = report.issues.filter((i) => i.severity === "error");
               emitStep({
@@ -4387,8 +4398,9 @@ export const Route = createFileRoute("/api/build-chat")({
                 // router resolved for this run.
                 const powerMode = !useOmniRoute && findModel(modelId).refine === true;
                 built = await buildPremiumSite({
+                  pageRequest:pagePlan.minimum?pagePrompt:undefined,
                   prompt,
-                  analysis,
+                  analysis: pages?.length && !isGameProject ? {...analysis,pages:[...new Set([...analysis.pages,...pages])]} : analysis,
                   planSteps: steps ?? undefined,
                   previousFiles: filesBeforeBuild,
                   name: name ?? project.name,
