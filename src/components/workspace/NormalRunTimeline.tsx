@@ -537,7 +537,7 @@ function Clock({ start, heartbeat }: { start?: number; heartbeat?: number }) {
   }, []);
   const quiet = heartbeat && now - heartbeat >= 15000;
   return (
-    <span className="ink-clock">
+    <span className="ink-clock" data-quiet-server={!!quiet}>
       {start ? durationLabel(Math.max(0, now - start)) : "Live"}
       {quiet ? ` · Server updated ${durationLabel(now - heartbeat)} ago` : ""}
     </span>
@@ -547,8 +547,7 @@ function Clock({ start, heartbeat }: { start?: number; heartbeat?: number }) {
 export function StartingRun({ startedAt }: { startedAt?: number }) {
   return (
     <div className="ink-current" data-live="true" data-kind="think" role="status">
-      <Pulse />
-      Starting agent <Clock start={startedAt} />
+      <span className="ink-pulse ink-sweep">Thinking</span> <Clock start={startedAt} />
     </div>
   );
 }
@@ -661,6 +660,143 @@ function Report({
   );
 }
 
+function PublicParagraph({ text, animate }: { text: string; animate: boolean }) {
+  // Keep earlier words mounted. Only new spans fade, even on repeated polls.
+  const [batch, setBatch] = useState({ text, base: animate ? 0 : text.length });
+  if (batch.text !== text) {
+    setBatch({
+      text,
+      base: text.startsWith(batch.text) ? batch.text.length : text.length,
+    });
+  }
+  const base = batch.base;
+  if (!animate && text === batch.text && base === text.length)
+    return <p className="ink-opening ink-public">{text}</p>;
+  const words = text.match(/\s*\S+\s*/gu) ?? [];
+  let index = 0;
+  return (
+    <p className="ink-opening ink-public">
+      {words.map((word) => {
+        const start = index;
+        index += word.length;
+        return (
+          <span
+            key={start}
+            style={{
+              animationDelay: Math.min(900, Math.max(0, start - base) * 5) + "ms",
+            }}
+            className={start >= base ? "ink-word" : undefined}
+          >
+            {word}
+          </span>
+        );
+      })}
+    </p>
+  );
+}
+
+function groupLabel(rows: Row[]) {
+  let reads = 0,
+    searches = 0,
+    commands = 0,
+    other = 0,
+    failed = 0,
+    stopped = 0;
+  for (const row of rows) {
+    if (row.status === "error") failed++;
+    else if (row.status === "cancelled") stopped++;
+    else if (row.status !== "done") other++;
+    else if (/^Read \d+ files — /.test(row.label)) reads += Number(row.label.split(" ")[1]);
+    else if (row.tool === "read_file" || /^Read (?!\d+ files)/i.test(row.label)) reads++;
+    else if (
+      ["search_code", "web_search", "find_references"].includes(row.tool ?? "") ||
+      /^Codebase searched/i.test(row.label)
+    )
+      searches++;
+    else if (row.tool === "run_command" || /^run command done$/i.test(row.label)) commands++;
+    else other++;
+  }
+  return [
+    reads && "Read " + count(reads, "file"),
+    searches && "searched " + count(searches, "time"),
+    commands && "ran " + count(commands, "command"),
+    other && count(other, "event"),
+    failed && failed + " failed",
+    stopped && stopped + " stopped",
+  ]
+    .filter(Boolean)
+    .join(", ")
+    .replace(/^./, (s) => s.toUpperCase());
+}
+
+function ActivityGroup({
+  rows,
+  renderStep,
+}: {
+  rows: Row[];
+  renderStep: (row: Row) => React.ReactNode;
+}) {
+  const [expanded, toggle] = useState(false);
+  const id = useId();
+  const label = groupLabel(rows);
+  if (!rows.length) return null;
+  return (
+    <div className="ink-group">
+      <button
+        type="button"
+        aria-expanded={expanded}
+        aria-controls={id}
+        onClick={() => toggle(!expanded)}
+        data-warning={rows.some((r) => r.status === "error")}
+      >
+        <Files size={15} aria-hidden />
+        <span key={label}>{label}</span>
+        <ChevronRight size={14} aria-hidden />
+      </button>
+      <div id={id} className="ink-fold" inert={!expanded} aria-hidden={!expanded}>
+        <div>
+          <ol>{rows.map(renderStep)}</ol>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function LiveHistory({
+  parts,
+  rows,
+  renderStep,
+}: {
+  parts: AnyPart[];
+  rows: Row[];
+  renderStep: (row: Row) => React.ReactNode;
+}) {
+  const log = parts.find((p) => p.type === "data-timeline");
+  const offset = Number(log?.offset ?? 0);
+  const updates: { after: number; text: string }[] = Array.isArray(log?.updates) ? log.updates : [];
+  const [initial] = useState(() => new Set(updates.map(({ after }, i) => after + "-" + i)));
+  let cursor = 0;
+  return (
+    <>
+      {updates.map(({ after, text }, i) => {
+        const start = cursor;
+        while (cursor < rows.length) {
+          const id = rows[cursor].id;
+          if (id.startsWith("timeline-") && Number(id.slice(9)) + offset >= after) break;
+          cursor++;
+        }
+        return (
+          <Fragment key={after + "-" + i}>
+            <ActivityGroup rows={rows.slice(start, cursor)} renderStep={renderStep} />
+            <PublicParagraph text={text} animate={!initial.has(after + "-" + i)} />
+          </Fragment>
+        );
+      })}
+      <ActivityGroup rows={rows.slice(cursor)} renderStep={renderStep} />
+    </>
+  );
+}
+
 export function NormalRunTimeline({
   parts,
   activity,
@@ -700,10 +836,10 @@ export function NormalRunTimeline({
     summary?.preview?.ready === false ||
     blocked > 0 ||
     last?.status === "error";
-  const thinking = parts.some((p) => p?.type === "reasoning" && p.state === "streaming");
+
   const headline = live
-    ? !current && !phase && !thinking && events.length
-      ? "Working"
+    ? current?.label.startsWith("Agent started")
+      ? "Thinking"
       : currentTitle(current ?? phase, current ? motionKind(current) : "think", active)
     : "Run summary";
   const kind = live
@@ -760,12 +896,67 @@ export function NormalRunTimeline({
       />
     );
   };
+  if (live && !detailed) {
+    const history = compact.filter(
+      (row) => row !== current && !row.label.startsWith("Agent started"),
+    );
+    const direct = parts.some((p) => p.type === "data-timeline")
+      ? ""
+      : parts
+          .filter((p) => p.type === "text" && typeof p.text === "string")
+          .map((p) => p.text)
+          .join("");
+    return (
+      <section
+        className="ink-run ink-live"
+        data-live="true"
+        data-kind={kind}
+        aria-label="Agent execution"
+      >
+        {typeof opening === "string" && <PublicParagraph text={opening} animate />}
+        <LiveHistory parts={parts} rows={history} renderStep={renderStep} />
+        {direct && <PublicParagraph text={direct} animate />}
+        {tasks.length > 0 && (
+          <details className="ink-plan">
+            <summary>
+              Plan · {finished}/{tasks.length} done
+              {blocked ? ` · ${blocked} failed` : ""}
+              {skipped ? ` · ${skipped} skipped` : ""}
+            </summary>
+            <ol>{tasks.map(renderStep)}</ol>
+          </details>
+        )}
+        {written.size > 0 && <p className="ink-count">{count(written.size, "file")} written</p>}
+        <header>
+          <div className="ink-current">
+            <strong role="status" aria-atomic="true">
+              <span key={headline} className="ink-pulse ink-sweep">
+                <StepLabel text={headline} />
+              </span>
+            </strong>
+            <Clock start={startedAt} heartbeat={heartbeat} />
+          </div>
+          {onStop && (
+            <button
+              type="button"
+              className="ink-stop"
+              onClick={onStop}
+              aria-label="Stop agent"
+              title="Stop agent"
+            >
+              <Square size={11} fill="currentColor" />
+            </button>
+          )}
+        </header>
+      </section>
+    );
+  }
   const hasSteps = !!events.length;
   const SummaryIcon = marks[kind];
   const title = (
     <>
-      {live && !detailed ? <Pulse /> : <SummaryIcon size={16} aria-hidden="true" />}
-      <strong role={live && !detailed ? "status" : undefined} aria-atomic="true">
+      <SummaryIcon size={16} aria-hidden="true" />
+      <strong>
         <StepLabel text={headline} />
       </strong>
       {live ? (
@@ -815,7 +1006,8 @@ export function NormalRunTimeline({
           {tasks.length > 0 && (
             <details className="ink-plan" open={detailed || undefined}>
               <summary>
-                Plan · {finished}/{tasks.length} done{blocked ? ` · ${blocked} failed` : ""}
+                Plan · {finished}/{tasks.length} done
+                {blocked ? ` · ${blocked} failed` : ""}
                 {skipped ? ` · ${skipped} skipped` : ""}
               </summary>
               <ol>{tasks.map(renderStep)}</ol>

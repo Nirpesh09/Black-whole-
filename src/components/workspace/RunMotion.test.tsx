@@ -184,3 +184,57 @@ it("breathes once for a new server result and never replays the recovered log", 
     bounds.mockRestore();
   }
 });
+
+describe("Normal Agent event transitions", () => {
+  it("keeps the shimmer mounted on heartbeats and groups completed operations", () => {
+    const entries = ["✓ Read app.ts", "✓ Read nav.ts", "✓ Codebase searched", "✓ run command done"];
+    const view = (updatedAt: number) => {
+      const parts = [
+        { type: "data-timeline", entries },
+        { type: "data-heartbeat", data: { updatedAt } },
+      ];
+      return <NormalRunTimeline parts={parts} live activity={collectActivity(parts, true)} />;
+    };
+    const { container, rerender, unmount } = mount(view(100));
+    const label = container.querySelector(".ink-sweep");
+    expect(label?.textContent).toBe("Thinking");
+    const button = container.querySelector(".ink-group button")!;
+    expect(button.textContent).toBe("Read 2 files, searched 1 time, ran 1 command");
+    fireEvent.click(button);
+    rerender(view(200));
+    expect(button.getAttribute("aria-expanded")).toBe("true");
+    expect(container.querySelector(".ink-sweep")).toBe(label);
+    expect(container.querySelectorAll(".ink-step")).toHaveLength(4);
+    unmount();
+  });
+
+  it("keeps public paragraphs between operation groups after the timeline rolls", () => {
+    const parts = [
+      {
+        type: "data-timeline",
+        offset: 90,
+        entries: ["✓ Read page.ts", "⚠ command failed", "→ Editing nav.ts…"],
+        updates: [{ after: 91, text: "I found the link." }],
+      },
+      { type: "text", text: "synthetic log" },
+      { type: "reasoning", text: "private trace" },
+    ];
+    const output = visibleText(render(parts));
+    expect(output).toMatch(/Read 1 file.*I found the link.*1 failed.*Editing nav.ts/);
+    expect(output).not.toMatch(/synthetic log|private trace/);
+  });
+
+  it("preserves already displayed words while the public answer grows", () => {
+    const view = (text: string) => {
+      const parts = [{ type: "data-public-opening", data: { text } }];
+      return <NormalRunTimeline parts={parts} live activity={collectActivity(parts, true)} />;
+    };
+    const { container, rerender, unmount } = mount(view("Checking the "));
+    const first = container.querySelector(".ink-public span");
+    rerender(view("Checking the preview."));
+    expect(container.querySelector(".ink-public span")).toBe(first);
+    expect(container.querySelector(".ink-public")?.textContent).toBe("Checking the preview.");
+    expect(container.querySelectorAll(".ink-word")).toHaveLength(1);
+    unmount();
+  });
+});
