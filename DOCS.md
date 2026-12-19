@@ -687,13 +687,21 @@ New games start with a 3D brief. The entry page links to `styles.css` and a modu
 
 Studio and Game Builder use `setup_toolchain`. Superagent accepts a `language` option on `run_command`. The TypeScript compiler, HTML validator and Lua CLI install under `.bw-tools/<language>/node_modules/.bin`. Python, Node.js, Ruby, Go, Rust, Java and C++ checks report what the machine already has. Availability depends on the sandbox image, allowed registries and timeouts. Python packages can be installed with `python3 -m pip` and JavaScript packages with npm. Compile TypeScript before publishing. Static hosting does not run a Python service.
 
+### Game Studio and multi-page projects
+
+**Build game** starts a project from the brief. **Plan first** is optional. Game Studio checks for a saved run before starting one. Chat stays mounted across Play and Files. Inspect the latest saved source in Files. Restart reloads the player. If the game throws an exception, Play and Chat display its message. A loaded player alone does not establish that the game works.
+
+For a static website, name the pages and any nested paths you need. For example, “Build three pages with index.html, pages/docs/start.html and pages/docs/api/auth.html.” The agent checks requested pages and internal links and can retry omissions. Use **Project page** above the signed preview to inspect an individual file. Download exports multi-file projects as a ZIP with folders intact.
+
 ### Computer and human checks
 
-Open **Computer → Start or join computer → Take control**. Click inside the browser to type. Complete any human check yourself, select **Release to agent** and tell the agent to continue. Use **End session** to stop the remote computer. Closing the dialog alone leaves the session available until the provider expires it. Live control requires HyperBrowser. The E2B browser fallback is a separate session and cannot be taken over in the panel.
+Open **Computer → Take control**. The panel joins a running browser or starts a session. A saved screenshot by itself has no interactive state. For HyperBrowser click inside the stream. With E2B click the current viewport, use the remote keyboard and send text or special keys. Frames refresh periodically while visible. Perform human checks yourself. Select **Release to agent** and tell the agent to continue. **End session** stops the computer. Closing the panel leaves it available until the provider expires it.
+
+E2B control requires private sandbox traffic and a current browser session. Sessions created before this change cannot accept manual input. End the old session or allow it to expire and open the page again. Manual frames are sent to the authenticated viewer and stay out of tool history. On release the agent can read the page again. End the session before leaving a sensitive account unattended.
 
 ### Operator rollout
 
-- Keep provider keys in Lovable server secrets. Project machines use `E2B_API_KEY` or the configured Daytona fallback. Superagent command execution requires `E2B_API_KEY`. The interactive browser requires `HYPERBROWSER_API_KEY` and an eligible account. The application frame policy permits the HyperBrowser Live View path.
+- Keep provider keys in Lovable server secrets. Project machines use `E2B_API_KEY` or the configured Daytona fallback. Superagent command execution requires `E2B_API_KEY`. The interactive browser requires an eligible account and `HYPERBROWSER_API_KEY` or `E2B_API_KEY` with private network support. The application frame policy permits the HyperBrowser Live View path.
 - Verify the Supabase URL and service key point to the intended project before running authenticated checks. Game access uses active Pro, Premium or Ultra subscriptions, unexpired legacy paid grants and the platform owner RPC. A billing lookup error presents a retry.
 - For multiple server workers, apply `supabase/manual/20261218_agent_computers.sql` to that project and set `BW_SHARED_COMPUTER=1` on every worker. The service-only table holds one session ID, manual-control flag and expiry per user. Without this flag, session coordination is local to a single process.
 - To roll back shared control, end active sessions and unset the flag across workers. The unused table can remain. Roll back application changes with a new Git revert commit to preserve Lovable history.
