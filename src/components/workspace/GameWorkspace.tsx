@@ -1,64 +1,40 @@
-import { GameFrame } from "@/components/workspace/GameFrame";
-import { Link, useNavigate } from "@tanstack/react-router";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
-import { toast } from "sonner";
-import {
-  Gamepad2,
-  Play,
-  RotateCcw,
-  Maximize2,
-  Minimize2,
-  ExternalLink,
-  ChevronLeft,
-  ChevronRight,
-  PanelLeftClose,
-  PanelRightClose,
-  PanelLeftOpen,
-  PanelRightOpen,
-  MessageSquare,
-  Sparkles,
-  Rocket,
-  Globe,
-  Users,
-  Check,
-  Code2,
-  ListChecks,
-  Eye,
-  GripVertical,
-} from "lucide-react";
-import { Spinner } from "@/components/ui/spinner";
-import { Button } from "@/components/ui/button";
-import { BuildChat, type BuiltSite } from "@/components/workspace/BuildChat";
-import { BuildLoader } from "@/components/workspace/BuildLoader";
-import { GameSwitcher } from "@/components/workspace/GameSwitcher";
-import { ShareDialog } from "@/components/workspace/ShareDialog";
-import { UserMenu } from "@/components/cosmic/user-menu";
-import { LiveClock } from "@/components/cosmic/cosmic-background";
-import { ConsolePanel } from "@/components/agent/run/ConsolePanel";
-import { publishGame, type GameRow, type GamePlan } from "@/lib/games.functions";
+import { useEffect, useRef, useState } from "react";
+import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  ArrowLeft,
+  Code2,
+  ExternalLink,
+  Fullscreen,
+  Gamepad2,
+  MessagesSquare,
+  Minimize2,
+  RefreshCw,
+  RotateCcw,
+  Share2,
+  Terminal,
+  X,
+} from "lucide-react";
+import { toast } from "sonner";
+import { publishGame, type GamePlan } from "@/lib/games.functions";
+import { listProjectFiles } from "@/lib/projects.functions";
+import { UserMenu } from "@/components/cosmic/user-menu";
+import { ConsolePanel } from "@/components/agent/run/ConsolePanel";
 import type { Activity } from "@/components/agent/activity";
-import { PHASE_HUE } from "@/lib/agent-phase";
+import { GameFrame } from "./GameFrame";
+import { BuildChat, type BuiltSite } from "./BuildChat";
+import { ShareDialog } from "./ShareDialog";
+import { GameSwitcher } from "./GameSwitcher";
+import "./game-studio.css";
 
 export type GameWorkspaceRecord = {
   id: string;
   title: string;
-  creator?: string;
   genre?: string;
-  emoji?: string;
-  gradient?: string;
-  plays?: number;
-  featured?: boolean;
-  status?: string;
   published?: boolean;
-  project_id?: string | null;
   plan?: GamePlan | null;
-  thumbnail_url?: string | null;
-  created_at?: string;
 };
-
 export type GameWorkspaceProps = {
   projectId: string;
   projectName: string;
@@ -71,9 +47,48 @@ export type GameWorkspaceProps = {
   onVerifiedEdit?: () => void;
 };
 
-const DEFAULT_SPLIT_RATIO = 55; // 55% preview / 45% chat
-const MIN_RATIO = 25;
-const MAX_RATIO = 75;
+const tabs = [
+  ["chat", "Chat", MessagesSquare],
+  ["preview", "Play", Gamepad2],
+  ["files", "Files", Code2],
+] as const;
+type Tab = (typeof tabs)[number][0];
+
+function Terrain() {
+  const line = (n: number) => {
+    const points = Array.from({ length: 101 }, (_, i) => {
+      const x = i * 8,
+        y =
+          88 +
+          n * 4.5 -
+          (Math.sin(i * 0.12 + n * 0.08) + Math.cos(i * 0.27 + n * 0.1) * 0.33 + 1.5) *
+            (Math.abs(i - 50) * 0.94 + 8);
+      return x + "," + y.toFixed(1);
+    });
+    return "M" + points.join(" L") + " L800,220 L0,220 Z";
+  };
+  return (
+    <svg viewBox="0 0 800 220" aria-hidden="true" className="gs-landscape">
+      <defs>
+        <linearGradient id="gs-sunset" x2="0" y2="1">
+          <stop stopColor="#c2ff86" />
+          <stop offset="1" stopColor="#395d39" />
+        </linearGradient>
+      </defs>
+      <circle cx="400" cy="77" r="47" fill="url(#gs-sunset)" />
+      {Array.from({ length: 34 }, (_, i) => (
+        <path
+          key={i}
+          d={line(i)}
+          fill="#0c100f"
+          stroke="#91c792"
+          strokeOpacity={0.68 - i * 0.017}
+          strokeWidth=".8"
+        />
+      ))}
+    </svg>
+  );
+}
 
 export function GameWorkspace({
   projectId,
@@ -87,637 +102,262 @@ export function GameWorkspace({
   onVerifiedEdit,
 }: GameWorkspaceProps) {
   const qc = useQueryClient();
-  const publishGameFn = useServerFn(publishGame);
-
-  // Split ratio persisted in localStorage per project
-  const splitStorageKey = `bw_game_split_${projectId}`;
-  const [splitRatio, setSplitRatio] = useState<number>(() => {
-    if (typeof window === "undefined") return DEFAULT_SPLIT_RATIO;
-    try {
-      const stored = localStorage.getItem(splitStorageKey);
-      if (stored) {
-        const val = Number(stored);
-        if (!isNaN(val) && val >= MIN_RATIO && val <= MAX_RATIO) {
-          return val;
-        }
-      }
-    } catch {
-      /* ignore */
-    }
-    return DEFAULT_SPLIT_RATIO;
-  });
-
-  const [collapsedPane, setCollapsedPane] = useState<"none" | "left" | "right">("none");
-  const [isDragging, setIsDragging] = useState(false);
-  const containerRef = useRef<HTMLDivElement>(null);
-
-  // Mobile (< lg) tab switch: "preview" (Game) vs "chat"
-  const [mobileTab, setMobileTab] = useState<"preview" | "chat">("preview");
-
-  // Agent activity & busy state
-  const [busy, setBusy] = useState(false);
-  const [activity, setActivity] = useState<Activity | null>(null);
-  const [activityParts, setActivityParts] = useState<unknown[]>([]);
-  const [activityOpen, setActivityOpen] = useState(false);
-
-  // Fullscreen preview mode
-  const [previewFull, setPreviewFull] = useState(false);
-
-  // Share dialog
-  const [shareOpen, setShareOpen] = useState(false);
+  const publish = useServerFn(publishGame);
   const [publishing, setPublishing] = useState(false);
-
-  // Preview iframe state & auto-refresh
-  // renderedHtml is what is currently rendered in the sandboxed iframe.
-  const [renderedHtml, setRenderedHtml] = useState<string>(html);
-  const [previewNonce, setPreviewNonce] = useState(1);
-  const pendingHtmlRef = useRef<string | null>(null);
-  const wasBusyRef = useRef(false);
-  const gameFrameRef = useRef<HTMLIFrameElement>(null);
-  // Single chat pane until the first game exists, then slide into the split.
-  const awaitingGame = !renderedHtml;
+  const [share, setShare] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [tab, setTab] = useState<Tab>("chat");
+  const [full, setFull] = useState(false);
+  const [restart, setRestart] = useState(0);
+  const [source, setSource] = useState("");
+  const latestParts = useRef<unknown[]>([]);
+  const [activity, setActivity] = useState<Activity | null>(null);
+  const [details, setDetails] = useState<{ activity: Activity; parts: unknown[] } | null>(null);
+  const [playing, setPlaying] = useState(html);
+  const wasBusy = useRef(false);
+  const [loaded, setLoaded] = useState(false);
+  const [frameError, setFrameError] = useState("");
+  const files = useQuery({
+    queryKey: ["project-files", projectId],
+    queryFn: () => listProjectFiles({ data: { id: projectId } }),
+  });
+  const selected = files.data?.find((file) => file.path === source) ?? files.data?.[0];
+  const title = game?.title || projectName;
+  const step =
+    activity?.timelineEntries.at(-1) || activity?.steps.find((s) => s.status === "running")?.label;
+  const brief =
+    game?.plan?.concept ||
+    projectPrompt?.split("\n")[0]?.replace(/^Build a complete, playable 3D browser game: /, "") ||
+    title;
   useEffect(() => {
-    setMobileTab(awaitingGame ? "chat" : "preview");
-  }, [awaitingGame]);
-
-  // Auto-refresh logic:
-  // While agent is mid-build (busy === true), avoid reloading the iframe;
-  // stage incoming new html into pendingHtmlRef instead.
-  // When agent finishes building (busy transitions true -> false), update the iframe!
+    if (wasBusy.current && !busy) onVerifiedEdit?.();
+    wasBusy.current = busy;
+  }, [busy, onVerifiedEdit]);
   useEffect(() => {
-    if (html && !renderedHtml) {
-      setRenderedHtml(html);
-      setPreviewNonce((n) => n + 1);
-      return;
+    if (!busy && html && html !== playing) {
+      if (!playing) setTab("preview");
+      setLoaded(false);
+      setPlaying(html);
+      setFrameError("");
     }
-
-    if (busy) {
-      // Stash pending html so we do not interrupt active gameplay during build
-      if (html && html !== renderedHtml) {
-        pendingHtmlRef.current = html;
-      }
-    } else {
-      // If we are not busy, apply directly
-      if (html && html !== renderedHtml) {
-        setRenderedHtml(html);
-        setPreviewNonce((n) => n + 1);
-        pendingHtmlRef.current = null;
-      }
-    }
-  }, [html, busy, renderedHtml]);
-
-  // Transition from busy -> not busy
+  }, [html, busy, playing]);
   useEffect(() => {
-    if (wasBusyRef.current && !busy) {
-      // Agent just finished build round!
-      if (pendingHtmlRef.current && pendingHtmlRef.current !== renderedHtml) {
-        setRenderedHtml(pendingHtmlRef.current);
-        setPreviewNonce((n) => n + 1);
-        pendingHtmlRef.current = null;
-      }
-    }
-    wasBusyRef.current = busy;
-  }, [busy, renderedHtml]);
-
-  const handleRestartGame = useCallback(() => {
-    setPreviewNonce((n) => n + 1);
-    toast.success("Game restarted");
+    const exit = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setFull(false);
+    };
+    window.addEventListener("keydown", exit);
+    return () => window.removeEventListener("keydown", exit);
   }, []);
-
-  const handlePublishGame = useCallback(async () => {
-    if (!game?.id) {
-      toast.error("No game record found for this project.");
-      return;
-    }
+  async function publishNow() {
+    if (!game || !loaded || publishing || busy || !playing || frameError) return;
     setPublishing(true);
     try {
-      await publishGameFn({ data: { gameId: game.id, published: true } });
-      qc.invalidateQueries({ queryKey: ["game-project", projectId] });
-      qc.invalidateQueries({ queryKey: ["game", game.id] });
-      qc.invalidateQueries({ queryKey: ["games"] });
-      toast.success("Game published! Now playable in the arcade.", {
-        action: {
-          label: "Play",
-          onClick: () => window.open(`/play/${game.id}`, "_blank"),
-        },
-      });
+      await publish({ data: { gameId: game.id, published: true } });
+      void qc.invalidateQueries({ queryKey: ["game-project", projectId] });
+      void qc.invalidateQueries({ queryKey: ["games"] });
+      toast.success("Game published");
     } catch (e) {
-      toast.error((e as Error)?.message ?? "Failed to publish game");
+      toast.error(e instanceof Error ? e.message : "Could not publish game");
     } finally {
       setPublishing(false);
     }
-  }, [game?.id, publishGameFn, qc, projectId]);
-
-  // Dragging divider handler
-  const startDragging = useCallback(
-    (e: React.MouseEvent | React.TouchEvent) => {
-      e.preventDefault();
-      setIsDragging(true);
-      if (collapsedPane !== "none") {
-        setCollapsedPane("none");
-      }
-
-      const onMove = (clientX: number) => {
-        if (!containerRef.current) return;
-        const rect = containerRef.current.getBoundingClientRect();
-        const rawPct = ((clientX - rect.left) / rect.width) * 100;
-        const clamped = Math.max(MIN_RATIO, Math.min(MAX_RATIO, Math.round(rawPct)));
-        setSplitRatio(clamped);
-        try {
-          localStorage.setItem(splitStorageKey, String(clamped));
-        } catch {
-          /* ignore */
-        }
-      };
-
-      const handleMouseMove = (moveEvent: MouseEvent) => {
-        onMove(moveEvent.clientX);
-      };
-
-      const handleTouchMove = (moveEvent: TouchEvent) => {
-        if (moveEvent.touches[0]) {
-          onMove(moveEvent.touches[0].clientX);
-        }
-      };
-
-      const stopDragging = () => {
-        setIsDragging(false);
-        window.removeEventListener("mousemove", handleMouseMove);
-        window.removeEventListener("mouseup", stopDragging);
-        window.removeEventListener("touchmove", handleTouchMove);
-        window.removeEventListener("touchend", stopDragging);
-      };
-
-      window.addEventListener("mousemove", handleMouseMove);
-      window.addEventListener("mouseup", stopDragging);
-      window.addEventListener("touchmove", handleTouchMove);
-      window.addEventListener("touchend", stopDragging);
-    },
-    [collapsedPane, splitStorageKey],
-  );
-
-  const isPublished = !!game?.published;
-
+  }
   return (
-    <div className="agent-black workspace-root bw-game-mode relative flex h-[100dvh] flex-col overflow-hidden bg-[#0c0c0e] text-white">
-      <div aria-hidden className="fx-aurora" />
-      <LiveClock />
-
-      {/* ── Dragging Glass Overlay to capture pointer events over iframe ── */}
-      {isDragging && (
-        <div
-          className="fixed inset-0 z-[120] cursor-col-resize select-none"
-          style={{ userSelect: "none" }}
-        />
-      )}
-
-      {/* ── Violet GAME BUILDER Top Bar Chrome ── */}
-      <header className="relative z-[70] flex h-14 shrink-0 items-center justify-between border-b border-white/10 bg-[#0e0e12]/90 px-3 backdrop-blur-xl sm:px-4">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <Link
-            to="/agent/games"
-            className="flex shrink-0 items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1.5 transition hover:bg-white/10"
-            title="Black Whole Game Builder Arcade"
+    <main className="gs" data-tab={tab} data-focus={full}>
+      <header className="gs-header">
+        <Link to="/agent/games" aria-label="Back to games">
+          <ArrowLeft />
+        </Link>
+        <strong>Game studio</strong>
+        <GameSwitcher projectId={projectId} />
+        <span className="gs-spacer" />
+        <Link className="gs-home" to="/dashboard">
+          Dashboard
+        </Link>
+        <button aria-label="Share project" title="Share" onClick={() => setShare(true)}>
+          <Share2 />
+        </button>
+        {game?.published ? (
+          <a href={"/play/" + game.id} target="_blank" rel="noreferrer" className="gs-publish">
+            Arcade <ExternalLink />
+          </a>
+        ) : (
+          <button
+            className="gs-publish"
+            disabled={!playing || !loaded || busy || publishing || !!frameError}
+            onClick={publishNow}
           >
-            <Gamepad2 className="h-4 w-4 text-zinc-300" />
-            <span className="text-[12px] font-bold tracking-[0.14em] text-zinc-100">
-              GAME BUILDER
-            </span>
-          </Link>
-
-          {/* Play / Create + Dashboard navigation */}
-          <nav className="hidden items-center gap-1 rounded-full border border-white/[0.08] bg-white/[0.04] p-1 sm:flex">
-            {game?.id && (
-              <a
-                href={`/play/${game.id}`}
-                target="_blank"
-                rel="noreferrer"
-                className="flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold text-zinc-300 transition hover:bg-white/10 hover:text-white"
-                title="Play this game in the arcade"
-              >
-                <Play className="h-3 w-3 text-emerald-400" /> Play
-              </a>
-            )}
-            <Link
-              to="/agent/games"
-              className="flex items-center gap-1 rounded-full px-3 py-1 text-xs font-medium text-zinc-300 transition hover:bg-white/10 hover:text-white"
-              title="Plan or build another game"
-            >
-              <Sparkles className="h-3 w-3 text-zinc-300" /> Create
-            </Link>
-            <Link
-              to="/dashboard"
-              className="flex items-center gap-1 rounded-full px-3 py-1 text-xs font-medium text-zinc-400 transition hover:bg-white/10 hover:text-white"
-              title="Return to Black Whole Dashboard"
-            >
-              Dashboard
-            </Link>
-          </nav>
-
-          <span className="hidden text-zinc-700 sm:inline">/</span>
-          <GameSwitcher projectId={projectId} />
-        </div>
-
-        {/* Right header actions */}
-        <div className="flex shrink-0 items-center gap-2">
-          {/* Mobile Tab Switcher (< lg) */}
-          <div className="flex items-center rounded-lg border border-white/15 bg-white/5 p-0.5 lg:hidden">
-            <button
-              type="button"
-              onClick={() => setMobileTab("preview")}
-              className={`flex items-center gap-1.5 rounded-md px-3 py-1 text-xs font-medium transition ${
-                mobileTab === "preview"
-                  ? "bg-white text-black shadow-sm"
-                  : "text-zinc-400 hover:text-zinc-200"
-              }`}
-            >
-              <Gamepad2 className="h-3.5 w-3.5" /> Game
-            </button>
-            <button
-              type="button"
-              onClick={() => setMobileTab("chat")}
-              className={`relative flex items-center gap-1.5 rounded-md px-3 py-1 text-xs font-medium transition ${
-                mobileTab === "chat"
-                  ? "bg-white text-black shadow-sm"
-                  : "text-zinc-400 hover:text-zinc-200"
-              }`}
-            >
-              <MessageSquare className="h-3.5 w-3.5" /> Chat
-              {busy && <span className="h-1.5 w-1.5 rounded-full bg-zinc-300 animate-ping" />}
-            </button>
-          </div>
-
-          {/* Working indicator */}
-          {busy && (
-            <span className="mr-1 hidden items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-medium text-zinc-100 xl:flex">
-              <span className="h-2 w-2 rounded-full bg-zinc-300 animate-pulse" />
-              <span>{activity?.phase ? activity.phase.note : "Game agent working…"}</span>
-            </span>
-          )}
-
-          {/* Publish Button */}
-          {game?.id && (
-            <Button
-              type="button"
-              size="sm"
-              variant={isPublished ? "outline" : "default"}
-              onClick={handlePublishGame}
-              disabled={publishing || !renderedHtml}
-              className={
-                isPublished
-                  ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20"
-                  : "bg-white hover:bg-zinc-200 text-black"
-              }
-              title={isPublished ? "Game is published to arcade" : "Publish game to public arcade"}
-            >
-              {publishing ? (
-                <Spinner className="h-3.5 w-3.5 animate-spin" />
-              ) : isPublished ? (
-                <Globe className="h-3.5 w-3.5 text-emerald-400" />
-              ) : (
-                <Rocket className="h-3.5 w-3.5" />
-              )}
-              <span className="hidden sm:inline">{isPublished ? "Published" : "Publish Game"}</span>
-            </Button>
-          )}
-
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => setShareOpen(true)}
-            className="border-white/10 bg-white/[0.04] text-zinc-300 hover:bg-white/[0.08] hover:text-white"
-            title="Share this game project"
-          >
-            <Users className="h-4 w-4" />
-            <span className="hidden sm:inline">Share</span>
-          </Button>
-
-          <UserMenu />
-        </div>
+            {publishing ? "Publishing…" : "Publish"}
+          </button>
+        )}
+        <UserMenu />
       </header>
-
-      {/* ── Main Two-Pane Split Body ── */}
-      <div ref={containerRef} className="relative flex min-h-0 flex-1 overflow-hidden">
-        {/* ═════════════════════════════════════════════════════════════════════
-            LEFT PANE: Live Game Preview
-           ═════════════════════════════════════════════════════════════════════ */}
-        <section
-          style={{
-            width:
-              collapsedPane === "left"
-                ? "0%"
-                : collapsedPane === "right"
-                  ? "100%"
-                  : awaitingGame
-                    ? "0%"
-                    : `${splitRatio}%`,
-          }}
-          className={`relative min-w-0 flex-col bg-[#08080a] transition-[width] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${isDragging ? "duration-0" : "duration-700"} ${
-            previewFull
-              ? "fixed inset-0 z-[80] flex w-full"
-              : collapsedPane === "left"
-                ? "hidden"
-                : "hidden lg:flex"
-          } ${mobileTab === "preview" ? "flex w-full" : ""}`}
-        >
-          {/* Preview Toolbar */}
-          <div className="flex h-11 shrink-0 items-center justify-between border-b border-white/[0.08] bg-[#111116] px-3 sm:px-4">
-            <div className="flex min-w-0 items-center gap-2.5">
-              <span className="text-base">{game?.emoji ?? "🎮"}</span>
-              <span className="truncate text-xs font-semibold text-zinc-200">
-                {game?.title || projectName}
-              </span>
-              <span className="rounded-full border border-white/10 bg-white/10 px-2 py-0.5 text-[10px] font-semibold text-zinc-300">
-                {game?.genre ?? "Arcade"}
-              </span>
-              {isPublished && (
-                <span className="hidden items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium text-emerald-400 sm:inline-flex">
-                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-                  Live
-                </span>
-              )}
-            </div>
-
-            <div className="flex items-center gap-1.5">
-              {/* Subtle building shimmer indicator */}
-              {busy && renderedHtml && (
-                <div className="flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-2.5 py-1 text-[11px] font-medium text-zinc-100 shadow-sm">
-                  <Sparkles className="h-3 w-3 animate-spin text-zinc-300" />
-                  <span className="hidden sm:inline">Building update…</span>
-                </div>
-              )}
-
-              {/* Replay/Restart Game button */}
-              <button
-                type="button"
-                onClick={handleRestartGame}
-                disabled={!renderedHtml}
-                aria-label="Restart game"
-                title="Restart game preview"
-                className="flex h-7 w-7 items-center justify-center rounded-md border border-white/10 bg-white/[0.04] text-zinc-300 transition hover:bg-white/10 hover:text-white disabled:opacity-30"
-              >
-                <RotateCcw className="h-3.5 w-3.5" />
-              </button>
-
-              {/* Open in /play public route */}
-              {game?.id && (
-                <a
-                  href={`/play/${game.id}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  title="Open playable arcade page in new tab"
-                  className="flex h-7 w-7 items-center justify-center rounded-md border border-white/10 bg-white/[0.04] text-zinc-300 transition hover:bg-white/10 hover:text-white"
-                >
-                  <ExternalLink className="h-3.5 w-3.5" />
-                </a>
-              )}
-
-              {/* Fullscreen button */}
-              <button
-                type="button"
-                onClick={() => setPreviewFull((v) => !v)}
-                title={previewFull ? "Exit fullscreen" : "Fullscreen preview"}
-                aria-label={previewFull ? "Exit fullscreen" : "Fullscreen preview"}
-                className="flex h-7 w-7 items-center justify-center rounded-md border border-white/10 bg-white/[0.04] text-zinc-300 transition hover:bg-white/10 hover:text-white"
-              >
-                {previewFull ? (
-                  <Minimize2 className="h-3.5 w-3.5" />
-                ) : (
-                  <Maximize2 className="h-3.5 w-3.5" />
-                )}
-              </button>
-
-              {/* Collapse Left Pane button */}
-              <button
-                type="button"
-                onClick={() => setCollapsedPane("left")}
-                title="Collapse game preview"
-                aria-label="Collapse game preview"
-                className="hidden h-7 w-7 items-center justify-center rounded-md border border-white/10 bg-white/[0.04] text-zinc-400 transition hover:bg-white/10 hover:text-white lg:flex"
-              >
-                <PanelLeftClose className="h-3.5 w-3.5" />
-              </button>
-            </div>
-          </div>
-
-          {/* Preview Canvas Area */}
-          <div className="relative min-h-0 flex-1 bg-[#09090c]">
-            {/* Mid-build subtle shimmer line across top of canvas */}
-            {busy && renderedHtml && (
-              <div className="absolute inset-x-0 top-0 z-30 h-1 overflow-hidden bg-white/10">
-                <div className="h-full w-full bg-zinc-400 animate-[shimmer_1.5s_infinite]" />
-              </div>
-            )}
-
-            {renderedHtml ? (
-              <GameFrame
-                frame={gameFrameRef}
-                key={previewNonce}
-                title={game?.title ?? projectName}
-                html={renderedHtml}
-                className="h-full w-full border-0 bg-[#0c0c0c]"
-              />
-            ) : (
-              /* First-run state: stylish placeholder */
-              <div className="flex h-full flex-col items-center justify-center px-6 text-center">
-                {busy ? (
-                  <div className="w-full max-w-md -mt-16">
-                    <BuildLoader
-                      title="Building your game"
-                      mark={<Gamepad2 className="h-6 w-6 text-zinc-200" />}
-                      hints={[
-                        "Ask for changes in the chat while the build runs",
-                        "The first playable preview appears here",
-                        "The Game Builder agent is assembling the loop, controls, audio and physics",
-                        "You can steer the build at any time — it re-runs safely",
-                      ]}
-                    />
-                  </div>
-                ) : (
-                <>
-                <div className="relative mb-5 flex h-20 w-20 items-center justify-center rounded-3xl border border-white/20 bg-white/5 text-zinc-300">
-                  <Gamepad2 className="h-10 w-10 animate-pulse" />
-                  <span className="absolute -inset-1 rounded-3xl border border-white/15 animate-ping opacity-30" />
-                </div>
-                <h2 className="font-display text-lg font-bold text-white sm:text-xl">
-                  Your game is being built
-                </h2>
-                <p className="mt-2 max-w-md text-xs leading-relaxed text-zinc-400 sm:text-sm">
-                  The first playable preview appears here. The Game Builder agent is assembling the
-                  game loop, controls, audio, and physics.
-                </p>
-                </>
-                )}
-
-                {game?.plan?.concept && (
-                  <div className="mt-6 max-w-md rounded-2xl border border-white/10 bg-white/[0.03] p-4 text-left">
-                    <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-300">
-                      Game Plan Concept
-                    </p>
-                    <p className="mt-1 text-xs text-zinc-300">{game.plan.concept}</p>
-                    {game.plan.mechanics && game.plan.mechanics.length > 0 && (
-                      <div className="mt-3 flex flex-wrap gap-1.5">
-                        {game.plan.mechanics.slice(0, 4).map((m, i) => (
-                          <span
-                            key={i}
-                            className="rounded-full border border-white/15 bg-white/10 px-2 py-0.5 text-[10px] text-zinc-300"
-                          >
-                            {m}
-                          </span>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                <div className="mt-6 flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.03] px-3.5 py-1.5 text-xs text-zinc-500">
-                  <Sparkles className="h-3.5 w-3.5 text-zinc-300 animate-spin" />
-                  <span>Agent standing by in chat</span>
-                </div>
-              </div>
-            )}
-          </div>
-        </section>
-
-        {/* ═════════════════════════════════════════════════════════════════════
-            VERTICAL DRAGGABLE DIVIDER (Desktop only)
-           ═════════════════════════════════════════════════════════════════════ */}
-        {collapsedPane === "none" && (
-          <div
-            onMouseDown={startDragging}
-            onTouchStart={startDragging}
-            role="separator"
-            aria-orientation="vertical"
-            aria-valuenow={splitRatio}
-            aria-label="Resize workspace panes"
-            className="group relative hidden w-2 shrink-0 cursor-col-resize select-none items-center justify-center bg-[#0d0d10] transition-colors hover:bg-white/10 lg:flex"
-          >
-            {/* Visual hair-line border */}
-            <div className="absolute inset-y-0 left-1/2 w-[1px] -translate-x-1/2 bg-white/[0.12] group-hover:bg-white/40" />
-
-            {/* Grab handle indicator */}
-            <div className="z-10 flex h-8 w-4 items-center justify-center rounded-full border border-white/15 bg-[#181820] text-zinc-400 shadow-md transition group-hover:border-white/40 group-hover:text-white">
-              <GripVertical className="h-3 w-3" />
-            </div>
-          </div>
-        )}
-
-        {/* Restore Buttons when a pane is collapsed */}
-        {collapsedPane === "left" && (
-          <div className="hidden border-r border-white/10 bg-[#121216] lg:block">
-            <button
-              type="button"
-              onClick={() => setCollapsedPane("none")}
-              className="flex h-full w-8 items-center justify-center text-zinc-400 transition hover:bg-white/10 hover:text-white"
-              title="Expand game preview"
-            >
-              <PanelLeftOpen className="h-4 w-4" />
+      <div className="gs-tools">
+        <span className="gs-signal" data-busy={busy} role="status">
+          {busy
+            ? "Building"
+            : frameError
+              ? "Preview error"
+              : playing
+                ? "Saved preview"
+                : "Game agent"}
+        </span>
+        <nav aria-label="Game studio views">
+          {tabs.map(([id, label, Icon]) => (
+            <button key={id} onClick={() => setTab(id)} aria-pressed={tab === id}>
+              <Icon />
+              {label}
             </button>
-          </div>
-        )}
-
-        {/* ═════════════════════════════════════════════════════════════════════
-            RIGHT PANE: Game Agent Chat
-           ═════════════════════════════════════════════════════════════════════ */}
-        <section
-          style={{
-            width:
-              collapsedPane === "right"
-                ? "0%"
-                : collapsedPane === "left" || awaitingGame
-                  ? "100%"
-                  : `${100 - splitRatio}%`,
-          }}
-          className={`relative min-w-0 flex-col border-l border-white/[0.08] bg-[#0c0c10] transition-[width] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${isDragging ? "duration-0" : "duration-700"} ${
-            collapsedPane === "right" ? "hidden" : "hidden lg:flex"
-          } ${mobileTab === "chat" ? "flex w-full" : ""}`}
-        >
-          {/* Chat Toolbar Header */}
-          <div className="flex h-11 shrink-0 items-center justify-between border-b border-white/[0.08] bg-[#111116] px-3 sm:px-4">
-            <div className="flex items-center gap-2">
-              <Gamepad2 className="h-4 w-4 text-zinc-300" />
-              <span className="text-xs font-semibold text-white">Game Agent Chat</span>
-              <span className="rounded-full border border-white/15 bg-white/10 px-2 py-0.5 text-[10px] font-medium text-zinc-300">
-                Specialist
-              </span>
-            </div>
-
-            <div className="flex items-center gap-1.5">
-              {activityOpen && (
-                <button
-                  type="button"
-                  onClick={() => setActivityOpen(false)}
-                  className="rounded-md border border-white/10 px-2 py-1 text-xs font-medium text-zinc-400 hover:text-white"
-                >
-                  Back to chat
-                </button>
-              )}
-
-              {/* Collapse Right Pane button */}
-              <button
-                type="button"
-                onClick={() => setCollapsedPane("right")}
-                title="Collapse chat"
-                aria-label="Collapse chat pane"
-                className="hidden h-7 w-7 items-center justify-center rounded-md border border-white/10 bg-white/[0.04] text-zinc-400 transition hover:bg-white/10 hover:text-white lg:flex"
-              >
-                <PanelRightClose className="h-3.5 w-3.5" />
-              </button>
-            </div>
-          </div>
-
-          {/* Chat Body */}
-          <div className="relative min-h-0 flex-1 flex flex-col overflow-hidden">
-            {activityOpen && activity ? (
-              <ConsolePanel
-                activity={activity}
-                parts={activityParts}
-                onClose={() => setActivityOpen(false)}
-              />
-            ) : (
-              <BuildChat
-                projectId={projectId}
-                initialPrompt={initialPrompt}
-                templateId={templateId}
-                onSite={onSite}
-                isGame={true}
-                activityOpen={activityOpen}
-                onBusyChange={setBusy}
-                onVerifiedEdit={onVerifiedEdit}
-                onFilesSaved={onVerifiedEdit}
-                onActivityChange={setActivity}
-                onOpenActivity={(a, p) => {
-                  setActivity(a);
-                  setActivityParts(p ?? []);
-                  setActivityOpen(true);
-                }}
-              />
-            )}
-          </div>
-        </section>
-
-        {/* Restore button when right pane is collapsed */}
-        {collapsedPane === "right" && (
-          <div className="hidden border-l border-white/10 bg-[#121216] lg:block">
-            <button
-              type="button"
-              onClick={() => setCollapsedPane("none")}
-              className="flex h-full w-8 items-center justify-center text-zinc-400 transition hover:bg-white/10 hover:text-white"
-              title="Expand agent chat"
-            >
-              <PanelRightOpen className="h-4 w-4" />
-            </button>
-          </div>
-        )}
+          ))}
+        </nav>
       </div>
-
-      <ShareDialog
-        projectId={projectId}
-        projectName={game?.title ?? projectName}
-        open={shareOpen}
-        onOpenChange={setShareOpen}
-      />
-    </div>
+      <div className="gs-grid">
+        <section aria-label="Game conversation" className="gs-chat">
+          <div className="gs-brief">
+            <small>{game?.genre || "Game"} · 3D STUDIO</small>
+            <h1 title={title}>{title}</h1>
+            {brief !== title && <p>{brief}</p>}
+            {activity && (
+              <button
+                aria-label="Inspect build activity"
+                onClick={() => setDetails({ activity, parts: latestParts.current })}
+              >
+                <Terminal />
+              </button>
+            )}
+          </div>
+          {frameError && <p className="gs-warning">Playtest error · {frameError}</p>}
+          <BuildChat
+            projectId={projectId}
+            isGame
+            initialPrompt={initialPrompt}
+            gameBrief={!playing ? projectPrompt : null}
+            templateId={templateId}
+            onSite={onSite}
+            onVerifiedEdit={onVerifiedEdit}
+            onFilesSaved={onVerifiedEdit}
+            onBusyChange={setBusy}
+            onActivityChange={(current, parts) => {
+              latestParts.current = parts ?? [];
+              setActivity(current);
+            }}
+            activityOpen={!!details}
+            onOpenActivity={(activity, parts) => setDetails({ activity, parts: parts ?? [] })}
+          />
+          {details && (
+            <div className="gs-log">
+              <button onClick={() => setDetails(null)}>
+                <X />
+                Back to chat
+              </button>
+              <ConsolePanel
+                activity={activity ?? details.activity}
+                parts={details.parts}
+                onClose={() => setDetails(null)}
+              />
+            </div>
+          )}
+        </section>
+        <section aria-label="Game player" className="gs-player">
+          <div className="gs-row">
+            <span>{tab === "files" ? "Project files" : "Playtest"}</span>
+            <span className="gs-spacer" />
+            {tab === "files" ? (
+              <button onClick={() => void files.refetch()}>
+                <RefreshCw />
+                Refresh
+              </button>
+            ) : (
+              <>
+                <button
+                  disabled={!playing}
+                  onClick={() => {
+                    setLoaded(false);
+                    setRestart((n) => n + 1);
+                    setFrameError("");
+                  }}
+                >
+                  <RotateCcw />
+                  Restart
+                </button>
+                <button
+                  aria-label={full ? "Exit focus" : "Focus game"}
+                  onClick={() => {
+                    setTab("preview");
+                    setFull(!full);
+                  }}
+                >
+                  {full ? <Minimize2 /> : <Fullscreen />}
+                </button>
+              </>
+            )}
+          </div>
+          <div className="gs-stage" hidden={tab === "files"}>
+            {playing ? (
+              <GameFrame
+                key={restart}
+                title={title}
+                html={playing}
+                className="gs-frame"
+                onError={setFrameError}
+                onReady={setLoaded}
+              />
+            ) : (
+              <div className="gs-empty">
+                <Terrain />
+                <h2>{busy ? "Building your game" : "Your playtest area"}</h2>
+                <p>
+                  {busy
+                    ? step || "Waiting for the first saved game."
+                    : "Build from the brief in chat. Your game will appear here when the build returns a preview."}
+                </p>
+                <button onClick={() => setTab("chat")}>
+                  <MessagesSquare />
+                  Open chat
+                </button>
+              </div>
+            )}
+            {frameError && (
+              <div role="alert" className="gs-issue">
+                {frameError}{" "}
+                <button
+                  onClick={() => {
+                    setFull(false);
+                    setTab("chat");
+                  }}
+                >
+                  Review in chat
+                </button>
+              </div>
+            )}
+          </div>
+          {tab === "files" && (
+            <div className="gs-files">
+              {files.isError ? (
+                <p role="alert">Could not load files. Try Refresh.</p>
+              ) : selected ? (
+                <>
+                  <select
+                    aria-label="Game source"
+                    value={selected.path}
+                    onChange={(event) => setSource(event.target.value)}
+                  >
+                    {files.data?.map((f) => (
+                      <option key={f.path}>{f.path}</option>
+                    ))}
+                  </select>
+                  <pre tabIndex={0}>{selected.content}</pre>
+                </>
+              ) : (
+                <p>
+                  {files.isLoading ? "Loading files…" : "Files will appear after the first save."}
+                </p>
+              )}
+            </div>
+          )}
+        </section>
+      </div>
+      <ShareDialog projectId={projectId} projectName={title} open={share} onOpenChange={setShare} />
+    </main>
   );
 }

@@ -1,4 +1,4 @@
-import { createFileRoute, Navigate, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Navigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -46,8 +46,11 @@ export const Route = createFileRoute("/_authenticated/agent_/games/build/$projec
 
 function GameStudio() {
   const { projectId } = Route.useParams();
+  return <ProjectStudio key={projectId} projectId={projectId} />;
+}
+function ProjectStudio({ projectId }: { projectId: string }) {
   const { fresh, template: templateId } = Route.useSearch();
-  const navigate = useNavigate();
+
   const qc = useQueryClient();
 
   const projectQ = useQuery({
@@ -67,15 +70,6 @@ function GameStudio() {
   useEffect(() => {
     if (projectQ.data?.preview_html) setHtml(projectQ.data.preview_html);
   }, [projectQ.data?.preview_html]);
-
-  // A game project that somehow isn't linked to a game row is not a game —
-  // send it back to the normal workspace instead of guessing.
-  const gameReady = !gameQ.isLoading && !projectQ.isLoading;
-  useEffect(() => {
-    if (gameReady && !gameQ.data) {
-      navigate({ to: "/workspace/$projectId", params: { projectId }, replace: true });
-    }
-  }, [gameReady, gameQ.data, navigate, projectId]);
 
   // A brand-new game auto-starts from its enriched brief — the plan wizard
   // folded the answers into the prompt before creating the project, so the
@@ -105,6 +99,8 @@ function GameStudio() {
   );
 
   const onVerifiedEdit = useCallback(() => {
+    qc.invalidateQueries({ queryKey: ["project-files", projectId] });
+    qc.invalidateQueries({ queryKey: ["game-project", projectId] });
     qc.invalidateQueries({ queryKey: ["project", projectId] });
   }, [qc, projectId]);
 
@@ -119,8 +115,27 @@ function GameStudio() {
     );
   }
 
+  if (gameQ.isError || projectQ.isError || !projectQ.data) {
+    return (
+      <main className="grid h-dvh place-content-center gap-4 bg-zinc-950 p-6 text-zinc-100">
+        <p role="alert">Could not open this game. Check your connection and project access.</p>
+        <button
+          className="rounded-lg bg-white p-2 text-black"
+          onClick={() => {
+            void gameQ.refetch();
+            void projectQ.refetch();
+          }}
+        >
+          Retry
+        </button>
+        <a href="/agent/games">Back to games</a>
+      </main>
+    );
+  }
+  if (!gameQ.data) return <Navigate to="/workspace/$projectId" params={{ projectId }} replace />;
   return (
     <GameWorkspace
+      key={projectId}
       projectId={projectId}
       projectName={projectQ.data?.name ?? (gameQ.data?.title || "Game Project")}
       projectPrompt={projectQ.data?.prompt ?? gameQ.data?.plan?.concept}

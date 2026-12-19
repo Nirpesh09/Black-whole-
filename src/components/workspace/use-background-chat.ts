@@ -218,6 +218,7 @@ export function useBackgroundChat(opts: {
 }) {
   const { projectId, getBody, onFilesTouched } = opts;
   const [messages, setMessages] = useState<UIMessage[]>([]);
+  const [recovery,setRecovery]=useState<"checking"|"empty"|"existing"|"offline">("checking");
   const [historyLoaded, setHistoryLoaded] = useState(false);
   const [run, setRun] = useState<BgRunView | null>(null);
   const [error, setError] = useState<Error | null>(null);
@@ -306,7 +307,7 @@ export function useBackgroundChat(opts: {
       .in("role", ["user", "assistant"])
       .order("created_at", { ascending: false });
     if(error || (expectedRun && runRef.current?.runId!==expectedRun)){
-      if(error)setError(new Error("Could not refresh the conversation. Reconnect and retry."));
+      if(error){setError(new Error("Could not refresh the conversation. Reconnect and retry."));setRecovery("offline")}
       return [];
     }
     const history = toUIMessages(((rows as HistoryRow[]) ?? []).reverse());
@@ -737,10 +738,13 @@ export function useBackgroundChat(opts: {
         const res = await authFetch(`/api/agent-background?projectId=${projectId}`, {
           headers: { Authorization: `Bearer ${tokenRef.current}` },
         });
+        if(!res.ok)throw new Error("Could not check for active builds.");
         const data2 = (await res.json()) as { runs?: AnyPart[] };
         const runs = (data2.runs ?? []) as AnyPart[];
         const latest = runs.find((candidate) => candidate.status === "running") ?? runs[0];
-        if (!latest || !alive) return;
+        if(!alive)return;
+        setRecovery(latest?"existing":"empty");
+        if (!latest) return;
         if (latest.status === "failed" && latest.error) {
           // Honest: the run died while away. Show the error; the next send
           // starts fresh (history and files persist).
@@ -786,9 +790,9 @@ export function useBackgroundChat(opts: {
           startedAt: new Date(latest.created_at).getTime(),
         });
       } catch {
-        /* resume is best-effort */
+        if(alive)setRecovery("offline");
       }
-    })();
+    })().catch(()=>{if(alive)setRecovery("offline")});
     return () => {
       alive = false;
       stopPolling();
@@ -817,6 +821,7 @@ export function useBackgroundChat(opts: {
     error,
     activeRun: run,
     historyLoaded,
+    recovery,
     loadHistory,
     busy,
     queuedPrompt: queuedPrompt?.text ?? null,

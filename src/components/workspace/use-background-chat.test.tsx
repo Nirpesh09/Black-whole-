@@ -72,3 +72,24 @@ it("waits for a new persisted reply before dispatching exactly one follow-up", a
   expect(result.current.queuedPrompt).toBeNull();
   unmount();
 });
+
+it.each(["empty", "existing", "offline"])(
+  "checks for %s game state before allowing a fresh brief",
+  async (expected) => {
+    order.mockResolvedValue({ data: [] });
+    http.mockImplementation(async () =>
+      expected === "offline"
+        ? new Response("", { status: 503 })
+        : Response.json({
+            runs: expected === "empty" ? [] : [{ status: "completed", id: "saved" }],
+          }),
+    );
+    const { result, unmount } = renderHook(() =>
+      useBackgroundChat({ projectId: "game", getBody: (messages) => ({ messages, isGame: true }) }),
+    );
+    expect(result.current.recovery).toBe("checking");
+    await waitFor(() => expect(result.current.recovery).toBe(expected));
+    expect(http).toHaveBeenCalledTimes(1);
+    unmount();
+  },
+);

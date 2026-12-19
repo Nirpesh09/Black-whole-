@@ -365,6 +365,7 @@ function Bubble({
 export function BuildChat({
   projectId,
   initialPrompt,
+  gameBrief,
   templateId,
   xrayRequest,
   onSite,
@@ -382,6 +383,7 @@ export function BuildChat({
   projectId: string;
   /** Sent automatically once for a brand-new project. */
   initialPrompt?: string | null;
+  gameBrief?:string|null;
   /** Template ID — when set, the agent greets and asks for changes instead of auto-building. */
   templateId?: string | null;
   /** X-Ray edit: prompt sent whenever the user points at an element on the preview. */
@@ -461,7 +463,7 @@ export function BuildChat({
       messages: msgs,
       previewErrors: previewErrorsRef.current.length ? previewErrorsRef.current.slice(0, 12) : undefined,
       projectId,
-      mode: isGame && initialPrompt && !msgs.some(m=>m.role==="assistant") ? "build" : modeRef.current,
+      mode: isGame && initialPrompt && msgs.at(-1)?.parts.some(p=>p.type==="text" && p.text===initialPrompt) ? "build" : modeRef.current,
       reasoning,
       normalBuilder: !isGame && !isOs && modeRef.current === "build",
       isGame: isGame ? true : undefined,
@@ -513,6 +515,7 @@ export function BuildChat({
     stop,
     error,
     historyLoaded,
+    recovery,
     activeRun,
     busy,
     queuedPrompt,
@@ -697,7 +700,7 @@ export function BuildChat({
   // self-healing: a discarded first mount can leave the brief posted but never
   // actually sent, which looked like "the agent ignored my first prompt".
   useEffect(() => {
-    if (!historyLoaded || !initialPrompt || busy) return;
+    if (!historyLoaded || !initialPrompt || busy || (isGame && recovery!=="empty")) return;
     if (messages.some((message) => message.role === "assistant")) return;
 
     const last = messages[messages.length - 1];
@@ -729,7 +732,7 @@ export function BuildChat({
       void regenerate();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [historyLoaded, initialPrompt, busy, messages.length]);
+  }, [historyLoaded, initialPrompt, busy, messages.length,isGame,recovery]);
 
   // Template usage — record ONE real "template_use" event when a fresh
   // template workspace opens (no history yet). The gallery reads these back
@@ -923,7 +926,7 @@ export function BuildChat({
     <>
       <MotionConfig reducedMotion={normal ? (quiet ? "always" : "user") : undefined}>
       {normal && gate.dialog}
-      <div data-quiet={normal && quiet} className={normal ? "ink-thread" : isGame ? "contents" : "normal-agent-pane flex min-h-0 flex-1 flex-col"}>
+      <div data-quiet={normal && quiet} className={normal ? "ink-thread" : isGame ? "game-thread" : "normal-agent-pane flex min-h-0 flex-1 flex-col"}>
       {/* Section-level Fable control — always visible in the workspace
           header for Ultra/staff, never in the prompt bar. Game projects
           don't get it: the NVIDIA game brain serves them. Renders
@@ -953,17 +956,18 @@ export function BuildChat({
         ref={scrollRef}
         className={normal ? "ink-scroll" : "workspace-scroll relative flex-1 space-y-6 overflow-y-auto bg-workspace-rail px-4 py-5 text-foreground"}
       >
-        {isGame && (
-          <div className="flex items-center gap-2.5 rounded-xl border border-white/10 bg-white/5 px-3.5 py-2.5 text-xs text-zinc-200">
-            <Gamepad2 className="h-4 w-4 shrink-0 text-zinc-300" />
-            <div className="min-w-0">
-              <span className="font-semibold text-white">Game Builder Agent</span>
-              <span className="text-zinc-300">
-                {" "}
-                — Specialized in Canvas 2D, physics, mobile controls, and procedural audio.
-              </span>
-            </div>
+        {isGame && (!historyLoaded || recovery==="checking" || recovery==="offline") && (
+          <div className="gs-recovery" role="status">
+            {recovery==="offline" || error ? <>Could not reconnect to your game. <button onClick={()=>window.location.reload()}>Reconnect</button></> : "Connecting to your project…"}
           </div>
+        )}
+        {isGame && gameBrief && historyLoaded && !busy && recovery!=="checking" &&
+          (!initialPrompt || recovery!=="empty" || !!error || messages.some(m=>m.role==="assistant")) && (
+            <button className="gs-rebuild" onClick={()=>{
+              if(recovery==="offline"){window.location.reload();return}
+              setBuildMode("build");modeRef.current="build";setRunStart(Date.now());
+              void sendMessage({text:gameBrief,displayText:"Build this game"});
+            }}>{recovery==="offline"?"Reconnect to build":"Build from saved brief"}</button>
         )}
 
         {normal && historyLoaded && messages.length === 0 && !busy && !initialPrompt && (
@@ -973,7 +977,7 @@ export function BuildChat({
             <div>{[["Landing page","Build a responsive landing page for "],["Dashboard","Create an interactive dashboard for "],["Review code","Review my project and suggest improvements to "]].map(([label,prompt])=><button type="button" key={label} onClick={()=>{setInput(prompt);inputRef.current?.focus()}}>{label}<ArrowUpRight size={14}/></button>)}</div>
           </section>
         )}
-        {!normal && historyLoaded && messages.length === 0 && (
+        {!normal && historyLoaded && messages.length === 0 && !(isGame && gameBrief) && (
           <div className="mx-auto mt-10 max-w-md text-center">
             {isGame ? (
               <>
@@ -1197,7 +1201,7 @@ export function BuildChat({
           onSubmit={() => submit()}
           busy={busy}
           onStop={stop}
-          placeholder={normal ? "Describe a change or ask a question…" : "Ask Black Whole to build or change anything…"}
+          placeholder={normal ? "Describe a change or ask a question…" : isGame ? "Describe your game or change a mechanic…" : "Ask Black Whole to build or change anything…"}
           busyPlaceholder="Anything else while you wait?"
           externalTextareaRef={inputRef}
           mode={buildMode}

@@ -1,0 +1,396 @@
+.gs {
+  --gs-edge: #ffffff17;
+  --gs-accent: #c0f98a;
+  --card: #141616;
+  --card-foreground: #f4f5f2;
+  --primary: #c0f98a;
+  --primary-foreground: #15210b;
+  --secondary: #243024;
+  --secondary-foreground: #effbe4;
+  --muted: #303631;
+  --foreground: #f4f5f2;
+  --background: #0e1010;
+  --muted-foreground: #adb4af;
+  --border: #ffffff1f;
+  --workspace-rail: #0e1010;
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  min-width: 0;
+  overflow: hidden;
+  background: #090b0b;
+  color: #eef2ed;
+  color-scheme: dark;
+  font-size: 13px;
+}
+.gs :is(.gs-header, .gs-tools, .gs-row, .gs-tools nav) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.gs-header,
+.gs-tools,
+.gs-row {
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--gs-edge);
+}
+.gs-header {
+  min-height: 60px;
+  position: relative;
+  z-index: 6;
+  background: #111313;
+}
+.gs-header strong {
+  font-size: 15px;
+  letter-spacing: -0.03em;
+  margin-right: 12px;
+}
+.gs-spacer {
+  flex: 1;
+}
+.gs :is(.gs-header, .gs-row, .gs-tools nav, .gs-log, .gs-empty) > :is(button, a),
+.gs-rebuild,
+.gs-recovery button,
+.gs-issue button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 35px;
+  padding: 0 11px;
+  border-radius: 9px;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 550;
+  background: #ffffff08;
+  color: #d0d6d1;
+  white-space: nowrap;
+}
+.gs :is(.gs-header, .gs-row, .gs-tools nav, .gs-log, .gs-empty) > :is(button, a):hover,
+.gs-rebuild:hover {
+  background: #ffffff17;
+}
+.gs :is(.gs-header, .gs-row, .gs-tools, .gs-log, .gs-brief, .gs-empty) svg:not(.gs-landscape) {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.gs .gs-header > .gs-publish,
+.gs .gs-rebuild {
+  background: var(--gs-accent);
+  color: #18260b;
+}
+.gs .gs-header > .gs-publish:hover,
+.gs .gs-rebuild:hover {
+  background: #dcffba;
+}
+.gs button:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+.gs-tools {
+  justify-content: space-between;
+  background: #0e1010;
+}
+.gs-signal {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: #c2c8c3;
+}
+.gs-signal:before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #87928b;
+}
+.gs-signal[data-busy="true"]:before {
+  background: var(--gs-accent);
+  box-shadow: 0 0 12px #bbfa7b99;
+  animation: gs-breathe 2.5s ease-in-out infinite;
+}
+@keyframes gs-breathe {
+  50% {
+    opacity: 0.45;
+    transform: scale(0.82);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gs-signal[data-busy="true"]:before {
+    animation: none;
+  }
+}
+.gs .gs-tools nav > button[aria-pressed="true"] {
+  background: #c0f98a18;
+  color: var(--gs-accent);
+}
+.gs-grid {
+  position: relative;
+  display: grid;
+  flex: 1;
+  min-height: 0;
+  grid-template-columns: clamp(360px, 35%, 570px) minmax(0, 1fr);
+}
+.gs-chat,
+.gs-player,
+.game-thread,
+.gs-files,
+.gs-log {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  position: relative;
+}
+.gs-chat {
+  border-right: 1px solid var(--gs-edge);
+  background: #0e1010;
+}
+.game-thread,
+.gs-files {
+  flex: 1;
+}
+.gs .workspace-scroll {
+  min-height: 0;
+  overflow-wrap: anywhere;
+}
+.gs-brief {
+  padding: 18px 54px 16px 21px;
+  position: relative;
+  border-bottom: 1px solid var(--gs-edge);
+  background: linear-gradient(120deg, #192019, #101313);
+}
+.gs-brief small {
+  font:
+    600 10px ui-monospace,
+    monospace;
+  text-transform: uppercase;
+  color: var(--gs-accent);
+  letter-spacing: 0.12em;
+}
+.gs-brief h1,
+.gs-brief p {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.gs-brief h1 {
+  font-size: 17px;
+  font-weight: 580;
+  letter-spacing: -0.03em;
+  margin-top: 4px;
+}
+.gs-brief p {
+  font-size: 12px;
+  color: #aab2a9;
+}
+.gs-brief button {
+  position: absolute;
+  top: 15px;
+  right: 14px;
+  padding: 9px;
+  background: #ffffff08;
+  border-radius: 9px;
+}
+.gs-log {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  background: #101212;
+  overflow: auto;
+}
+.gs-row {
+  background: #101212;
+  color: #bfc6bf;
+}
+.gs-player {
+  margin: 14px;
+  border: 1px solid var(--gs-edge);
+  border-radius: 16px;
+  background: #0c100f;
+}
+.gs-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+.gs-frame {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: black;
+}
+.gs-empty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: auto;
+  padding: 24px;
+  text-align: center;
+  background: radial-gradient(ellipse at 50% 40%, #20312766, transparent 66%);
+}
+.gs-landscape {
+  width: min(96%, 760px);
+  max-height: 38%;
+  flex-shrink: 0;
+  mask-image: linear-gradient(90deg, transparent, #000 16%, #000 84%, transparent);
+}
+.gs-empty h2 {
+  font-weight: 550;
+  font-size: clamp(21px, 2vw, 32px);
+  letter-spacing: -0.045em;
+}
+.gs-empty p {
+  color: #a5b0a9;
+  margin: 9px auto 20px;
+  max-width: 350px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.gs-issue {
+  position: absolute;
+  inset: auto 12px 12px;
+  padding: 14px;
+  background: #32191c;
+  color: #ffcbca;
+  overflow-wrap: anywhere;
+}
+.gs-files {
+  padding: 12px;
+  gap: 10px;
+}
+.gs-files select,
+.gs-files pre {
+  background: #141817;
+  color: #d1d9d3;
+  padding: 12px;
+  border-radius: 8px;
+}
+.gs-files pre {
+  overflow: auto;
+  flex: 1;
+  font-size: 12px;
+}
+.gs[data-focus="true"] .gs-player {
+  position: fixed;
+  z-index: 20;
+  inset: 0;
+  margin: 0;
+  border-radius: 0;
+}
+@media (min-width: 901px) {
+  .gs[data-tab="chat"] .gs-brief {
+    border-left: 2px solid var(--gs-accent);
+  }
+  .gs .gs-empty > button {
+    display: none;
+  }
+}
+@media (max-width: 900px) {
+  .gs-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .gs[data-tab="chat"] .gs-player {
+    position: absolute;
+    inset: 0;
+    visibility: hidden;
+    pointer-events: none;
+  }
+  .gs:not([data-tab="chat"]) .gs-chat {
+    display: none;
+  }
+  .gs-header,
+  .gs-tools {
+    padding: 7px 8px;
+    gap: 4px;
+  }
+  .gs-header strong,
+  .gs .gs-header > .gs-home,
+  .gs .gs-signal {
+    display: none;
+  }
+  .gs-header > div:first-of-type > button {
+    max-width: 32vw;
+  }
+  .gs-header {
+    min-height: 52px;
+  }
+  .gs .gs-header > :is(a, button) {
+    padding: 0 8px;
+  }
+  .gs-tools nav,
+  .gs-tools nav button {
+    flex: 1;
+  }
+  .gs .gs-tools nav {
+    gap: 4px;
+  }
+  .gs .gs-tools nav button {
+    min-height: 39px;
+  }
+  .gs-player {
+    margin: 6px;
+  }
+  .gs-brief {
+    padding: 10px 54px 10px 16px;
+  }
+  .gs-brief button {
+    top: 10px;
+  }
+  .gs-brief h1 {
+    font-size: 15px;
+  }
+  .gs .workspace-scroll {
+    padding: 12px;
+  }
+  .game-thread {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+}
+
+.gs .game-thread .is-user > .bg-primary {
+  background: #253420;
+  color: #edffdf;
+  border: 1px solid #bbff961c;
+}
+.gs .game-thread [role="radiogroup"] {
+  background: #202522;
+}
+.gs .game-thread textarea {
+  caret-color: var(--gs-accent);
+}
+.gs .gs-warning {
+  padding: 10px 14px;
+  font-size: 12px;
+  background: #341b1d;
+  color: #ffceca;
+  overflow-wrap: anywhere;
+  max-height: 100px;
+  overflow: auto;
+}
+.gs .gs-header > div:first-of-type {
+  min-width: 0;
+}
+.gs .gs-header > div:first-of-type > button {
+  max-width: min(30vw, 320px);
+}
+.gs .gs-header > div:first-of-type > button:only-child {
+  background: #1c251c;
+  border-color: #384738;
+}
+.gs .gs-header > div:first-of-type > button svg {
+  color: var(--gs-accent);
+}
+.gs .gs-brief h1,
+.gs .gs-empty h2 {
+  font-family: inherit;
+}
+.gs .gs-empty h2 {
+  font-weight: 600;
+  letter-spacing: -0.035em;
+}

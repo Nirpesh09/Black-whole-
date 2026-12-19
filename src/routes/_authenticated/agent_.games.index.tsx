@@ -512,11 +512,11 @@ function GameBuilderPage() {
     (i) => EXAMPLE_PROMPTS[(exampleIdx + i) % EXAMPLE_PROMPTS.length],
   );
 
-  /** Launch a game: opens the plan wizard first (skip → straight to build). */
+  // Planning is optional. A direct build should never wait for a second model call.
   const startGame = (text?: string) => {
     const brief = (text ?? prompt).trim();
     if (!brief || starting) return;
-    setWizard({ prompt: brief, genre: genreChoice });
+    return finishPlan({answers:{prompt:brief,genre:genreChoice,art:"",world:"",progression:"",feel:"",mode:""}});
   };
 
   /** Wizard finished (or skipped): fold the plan into the build brief and build. */
@@ -526,8 +526,7 @@ function GameBuilderPage() {
     setStarting(true);
     try {
       const enriched = [
-        `Build a game: ${a.prompt}`,
-        `Genre: ${a.genre}.`,
+        a.prompt,
         a.art && a.art !== "You decide" ? `Art style: ${a.art}.` : "",
         a.world && a.world !== "You decide" ? `World/setting: ${a.world}.` : "",
         a.progression && a.progression !== "You decide" ? `Progression: ${a.progression}.` : "",
@@ -680,18 +679,17 @@ function GameBuilderPage() {
                 className="w-full resize-none rounded-xl px-3 py-2 text-sm text-zinc-900 placeholder-zinc-400 outline-none"
               />
               <div className="mt-1.5 flex items-center gap-2">
-                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-zinc-100 text-zinc-500">
-                  <Plus className="h-4 w-4" />
-                </span>
-                <span className="text-[11px] text-zinc-400">
-                  {genreChoice} · runs in the browser
-                </span>
+                <button type="button" disabled={!prompt.trim() || starting} onClick={()=>setWizard({prompt:prompt.trim(),genre:genreChoice})}
+                  className="rounded-full border border-zinc-300 px-3 py-2 text-xs font-semibold text-zinc-800 hover:bg-zinc-100 disabled:opacity-50">
+                  Plan first
+                </button>
                 <button
                   onClick={() => startGame()}
                   disabled={starting || !prompt.trim()}
-                  className="ml-auto flex h-8 w-8 items-center justify-center rounded-full bg-black text-white transition hover:bg-zinc-800 disabled:opacity-40"
-                  aria-label="Create game"
+                  className="ml-auto flex h-10 gap-2 px-4 items-center justify-center rounded-full bg-black text-xs font-semibold text-white transition hover:bg-zinc-800 disabled:opacity-40"
+                  aria-label="Build game"
                 >
+                  Build game
                   {starting ? (
                     <Spinner className="h-4 w-4 animate-spin" />
                   ) : (

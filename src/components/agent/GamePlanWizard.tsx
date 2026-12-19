@@ -69,9 +69,8 @@ type Question = {
 const QUESTIONS: Question[] = [
   {
     stage: "Look & Feel",
-    ask: (_g, _p) =>
-      "Great idea. First — how should it look: crisp 2D pixel art, smooth painted 2D with a soft glow, or 3D low-poly?",
-    chips: () => ["2D pixel art", "2D painted, glowing", "3D low-poly neon", "You decide"],
+    ask: (genre,prompt) => `Which 3D art direction fits “${prompt.slice(0,80)}” best for a ${genre.toLowerCase()} game?`,
+    chips: (genre) => genre==="Racing" ? ["Sunset rally","Neon circuit","Realistic tracks","You decide"] : ["Low-poly","Cel shaded","Cinematic lighting","You decide"],
   },
   {
     stage: "World & Progression",
@@ -141,27 +140,24 @@ export function GamePlanWizard({
     { role: "user", text: prompt },
   ]);
 
+  const requestRef=useRef<ReturnType<typeof startPlan>|null>(null);
   useEffect(() => {
-    // Persist the plan on the backend + try one cheap AI turn for real,
-    // personalized questions. Template questions remain the fallback.
-    startPlan({ data: { prompt, genre } })
-      .then((r) => {
-        setGameId(r.gameId);
-        if (r.questions && r.questions.length >= 3) setAiQuestions(r.questions);
-      })
-      .catch(() => setGameId(null));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    // Ask the first question after a short "thinking" beat, like the reference.
+    let alive=true;
     setThinking(true);
-    const t = setTimeout(() => {
-      const q = QUESTIONS[0];
-      setLog((l) => [...l, { role: "ai", text: q.ask(genre, prompt) }]);
+    const show=(questions:PlanQuestion[]|null)=>{
+      if(!alive)return;
+      setAiQuestions(questions);
+      setLog(l=>[...l,{role:"ai",text:questions?.[0]?.question || QUESTIONS[0].ask(genre,prompt)}]);
       setThinking(false);
-      setAnswers((a) => ({ ...a, art: a.art }));
-    }, 900);
-    return () => clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    };
+    requestRef.current ??= startPlan({data:{prompt,genre}});
+    requestRef.current.then(result=>{
+      if(!alive)return;
+      setGameId(result.gameId);
+      show(result.questions);
+    }).catch(()=>show(null));
+    return ()=>{alive=false};
+  },[genre,prompt,startPlan]);
 
   useEffect(() => {
     chatRef.current?.scrollTo({ top: chatRef.current.scrollHeight, behavior: "smooth" });
@@ -224,7 +220,7 @@ export function GamePlanWizard({
           finishText();
         }
       }
-    }, 1100);
+    }, 120);
   };
 
   const submitCustom = () => {
@@ -233,7 +229,7 @@ export function GamePlanWizard({
     answer(t);
   };
 
-  const chipList = QUESTIONS[Math.min(qIndex, QUESTIONS.length - 1)].chips(genre);
+  const chipList = aiQuestions?.[qIndex]?.chips ?? QUESTIONS[Math.min(qIndex, QUESTIONS.length - 1)].chips(genre);
 
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-black text-white">
