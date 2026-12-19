@@ -3,6 +3,7 @@
 // across all providers including Google's OpenAI-compatible Gemini endpoint.
 import { generateObject, generateText } from "ai";
 import { z } from "zod";
+import { inlineProjectScript } from "./preview-links";
 import { getModelProvider, type AIModel } from "./ai-gateway.server";
 import { safeWebsiteUrl } from "./web-browse.server";
 
@@ -203,15 +204,26 @@ You are about to build a website. Produce ONLY the build plan (no HTML yet) so t
         return {
           name: parsed.name ?? "My Website",
           summary: parsed.summary ?? "I'll build a beautiful website for you.",
-          plan: Array.isArray(parsed.plan) ? parsed.plan.slice(0, 7) : ["Design layout", "Build sections", "Polish and finalize"],
-          files: Array.isArray(parsed.files) ? parsed.files.slice(0, 10) : ["index.html", "styles.css", "script.js"],
+          plan: Array.isArray(parsed.plan)
+            ? parsed.plan.slice(0, 7)
+            : ["Design layout", "Build sections", "Polish and finalize"],
+          files: Array.isArray(parsed.files)
+            ? parsed.files.slice(0, 10)
+            : ["index.html", "styles.css", "script.js"],
         };
       }
-    } catch {}
+    } catch {
+      // An invalid model response falls through to the default project plan.
+    }
     return {
       name: "My Website",
       summary: "I'll build a beautiful, responsive website based on your idea.",
-      plan: ["Design the layout and hero section", "Build the main content sections", "Add styling and animations", "Polish and finalize"],
+      plan: [
+        "Design the layout and hero section",
+        "Build the main content sections",
+        "Add styling and animations",
+        "Polish and finalize",
+      ],
       files: ["index.html", "styles.css", "script.js"],
     };
   }
@@ -221,13 +233,12 @@ You are about to build a website. Produce ONLY the build plan (no HTML yet) so t
 export type GeneratedFile = { path: string; content: string };
 
 const filesSchema = z.object({
-  files: z
-    .array(
-      z.object({
-        path: z.string(),
-        content: z.string(),
-      }),
-    ),
+  files: z.array(
+    z.object({
+      path: z.string(),
+      content: z.string(),
+    }),
+  ),
 });
 
 export function assembleHtml(files: GeneratedFile[]): string {
@@ -253,8 +264,7 @@ export function assembleHtml(files: GeneratedFile[]): string {
       const key = String(src).replace(/^\.?\//, "");
       const js = byName.get(key);
       if (!js) return match;
-      const module = /\btype\s*=\s*["']module["']/i.test(match);
-      return `<script${module ? ' type="module"' : ''}>\n${js.replace(/<\/script/gi, "<\\/script")}\n</script>`;
+      return inlineProjectScript(match, js);
     },
   );
 

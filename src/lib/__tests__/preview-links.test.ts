@@ -155,7 +155,9 @@ describe("rewritePreviewLinks", () => {
   });
 
   it("rewrites every srcset candidate", () => {
-    expect(out).toContain(`srcset="${pageUrl("assets%2Fog-card.svg")} 1x, ${pageUrl("assets%2Fog-card%402x.svg")} 2x"`);
+    expect(out).toContain(
+      `srcset="${pageUrl("assets%2Fog-card.svg")} 1x, ${pageUrl("assets%2Fog-card%402x.svg")} 2x"`,
+    );
   });
 
   it("leaves external, fragment-only and base links alone", () => {
@@ -174,9 +176,7 @@ describe("rewritePreviewLinks", () => {
 
   it("does not double-wrap a URL that is already a preview URL", () => {
     const already = `<a href="${pageUrl("tutors")}">x</a>`;
-    expect(rewritePreviewLinks(already, { ...linkOpts, currentPage: "/index.html" })).toBe(
-      already,
-    );
+    expect(rewritePreviewLinks(already, { ...linkOpts, currentPage: "/index.html" })).toBe(already);
   });
 });
 
@@ -285,4 +285,15 @@ describe("inlinePreviewAssets", () => {
     );
     expect(out).toContain('href="css/missing.css"');
   });
+});
+
+it("keeps nested preview modules executable without ending the script inside a string", () => {
+  const out = inlinePreviewAssets(
+    '<script src="../walk.js" type="module"></script>',
+    { "walk.js": 'export const label = "</script>";' },
+    "/pages/trips.html",
+  );
+  expect(out).toContain('<script type="module">');
+  expect(out).toContain('export const label = "<\\/script>";');
+  expect(out.match(/<\/script>/gi)).toHaveLength(1);
 });

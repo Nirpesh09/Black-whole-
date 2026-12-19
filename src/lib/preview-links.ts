@@ -80,10 +80,7 @@ function isExternalOrSpecial(raw: string): boolean {
  * The original query string is dropped (the preview URL carries its own
  * u/t/page params); a trailing fragment is preserved as `hash`.
  */
-export function resolvePreviewPage(
-  currentPage: string,
-  href: string,
-): PreviewLinkTarget | null {
+export function resolvePreviewPage(currentPage: string, href: string): PreviewLinkTarget | null {
   const raw = (href ?? "").trim();
   if (isExternalOrSpecial(raw)) return null;
   let rest = raw;
@@ -99,9 +96,7 @@ export function resolvePreviewPage(
   if (rest.startsWith("/api/preview/")) return null;
   const path = rest.startsWith("/")
     ? normalizePreviewPath(rest)
-    : normalizePreviewPath(
-        `${currentPage.slice(0, currentPage.lastIndexOf("/") + 1)}${rest}`,
-      );
+    : normalizePreviewPath(`${currentPage.slice(0, currentPage.lastIndexOf("/") + 1)}${rest}`);
   return { path, hash };
 }
 
@@ -168,10 +163,7 @@ export function rewritePreviewLinks(html: string, opts: RewritePreviewLinksOpts)
   // Rewrite URL attributes, but only on tags that carry page links or
   // assets — never on <base> (its href sets the resolution base itself).
   const tagRe = new RegExp(`<(${LINK_TAGS})\\b([^>]*)>`, "gi");
-  const attrRe = new RegExp(
-    `(\\s(?:${URL_ATTRS}|srcset)=)(["'])([^"']*)\\2`,
-    "gi",
-  );
+  const attrRe = new RegExp(`(\\s(?:${URL_ATTRS}|srcset)=)(["'])([^"']*)\\2`, "gi");
   return html.replace(tagRe, (tagMatch, tagName: string, attrs: string) => {
     const rewritten = attrs.replace(
       attrRe,
@@ -213,6 +205,13 @@ export function rewriteCssUrls(css: string, opts: RewritePreviewLinksOpts): stri
       return `url(${quote}${next}${quote})`;
     },
   );
+}
+
+// Use the same script semantics in assembled games, home pages and nested drafts.
+export function inlineProjectScript(tag: string, source: string): string {
+  const module = /\stype\s*=\s*(?:["']module["']|module(?=[\s>]))/i.test(tag);
+  const body = source.replace(/<\/script/gi, (end) => "<\\/" + end.slice(2));
+  return `<script${module ? ' type="module"' : ""}>\n${body}\n</script>`;
 }
 
 /**
@@ -257,7 +256,7 @@ export function inlinePreviewAssets(
     /<script[^>]*src=["']([^"']+)["'][^>]*>\s*<\/script>/gi,
     (match, src: string) => {
       const js = resolve(src);
-      return js !== null ? `<script>\n${js}\n</script>` : match;
+      return js !== null ? inlineProjectScript(match, js) : match;
     },
   );
   return out;
