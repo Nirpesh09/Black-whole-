@@ -1,3 +1,5 @@
+import { pendingTotp } from "@/lib/auth-session";
+import { getBrowserSession } from "@/lib/browser-session";
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -29,16 +31,16 @@ export const Route = createFileRoute("/.lovable/oauth/consent")({
     authorization_id: typeof s.authorization_id === "string" ? s.authorization_id : "",
   }),
   beforeLoad: async ({ search, location }) => {
-    if (!search.authorization_id) throw new Error("Missing authorization_id");
-    const { data } = await supabase.auth.getSession();
-    if (!data.session) {
+    if (!search.authorization_id) return;
+    const session = await getBrowserSession();
+    if (!session || pendingTotp(session)) {
       const next = location.pathname + location.searchStr;
       throw redirect({ to: "/auth", search: { redirect: next } });
     }
   },
-  loader: async ({ location }) => {
-    const authorizationId = new URLSearchParams(location.search).get("authorization_id");
-    if (!authorizationId) throw new Error("Missing authorization_id");
+  loaderDeps: ({ search }) => ({ authorizationId: search.authorization_id }),
+  loader: async ({ deps: { authorizationId } }) => {
+    if (!authorizationId) return null;
     const { data, error } = await oauthApi().getAuthorizationDetails(authorizationId);
     if (error) throw new Error(error.message);
     const immediate = data?.redirect_url ?? data?.redirect_to;
@@ -84,28 +86,33 @@ function Consent() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const clientName = details?.client?.name ?? "An app";
+  if (!authorization_id || !details) {
+    return (
+      <ConsentShell>
+        <p className="text-sm text-white">This connection link is incomplete. Return to the app that sent you here and start the connection again.</p>
+      </ConsentShell>
+    );
+  }
+  const clientName = details.client?.name ?? "An app";
   const scopes = details?.scopes ?? (details?.scope ? details.scope.split(/\s+/).filter(Boolean) : []);
 
   async function decide(approve: boolean) {
+    if (busy) return;
     setBusy(true);
     setError(null);
-    const api = oauthApi();
-    const { data, error } = approve
-      ? await api.approveAuthorization(authorization_id)
-      : await api.denyAuthorization(authorization_id);
-    if (error) {
+    try {
+      const api = oauthApi();
+      const { data, error } = approve
+        ? await api.approveAuthorization(authorization_id)
+        : await api.denyAuthorization(authorization_id);
+      if (error) throw new Error(error.message);
+      const target = data?.redirect_url ?? data?.redirect_to;
+      if (!target) throw new Error("No redirect returned by the authorization server.");
+      window.location.href = target;
+    } catch {
       setBusy(false);
-      setError(error.message);
-      return;
+      setError("Couldn’t finish connecting. Please try again.");
     }
-    const target = data?.redirect_url ?? data?.redirect_to;
-    if (!target) {
-      setBusy(false);
-      setError("No redirect returned by the authorization server.");
-      return;
-    }
-    window.location.href = target;
   }
 
   return (

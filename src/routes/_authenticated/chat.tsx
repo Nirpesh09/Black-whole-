@@ -1,3 +1,4 @@
+import { authFetch } from "@/lib/auth-fetch";
 // Chat with Black Whole — ChatGPT-style chat with the site's own model.
 //
 // Signed-in only: this route lives under /_authenticated, whose beforeLoad
@@ -14,7 +15,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft, Send } from "lucide-react";
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
 import { CosmicWordmark } from "@/components/cosmic/cosmic-logo";
 import { UserMenu } from "@/components/cosmic/user-menu";
 
@@ -39,15 +39,8 @@ function BlackWholeChatPage() {
   const [messages, setMessages] = useState<ChatMsg[]>([]);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
-  const tokenRef = useRef<string>("");
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
-
-  useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
-      tokenRef.current = data.session?.access_token ?? "";
-    });
-  }, []);
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight });
@@ -60,11 +53,10 @@ function BlackWholeChatPage() {
     setInput("");
     setBusy(true);
     try {
-      const res = await fetch("/api/own-chat", {
+      const res = await authFetch("/api/own-chat", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${tokenRef.current}`,
         },
         body: JSON.stringify({ message: text }),
       });

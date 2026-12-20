@@ -4,7 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { PageShell, Section, P } from "@/components/site/PageShell";
 import { submitIssueReport } from "@/lib/issue-reports.functions";
-import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/use-auth";
 import {
   runLiveSelfCheck,
   type LiveDiagnosis,
@@ -52,21 +52,13 @@ function ReportIssuePage() {
   const [doneId, setDoneId] = useState<string | null>(null);
   const [aiVerdict, setAiVerdict] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [checkingAuth, setCheckingAuth] = useState(true);
-
-  // Sign-in is required to report an issue.
+  const { loading, user, unavailable } = useAuth();
+  const checkingAuth = loading || !user;
   useEffect(() => {
-    let alive = true;
-    supabase.auth.getSession().then(({ data }) => {
-      if (!alive) return;
-      if (!data.session) {
-        navigate({ to: "/auth", search: { redirect: "/issue" } });
-        return;
-      }
-      setCheckingAuth(false);
-    });
-    return () => { alive = false; };
-  }, [navigate]);
+    if (!loading && !user && !unavailable) {
+      void navigate({ to: "/auth", search: { redirect: location.pathname + location.search }, replace: true });
+    }
+  }, [loading, user, unavailable, navigate]);
 
   // The website analyses itself live, before the user submits anything.
   useEffect(() => {
@@ -150,6 +142,7 @@ function ReportIssuePage() {
     );
   }
 
+  if (unavailable) return <button onClick={() => location.reload()}>Retry session check</button>;
   if (checkingAuth) {
     return (
       <PageShell eyebrow="Report an issue" title="Checking sign-in…" intro="">

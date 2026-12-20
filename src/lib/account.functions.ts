@@ -48,11 +48,12 @@ export const REFERRAL_SOURCES = [
 export const getOnboardingStatus = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { data } = await context.supabase
+    const { data, error } = await context.supabase
       .from("profiles")
       .select("display_name, user_role, referral_source, onboarding_completed_at")
       .eq("id", context.userId)
       .maybeSingle();
+    if (error) throw new Error("Could not check your profile.");
     return {
       completed: !!data?.onboarding_completed_at,
       displayName: data?.display_name ?? null,
@@ -77,7 +78,7 @@ export const completeOnboarding = createServerFn({ method: "POST" })
     // while saving nothing (the old .update() affected 0 rows and still
     // returned ok — one half of the fail-open that dropped new users
     // straight into the dashboard).
-    const { error } = await context.supabase
+    const { data: profile, error } = await context.supabase
       .from("profiles")
       .upsert(
         {
@@ -89,8 +90,12 @@ export const completeOnboarding = createServerFn({ method: "POST" })
           onboarding_completed_at: new Date().toISOString(),
         },
         { onConflict: "id" },
-      );
-    if (error) return { ok: false as const, error: error.message };
+      )
+      .select("onboarding_completed_at")
+      .single();
+    if (error || !profile?.onboarding_completed_at) {
+      return { ok: false as const, error: "Could not save your profile. Please try again." };
+    }
     return { ok: true as const };
   });
 

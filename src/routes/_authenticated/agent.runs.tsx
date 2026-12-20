@@ -1,3 +1,5 @@
+import { watchRun, type RunEvent } from "@/lib/durable-stream";
+import { authFetch } from "@/lib/auth-fetch";
 // Durable runs — list + live detail. Reopening this page shows the full
 // history plus live progress, even for a run started hours ago.
 import { createFileRoute } from "@tanstack/react-router";
@@ -21,7 +23,7 @@ type Run = {
   acceptance_criteria: string[];
 };
 
-type Event = { seq: number; type: string; payload: Record<string, unknown>; created_at: string };
+type Event = RunEvent;
 
 const STATUS_STYLE: Record<string, string> = {
   queued: "bg-muted text-muted-foreground",
@@ -33,11 +35,12 @@ const STATUS_STYLE: Record<string, string> = {
   paused_budget: "bg-orange-500/15 text-orange-600",
 };
 
-async function api<T>(body: Record<string, unknown>): Promise<T> {
-  const res = await fetch("/api/agent-durable", {
+async function api<T>(body: Record<string, unknown>, signal?: AbortSignal): Promise<T> {
+  const res = await authFetch("/api/agent-durable", {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(body),
+    signal,
   });
   if (!res.ok) throw new Error(`${res.status}: ${await res.text()}`);
   return (await res.json()) as T;
@@ -84,7 +87,8 @@ function DurableRunsPage() {
   const [goal, setGoal] = useState("");
   const [criteria, setCriteria] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const esRef = useRef<EventSource | null>(null);
+  const stream = useRef<AbortController | null>(null);
+  const [pending, setPending] = useState(false);
   const notifiedRef = useRef<Set<string>>(new Set());
 
   const loadRuns = useCallback(async () => {
@@ -98,42 +102,38 @@ function DurableRunsPage() {
 
   const openRun = useCallback(
     async (runId: string) => {
+      stream.current?.abort();
+      stream.current = new AbortController();
+      const { signal } = stream.current;
+      setError(null);
       try {
-        const data = await api<{ run: Run; events: Event[] }>({ action: "get", runId });
+        const data = await api<{ run: Run; events: Event[] }>({ action: "get", runId }, signal);
+        if (signal.aborted) return;
         setActive(data.run);
-        setEvents(data.events ?? []);
-        esRef.current?.close();
-        const es = new EventSource(`/api/agent-durable-stream?runId=${runId}&after=0`);
-        esRef.current = es;
-        es.onmessage = (m) => {
-          try {
-            const ev = JSON.parse(m.data) as Event;
-            setEvents((prev) => (prev.some((e) => e.seq === ev.seq) ? prev : [...prev, ev]));
-          } catch {
-            /* ignore malformed frame */
-          }
-        };
-        es.addEventListener("done", () => {
-          es.close();
-          void loadRuns();
-          void api<{ run: Run }>({ action: "get", runId }).then((d) => setActive(d.run));
-        });
-        es.onerror = () => es.close();
+        const history = data.events ?? [];
+        setEvents(history);
+        if (["completed", "failed", "cancelled", "paused_budget"].includes(data.run.status) && history.length < 500) return;
+        await watchRun(
+          runId,
+          history.at(-1)?.seq ?? 0,
+          signal,
+          (row) => setEvents((prev) => [...prev, row]),
+          (status) => setActive((prev) => prev?.id === runId ? { ...prev, status } : prev),
+        );
+        if (signal.aborted) return;
+        void loadRuns();
+        const updated = await api<{ run: Run }>({ action: "get", runId }, signal);
+        if (!signal.aborted) setActive(updated.run);
       } catch (e) {
-        setError(e instanceof Error ? e.message : String(e));
+        if (!signal.aborted) setError(e instanceof Error ? e.message : String(e));
       }
     },
     [loadRuns],
   );
 
-  // No polling interval: the open run's EventSource pushes every event, and
-  // its "done" handler reloads the list. The list only changes otherwise
-  // when the user acts (create/cancel/resume reload it) or taps Refresh.
   useEffect(() => {
     void loadRuns();
-    return () => {
-      esRef.current?.close();
-    };
+    return () => stream.current?.abort();
   }, [loadRuns]);
 
   // Optional completion notification.
@@ -150,6 +150,8 @@ function DurableRunsPage() {
   }, [runs]);
 
   const create = async () => {
+    if (pending || !goal.trim()) return;
+    setPending(true);
     setError(null);
     try {
       const list = criteria
@@ -171,17 +173,22 @@ function DurableRunsPage() {
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setPending(false);
     }
   };
 
   const act = async (action: "cancel" | "resume") => {
-    if (!active) return;
+    if (!active || pending) return;
+    setPending(true);
     try {
       await api({ action, runId: active.id });
       await loadRuns();
       void openRun(active.id);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setPending(false);
     }
   };
 
@@ -213,7 +220,7 @@ function DurableRunsPage() {
           className="mt-2 min-h-[48px] w-full resize-y rounded-lg border border-border bg-background p-2 text-sm"
         />
         <div className="mt-2 flex justify-end">
-          <Button size="sm" disabled={!goal.trim()} onClick={() => void create()}>
+          <Button size="sm" disabled={!goal.trim() || pending} onClick={() => void create()}>
             Start run
           </Button>
         </div>
@@ -263,12 +270,12 @@ function DurableRunsPage() {
                 </div>
                 <div className="flex gap-2">
                   {["queued", "running", "verifying"].includes(active.status) && (
-                    <Button size="sm" variant="outline" onClick={() => void act("cancel")}>
+                    <Button size="sm" variant="outline" disabled={pending} onClick={() => void act("cancel")}>
                       Cancel
                     </Button>
                   )}
                   {["paused_budget", "failed", "cancelled"].includes(active.status) && (
-                    <Button size="sm" onClick={() => void act("resume")}>
+                    <Button size="sm" disabled={pending} onClick={() => void act("resume")}>
                       Resume
                     </Button>
                   )}

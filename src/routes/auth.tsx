@@ -1,10 +1,12 @@
-import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
-import { useEffect } from "react";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useEffect, useRef } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { GlassAuth } from "@/components/auth/GlassAuth";
-import { redirectToAppSubdomain } from "@/lib/app-subdomain";
+import { safeAppPath, takeLoginDestination } from "@/lib/app-subdomain";
+import { pendingTotp } from "@/lib/auth-session";
+import { useAuth } from "@/hooks/use-auth";
 import { verifyEmailSecure } from "@/lib/security.functions";
 
 
@@ -13,7 +15,8 @@ export const Route = createFileRoute("/auth")({
     ...(typeof search.redirect === "string" ? { redirect: search.redirect } : {}),
     // The one-click verification link from the signup email:
     // /auth?verify=123456&email=me@example.com
-    ...(typeof search.verify === "string" ? { verify: search.verify } : {}),
+    ...((typeof search.verify === "string" || typeof search.verify === "number") &&
+    /^\d{6}$/.test(String(search.verify)) ? { verify: search.verify } : {}),
     ...(typeof search.email === "string" ? { email: search.email } : {}),
   }),
   head: () => ({
@@ -39,89 +42,72 @@ export const Route = createFileRoute("/auth")({
 });
 
 
-/** Sanitize redirect to a same-origin path only. */
-function safeRedirect(raw?: string): string {
-  if (!raw || raw === "/") return "/dashboard";
-  if (!raw.startsWith("/") || raw.startsWith("//")) return "/dashboard";
-  return raw;
-}
-
-
 function AuthPage() {
   const navigate = useNavigate();
-  const { redirect: redirectParam, verify, email } = Route.useSearch();
-  const target = safeRedirect(redirectParam);
+  const { redirect, verify, email } = Route.useSearch();
+  const { loading, session, unavailable } = useAuth();
+  const factor = pendingTotp(session);
   const runVerifyEmail = useServerFn(verifyEmailSecure);
+  const verification = useRef<string | null>(null);
+  const leaving = useRef(false);
+  const verifying = !!(verify && email);
 
-  // NOTE (2026-10-29, updated 2026-11-13): the marketing→app-subdomain
-  // bounce was removed once because app.blackwhole.online 302-redirected
-  // everything back to blackwhole.online, which looped sign-in. The hop is
-  // back now, but only as a guarded post-auth landing (see
-  // redirectToAppSubdomain): it fires only on the main host and stands
-  // down for a couple of minutes if the subdomain just bounced us back,
-  // so sign-in keeps working on this host until the subdomain is live.
-
-
-  // Someone clicked "Verify my email" in their inbox: confirm the code,
-  // then let them sign in. The params are stripped right away so a page
-  // refresh never re-runs the check or leaks the code into history.
   useEffect(() => {
-    if (!verify || !email) return;
-    let active = true;
-    runVerifyEmail({ data: { email, code: verify } })
-      .then((result) => {
-        if (!active) return;
-        if (result.ok) {
-          toast.success("Email verified! Sign in with your email and password to continue.");
-        } else {
-          toast.error(result.error || "That verification link didn't work. Request a new one by signing in again.");
+    if (!loading) delete document.documentElement.dataset.bwRestoring;
+  }, [loading]);
+
+  // Keep one owner of navigation. setSession emits SIGNED_IN before its
+  // caller resumes. Wait for verification (and MFA) before leaving /auth.
+  useEffect(() => {
+    if (loading || unavailable || leaving.current || !/^\/auth\/?$/.test(window.location.pathname)) return;
+    if (verify && email) {
+      const key = email + ":" + verify;
+      if (verification.current === key) return;
+      verification.current = key;
+      void (async () => {
+        try {
+          const result = await runVerifyEmail({ data: { email, code: String(verify) }, signal: AbortSignal.timeout(30000) });
+          if (!result.ok) {
+            toast.error(result.error || "Please request a new verification code.");
+          } else if (result.accessToken && result.refreshToken && !session) {
+            const { error } = await supabase.auth.setSession({
+              access_token: result.accessToken, refresh_token: result.refreshToken,
+            });
+            if (error) throw error;
+          } else {
+            toast.success(session ? "Email verified." : "Email verified. Sign in to continue.");
+          }
+        } catch {
+          toast.error("Couldn’t finish verification. Try signing in again.");
+        } finally {
+          // Removing the code before the request settled used to cancel the result.
+          await navigate({ to: "/auth", search: { redirect }, replace: true });
         }
-      })
-      .catch(() => {
-        if (active) toast.error("Verification failed. Open the link from your email again.");
-      });
-    navigate({ to: "/auth", search: { redirect: redirectParam || undefined }, replace: true });
-    return () => {
-      active = false;
-    };
-  }, [verify, email]);
+      })();
+      return;
+    }
+    if (!session || factor) return;
+    leaving.current = true;
+    const href = takeLoginDestination(redirect);
+    void navigate({ href, replace: true });
+  }, [loading, unavailable, session, factor, verify, email, redirect, navigate, runVerifyEmail]);
 
-
-  // Someone who already has a session should never sit on the sign-in screen.
-  // Covers both an existing session and one that lands mid-page (OAuth
-  // return, email confirmation): the one-shot getSession check raced the
-  // client's URL-token parsing, so OAuth returns could sit here forever.
-  useEffect(() => {
-    let active = true;
-    const go = () => {
-      const stored = sessionStorage.getItem("warp_auth_redirect");
-      sessionStorage.removeItem("warp_auth_redirect");
-      const dest = safeRedirect(stored ?? target);
-      // Post-auth landing: hop to the app subdomain when we are on the
-      // main host. redirectToAppSubdomain() returns false (no hop) when
-      // the subdomain is not ready yet, and we navigate in-app as before
-      // so login never breaks.
-      if (!redirectToAppSubdomain(dest)) {
-        navigate({ to: dest, replace: true });
-      }
-    };
-    supabase.auth.getSession().then(({ data }) => {
-      if (active && data.session?.user) go();
-    });
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (active && session?.user) go();
-    });
-    return () => {
-      active = false;
-      sub.subscription.unsubscribe();
-    };
-  }, [navigate, target]);
-
+  if (unavailable) {
+    return <main className="grid min-h-dvh place-content-center gap-4">
+      <p>We couldn’t check your session.</p>
+      <button type="button" className="underline" onClick={() => location.reload()}>Try again</button>
+    </main>;
+  }
+  if (loading || verifying || (session && !factor)) {
+    return <main role="status" className="grid min-h-dvh place-content-center" data-bw-entry="">
+      {verifying ? "Verifying your email…" : "Checking your session…"}
+    </main>;
+  }
 
   return (
     <div className="flex min-h-dvh flex-col">
       <div className="flex-1">
-        <GlassAuth redirectTo={target} />
+        <GlassAuth redirectTo={safeAppPath(redirect)} mfaFactorId={factor} />
       </div>
       <p className="px-6 pb-6 text-center text-xs text-muted-foreground">
         By continuing you agree to our{" "}
@@ -133,6 +119,3 @@ function AuthPage() {
     </div>
   );
 }
-
-
-export { redirect };

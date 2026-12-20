@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { LockKeyhole } from "lucide-react";
 import { Spinner } from "@/components/ui/spinner";
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase, supabaseConfigReady } from "@/integrations/supabase/client";
 import { WarpLogo } from "@/components/WarpLogo";
 import { changePasswordSecure } from "@/lib/security.functions";
 import { validatePasswordPolicy } from "@/lib/password-policy";
@@ -40,40 +40,40 @@ function ResetPasswordPage() {
     const markReady = () => {
       if (!active || readyFlag) return;
       readyFlag = true;
+      setInvalid(false);
       setReady(true);
     };
     const { hash, search } = window.location;
     const recovery = hash.includes("type=recovery") || search.includes("type=recovery");
     const hasToken = hash.includes("access_token") || search.includes("code=");
-    // Own-domain reset links carry a one-time token hash: redeem it here —
-    // the resulting PASSWORD_RECOVERY event marks the form ready below.
-    const hashParams = new URLSearchParams(hash.startsWith("#") ? hash.slice(1) : hash);
-    const tokenHash = hashParams.get("token_hash");
-    if (tokenHash) {
-      void supabase.auth
-        .verifyOtp({ token_hash: tokenHash, type: "recovery" })
-        .then(({ error: otpError }) => {
-          if (active && !otpError) markReady();
-        });
-    }
-    const { data: subscription } = supabase.auth.onAuthStateChange((event) => {
-      if (!active) return;
-      if (event === "PASSWORD_RECOVERY" || event === "SIGNED_IN") markReady();
-    });
-    void supabase.auth.getSession().then(({ data }) => {
-      if (!active) return;
-      if (data.session && (recovery || hasToken)) markReady();
-    });
-    // Only declare the link dead once any in-flight token exchange has had
-    // time to settle — the old code marked it invalid immediately whenever
-    // the URL lacked an explicit type=recovery marker, racing the exchange.
-    const failTimer = window.setTimeout(() => {
+    const tokenHash = new URLSearchParams(hash.slice(1)).get("token_hash");
+    let unsubscribe: (() => void) | undefined;
+    const fail = () => {
       if (active && !readyFlag) setInvalid(true);
-    }, 6000);
+    };
+    const failTimer = window.setTimeout(fail, 20000);
+    void supabaseConfigReady.then(async () => {
+      if (!active) return;
+      if (tokenHash) {
+        // Only the result for this link can validate a one-time recovery token.
+        const { error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type: "recovery" });
+        if (error) fail();
+        else markReady();
+        return;
+      }
+      if (!recovery && !hasToken) return fail();
+      const { data } = supabase.auth.onAuthStateChange((event) => {
+        if (event === "PASSWORD_RECOVERY") markReady();
+      });
+      unsubscribe = () => data.subscription.unsubscribe();
+      const result = await supabase.auth.getSession();
+      if (result.data.session) markReady();
+      else fail();
+    }).catch(fail);
     return () => {
       active = false;
       window.clearTimeout(failTimer);
-      subscription.subscription.unsubscribe();
+      unsubscribe?.();
     };
   }, []);
 

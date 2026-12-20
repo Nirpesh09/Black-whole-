@@ -14,7 +14,7 @@ import { useEffect, type ReactNode } from "react";
 import { Toaster } from "sonner";
 
 import appCss from "../styles.css?url";
-import { BW_THEME_EVENT, BW_THEME_KEY, applyBwTheme, getBwTheme, type BwTheme } from "../lib/theme";
+import { BW_THEME_KEY, renderBwTheme, getBwTheme } from "../lib/theme";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { installUserErrorReporter, reportCrash } from "../lib/user-error-reporter";
 import ErrorBoundary from "@/components/ErrorBoundary";
@@ -37,8 +37,8 @@ import {
 } from "@/lib/maintenance";
 import { LoadingScreen } from "@/components/brand/LoadingScreen";
 import { RouteLoadingOverlay } from "@/components/brand/RouteLoadingOverlay";
-import { supabase } from "@/integrations/supabase/client";
-import { clearCachedToken, rememberToken } from "@/lib/auth-session";
+import { sessionPaintScript } from "@/lib/session-host";
+import { browserSnapshot, subscribeSession } from "@/lib/browser-session";
 import { rememberDiagFlag } from "@/lib/diag-flag";
 
 function NotFoundComponent() {
@@ -209,7 +209,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         // only ever take the events script — which hydration tolerates.
         // Theme first (pre-paint), then the consent stub, same order as
         // before; behaviour is unchanged.
-        children: `try{var v=null;try{v=localStorage.getItem('bw.theme')}catch(e){}var w=v==='white';if(location.pathname.indexOf('/agent')!==0){var d=document.documentElement;d.dataset.bwTheme=w?'white':'black';d.classList.toggle('dark',!w);d.style.colorScheme=w?'light':'dark';}}catch(e){};window.dataLayer=window.dataLayer||[];window.gtag=window.gtag||function(){window.dataLayer.push(arguments)};window.gtag('consent','default',{ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied',analytics_storage:'denied'});`,
+        children: sessionPaintScript + `try{var v=null;try{v=localStorage.getItem('bw.theme')}catch(e){}var w=v==='white';if(location.pathname.indexOf('/agent')!==0){var d=document.documentElement;d.dataset.bwTheme=w?'white':'black';d.classList.toggle('dark',!w);d.style.colorScheme=w?'light':'dark';}}catch(e){};window.dataLayer=window.dataLayer||[];window.gtag=window.gtag||function(){window.dataLayer.push(arguments)};window.gtag('consent','default',{ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied',analytics_storage:'denied'});`,
       },
       {
         type: "application/ld+json",
@@ -325,29 +325,28 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
-  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const pathname = useRouterState({ select: (s) => s.matches.at(-1)?.pathname ?? s.location.pathname });
 
   // 24/7 watcher: report real-user errors to the owner (de-duplicated server-side).
   useEffect(() => {
     installUserErrorReporter();
   }, []);
 
-  // ─── Keep the in-memory access-token cache in step with Supabase ─────
-  // auth-fetch.ts and the server-function attacher serve the cached token
-  // while it is fresh, so API calls no longer await getSession() every time.
-  // The cache must follow sign-out exactly: a signed-out user must never
-  // send a cached token again. This listener is mounted with the app shell,
-  // so it runs on every page — unlike the workspace-only listener, which
-  // never fires on the dashboard or the home page. It also primes the cache
-  // on mount via the INITIAL_SESSION event.
+  // Clear account-specific query data on sign-out and on changes from other tabs.
   useEffect(() => {
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
-      const token = session?.access_token;
-      if (token) rememberToken(token);
-      else clearCachedToken();
+    let owner = browserSnapshot().session?.user.id;
+    return subscribeSession(() => {
+      const next = browserSnapshot().session?.user.id;
+      if (owner && owner !== next) queryClient.clear();
+      owner = next;
     });
-    return () => sub.subscription.unsubscribe();
-  }, []);
+  }, [queryClient]);
+
+  useEffect(() => {
+    if (pathname !== "/" && pathname !== "/auth") {
+      delete document.documentElement.dataset.bwRestoring;
+    }
+  }, [pathname]);
 
   // ─── Remember ?diag=1 for this tab ───────────────────────────────────────
   // The diagnostics flag used to live only in the URL query string, and the
@@ -364,51 +363,16 @@ function RootComponent() {
     rememberDiagFlag(window.location.search);
   }, []);
 
-  // ─── Black Whole theme (bw.theme) ─────────────────────────────────────────
-  // Applies the stored black/white theme via @/lib/theme on mount and on
-  // every route change, and re-applies on cross-tab storage changes and
-  // local "bw:theme" events. Never applies on /agent paths — the
-  // superagent owns its own theme there (data-sa-theme); on those paths
-  // any bw-theme state is removed instead.
+  // A user action publishes bw:theme once. Rendering a stored preference
+  // must not publish the same event again or recursively re-enter this hook.
   useEffect(() => {
-    function apply() {
-      if (window.location.pathname.startsWith("/agent")) {
-        const root = document.documentElement;
-        delete root.dataset.bwTheme;
-        root.classList.remove("dark");
-        return;
-      }
-      applyBwTheme(getBwTheme());
-    }
-
-    apply();
-
+    renderBwTheme(getBwTheme());
     function onStorage(e: StorageEvent) {
-      if (e.key === BW_THEME_KEY) apply();
+      if (e.key === BW_THEME_KEY) renderBwTheme(getBwTheme());
     }
-    function onThemeEvent(e: Event) {
-      const detail = (e as CustomEvent<BwTheme>).detail;
-      if (detail === "white" || detail === "black") {
-        if (window.location.pathname.startsWith("/agent")) {
-          const root = document.documentElement;
-          delete root.dataset.bwTheme;
-          root.classList.remove("dark");
-          return;
-        }
-        applyBwTheme(detail);
-      } else {
-        apply();
-      }
-    }
-
     window.addEventListener("storage", onStorage);
-    window.addEventListener(BW_THEME_EVENT, onThemeEvent);
-    return () => {
-      window.removeEventListener("storage", onStorage);
-      window.removeEventListener(BW_THEME_EVENT, onThemeEvent);
-    };
+    return () => window.removeEventListener("storage", onStorage);
   }, [pathname]);
-
 
   // ─── PostHog analytics ───────────────────────────────────────────────────
   // Only initialised after the user grants analytics consent (CookieBanner).

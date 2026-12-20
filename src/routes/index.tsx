@@ -5,6 +5,7 @@ import { LiveStudio } from "@/components/home/LiveStudio";
 import { CafeBuilder } from "@/components/home/CafeBuilder";
 import { useAuth } from "@/hooks/use-auth";
 import { isAppHost } from "@/lib/app-host";
+import { readSessionHost } from "@/lib/session-host";
 import { diagCarryValue } from "@/lib/diag-flag";
 
 const SITE_URL = "https://blackwhole.online";
@@ -122,27 +123,28 @@ const CSS = `
 
 function HomePage() {
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, loading, unavailable } = useAuth();
   const root = useRef<HTMLDivElement>(null);
 
-  // The app host never shows the marketing page. Carry the query string
-  // (in particular ?diag=1) across the redirect: dropping it here loses
-  // the diagnostics flag before the dashboard or workspace ever sees it
-  // (2026-12-06 Max live test: the workspace URL came back
-  // `?fresh=true&diag=false` and no raw error detail was recorded).
+  const leaving = useRef(false);
   useEffect(() => {
-    if (isAppHost()) window.location.replace("/dashboard" + window.location.search);
-  }, []);
-
-  // Signed-in visitors go straight to their dashboard. Carry the diag
-  // flag with it — the dashboard's startBuild already forwards it to the
-  // workspace, but there is nothing to forward once this navigate drops it.
-  // diagCarryValue reads the URL first and the session-remembered flag
-  // second, so the carry survives even when the query string itself was
-  // already lost before this effect ran.
-  useEffect(() => {
-    if (user) navigate({ to: "/dashboard", search: { diag: diagCarryValue(window.location.search) } });
-  }, [user, navigate]);
+    if (loading || leaving.current || window.location.pathname !== "/") return;
+    const diag = diagCarryValue(window.location.search);
+    const other = readSessionHost();
+    if (!unavailable && !user && other && other !== location.hostname &&
+        !new URLSearchParams(location.search).has("bw_resume")) {
+      leaving.current = true;
+      // Reopen the origin that owns the session. Never forward arbitrary URL data.
+      window.location.replace(`https://${other}/?bw_resume=1${diag ? "&diag=1" : ""}`);
+      return;
+    }
+    if (user || isAppHost() || (unavailable && document.documentElement.dataset.bwRestoring)) {
+      leaving.current = true;
+      void navigate({ to: "/dashboard", search: { diag }, replace: true });
+      return;
+    }
+    delete document.documentElement.dataset.bwRestoring;
+  }, [loading, user, unavailable, navigate]);
 
   // Sections fade up as they scroll into view.
   useEffect(() => {
@@ -157,7 +159,7 @@ function HomePage() {
   }, []);
 
   return (
-    <main id="main-content">
+    <main id="main-content" data-bw-entry="">
       {/* The hero is a real, full-bleed, interactive section now. It used to
           be a fixed 1440px design scaled down with `zoom` and injected as raw
           HTML, so on a phone it shrank into a picture and its icon pill was

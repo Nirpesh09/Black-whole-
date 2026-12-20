@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { ShieldCheck, Users } from "lucide-react";
 import { Spinner } from "@/components/ui/spinner";
-import { supabase } from "@/integrations/supabase/client";
+import { authFetch } from "@/lib/auth-fetch";
+import { getBrowserSession } from "@/lib/browser-session";
 
 export const Route = createFileRoute("/join-room")({
   ssr: false,
@@ -21,12 +22,6 @@ export const Route = createFileRoute("/join-room")({
 });
 
 const TOKEN_KEY = "bw_war_room_invite";
-
-async function authHeaders(): Promise<Record<string, string>> {
-  const { data } = await supabase.auth.getSession();
-  const token = data.session?.access_token;
-  return token ? { Authorization: `Bearer ${token}` } : {};
-}
 
 function JoinRoomPage() {
   const navigate = useNavigate();
@@ -49,16 +44,16 @@ function JoinRoomPage() {
     }
 
     (async () => {
-      const { data } = await supabase.auth.getSession();
-      if (!data.session) {
+      const session = await getBrowserSession().catch(() => null);
+      if (!session) {
         setState("signin");
         return;
       }
       setState("joining");
       try {
-        const res = await fetch("/api/war-room/join", {
+        const res = await authFetch("/api/war-room/join", {
           method: "POST",
-          headers: { "Content-Type": "application/json", ...(await authHeaders()) },
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ token }),
         });
         if (!res.ok) {
@@ -111,7 +106,7 @@ function JoinRoomPage() {
                 Sign in with Black Whole to join. No phone number needed.
               </p>
               <a
-                href="/auth"
+                href="/auth?redirect=%2Fwar-room"
                 className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground"
               >
                 <ShieldCheck className="h-4 w-4" /> Sign in and join

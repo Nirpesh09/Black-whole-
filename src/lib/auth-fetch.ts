@@ -1,86 +1,72 @@
-import { supabase, supabaseConfigReady } from "@/integrations/supabase/client";
-import {
-  getCachedToken,
-  rememberToken,
-} from "./auth-session";
+import { supabase } from "@/integrations/supabase/client";
+import { getCachedToken } from "./auth-session";
+import { browserSnapshot, getBrowserSession } from "./browser-session";
 
-export { rememberToken };
-
-/**
- * Auth for the agent's API calls.
- *
- * Root cause of the "Agent chat failed / Unauthorized" loop: a chat left open
- * (or a phone tab backgrounded for an hour) kept sending the access token that
- * was current when the page mounted. Supabase access tokens expire in about an
- * hour, so every later request went out with a dead credential, the server
- * answered 401 "Unauthorized", and "Retry run" re-sent the same dead token —
- * failing forever until a reload.
- *
- * authFetch never sends a stale credential: it reads the live session right
- * before every request, and if the server still answers 401 it forces one
- * refreshSession() and retries once. Only a genuinely signed-out user ends up
- * with a 401.
- *
- * 2026-12-06: currentToken() no longer awaits getSession() on every call.
- * getSession() triggers a token-refresh network round-trip whenever the
- * token is expired (and waits for client initialisation on a cold start),
- * so the old shape serialised EVERY api call behind an auth round-trip —
- * the "every API call waits for the server" complaint — and a transiently
- * slow refresh made it return null, so calls went out with NO Authorization
- * header at all ("Unauthorized: No authorization header provided") even
- * though the user was signed in. The token is now served from the
- * in-memory cache (auth-session.ts) while it is provably fresh; getSession()
- * runs only when the cache is cold or about to expire. The cache is kept
- * in step by the auth-state listener in __root.tsx (remember on sign-in /
- * refresh, clear on sign-out), so a signed-out user never sends a cached
- * token.
- */
+/** One restore for a cold page. Warm server functions and agent polls share it. */
 export async function currentToken(): Promise<string> {
+  if (typeof window === "undefined") return "";
   const cached = getCachedToken();
   if (cached) return cached;
   try {
-    // Never touch the client before the runtime pair is adopted: doing so used
-    // to construct it with no key and throw "supabaseKey is required".
-    await supabaseConfigReady;
-    const { data } = await supabase.auth.getSession();
-    const live = data.session?.access_token;
-    if (live) rememberToken(live);
-    return live ?? "";
+    return (await getBrowserSession())?.access_token ?? "";
   } catch {
-    // Offline (or a client that cannot initialise): fall back to the cache,
-    // which only ever serves a provably fresh token.
     return getCachedToken() ?? "";
   }
 }
 
+let refresh: { token: string; result: Promise<string> } | undefined;
+
+function refreshAfter401(token: string) {
+  const session = browserSnapshot().session;
+  if (!session) return Promise.resolve("");
+  // Another request (or the SDK) may already have rotated this token.
+  if (session.access_token !== token) return currentToken();
+  if (refresh?.token === token) return refresh.result;
+
+  const result = supabase.auth
+    .refreshSession()
+    .then(({ data, error }) => (error ? "" : (data.session?.access_token ?? "")))
+    .finally(() => {
+      if (refresh?.token === token) refresh = undefined;
+    });
+  refresh = { token, result };
+  return result;
+}
+
+/** Authenticated app endpoints only. Never replay a request under a different user. */
 export async function authFetch(
   input: RequestInfo | URL,
   init: RequestInit = {},
 ): Promise<Response> {
+  const request = input instanceof Request ? input : undefined;
+  const url = new URL(request?.url ?? String(input), window.location.origin);
+  if (url.origin !== window.location.origin) throw new Error("Expected a same-origin API URL.");
   const send = (token: string) => {
-    const headers = new Headers(init.headers);
+    const headers = new Headers(init.headers ?? request?.headers);
     if (token) headers.set("Authorization", `Bearer ${token}`);
+    else headers.delete("Authorization");
     return fetch(input, { ...init, headers });
   };
 
-  let res = await send(await currentToken());
-  if (res.status !== 401) return res;
+  const token = await currentToken();
+  const owner = browserSnapshot().session?.user.id;
+  const res = await send(token);
+  if (
+    res.status !== 401 ||
+    !token ||
+    !owner ||
+    init.signal?.aborted ||
+    request?.bodyUsed ||
+    init.body instanceof ReadableStream ||
+    browserSnapshot().session?.user.id !== owner
+  )
+    return res;
 
-  // The token we had was dead. Refresh once, then retry the same request.
-  try {
-    const { data, error } = await supabase.auth.refreshSession();
-    const fresh = data.session?.access_token;
-    if (!error && fresh) {
-      rememberToken(fresh);
-      res = await send(fresh);
-    }
-  } catch {
-    /* fall through and let the caller surface the 401 */
-  }
-  return res;
+  const fresh = await refreshAfter401(token).catch(() => "");
+  if (!fresh || init.signal?.aborted || browserSnapshot().session?.user.id !== owner) return res;
+  return send(fresh);
 }
 
-/** True when the server rejected the request for want of a live session. */
 export function isSessionExpired(res: Response) {
   return res.status === 401;
 }

@@ -650,7 +650,8 @@ function SecurityTab() {
   async function signOutAll() {
     setSigningOut(true);
     try {
-      await supabase.auth.signOut({ scope: "global" });
+      const { error } = await supabase.auth.signOut({ scope: "global" });
+      if (error) throw error;
       toast.success("Signed out of all devices");
       navigate({ to: "/", replace: true });
     } catch (e) {

@@ -1,3 +1,4 @@
+import { cleanSignOut } from "@/lib/sign-out";
 import { TemplateGallery } from "@/components/dashboard-shell/TemplateGallery";
 import { StudioControls } from "@/components/dashboard-shell/StudioControls";
 import { RecentProjects } from "@/components/dashboard-shell/RecentProjects";
@@ -286,17 +287,11 @@ function ProfileMenu({ projects, dropUp }: { projects: Project[]; dropUp?: boole
     };
   }, [open]);
 
+  const qc = useQueryClient();
   const signOut = async () => {
     if (signingOut) return;
     setSigningOut(true);
-    try {
-      // Global scope (audit 2.5): revoke every refresh token, so logging
-      // out ends a hijacked session too — not just this browser's.
-      await supabase.auth.signOut({ scope: "global" });
-    } catch {
-      /* ignore */
-    }
-    navigate({ to: "/auth" });
+    if (!(await cleanSignOut(qc, navigate, "/auth"))) setSigningOut(false);
   };
 
   return (
@@ -583,13 +578,11 @@ function DashboardHome() {
   // dashboard, profile dropdown and projects page show it instantly without
   // waiting for a refetch.
   const primeProjectCaches = (project: { id: string }) => {
-    for (const key of [["projects"], ["projects-page"]]) {
-      queryClient.setQueryData(key, (old: unknown) => {
-        const list = Array.isArray(old) ? old : [];
-        if (list.some((p) => (p as { id?: string })?.id === project.id)) return old;
-        return [project, ...list];
-      });
-    }
+    queryClient.setQueryData(["projects"], (old: unknown) => {
+      const list = Array.isArray(old) ? old : [];
+      if (list.some((p) => (p as { id?: string })?.id === project.id)) return old;
+      return [project, ...list];
+    });
   };
 
   const {
@@ -599,7 +592,7 @@ function DashboardHome() {
   } = useQuery({
     queryKey: ["projects"],
     queryFn: () => listFn(),
-    refetchOnWindowFocus: "always",
+    staleTime: 15000,
   });
 
   const { user } = useAuth();
@@ -751,7 +744,7 @@ function DashboardHome() {
   // Normal / Game dashboard mode (Game = Game Builder portal, Pro-locked).
 
   const {data: access}=useGameAccess();
-  const planLabel=access?.isOwner?"Owner":access?access.plan.charAt(0).toUpperCase()+access.plan.slice(1):"…";
+  const planLabel=access?.isOwner?"Owner":access?.plan?access.plan.charAt(0).toUpperCase()+access.plan.slice(1):"…";
   return (
     <DashboardShell
       avatar={<ProfileMenu projects={projectList} dropUp />}

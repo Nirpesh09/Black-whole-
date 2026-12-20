@@ -108,10 +108,9 @@ function AboutPage() {
 
         <Section icon={Rocket} title="How it works">
           <p>
-            Sign up with an email address and password, or with a Google account. Three short
-            onboarding questions — what you do, what you plan to build, and how you found Black
-            Whole — set sensible defaults so the agent does not have to ask you the same things on
-            every build.
+            Sign up with email, Google, or GitHub. If you use email, enter the six-digit
+            code from your inbox. During setup, enter your name, age, address, and city,
+            then choose a light or dark theme.
           </p>
           <p>
             Describe what you want in normal sentences: name the thing being built, who it is for,

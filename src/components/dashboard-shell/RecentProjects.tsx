@@ -36,9 +36,7 @@ function ProjectCard({
     setPending(true);
     try {
       await rename({ data: { projectId: project.id, name: value.trim() } });
-      await Promise.all(
-        ["projects", "projects-page"].map((key) => cache.invalidateQueries({ queryKey: [key] })),
-      );
+      await cache.invalidateQueries({ queryKey: ["projects"] });
       setOpen(false);
       toast.success("Project renamed");
     } catch {

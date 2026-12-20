@@ -21,8 +21,12 @@ export const Route = createFileRoute("/lovable/email/auth/webhook")({
   server: {
     handlers: {
       POST: ({ request }) => {
+        const apiKey = process.env['LOVABLE_API_KEY']
+        if (!apiKey) {
+          return Response.json({ error: 'Email delivery is temporarily unavailable.' }, { status: 503 })
+        }
         const handler = createAuthEmailHandler({
-          apiKey: process.env['LOVABLE_API_KEY']!,
+          apiKey,
           from: { name: SITE_NAME, address: `noreply@${FROM_DOMAIN}` },
           senderDomain: SENDER_DOMAIN,
           replyTo: 'support@blackwhole.online',

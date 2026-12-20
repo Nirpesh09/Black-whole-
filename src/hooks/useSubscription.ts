@@ -1,4 +1,5 @@
-import { useState, useEffect, useCallback } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useAuth } from "./use-auth";
 import { supabase } from "@/integrations/supabase/client";
 
 export interface WarpSubscription {
@@ -24,54 +25,41 @@ function isLivePaid(sub: WarpSubscription | null): boolean {
 }
 
 export function useSubscription() {
-  const [isPro, setIsPro] = useState(false);
-  const [isPremium, setIsPremium] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [subscription, setSubscription] = useState<WarpSubscription | null>(null);
-
-  const refresh = useCallback(async () => {
-    setLoading(true);
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    if (!user) {
-      setIsPro(false);
-      setIsPremium(false);
-      setSubscription(null);
-      setLoading(false);
-      return;
-    }
-    const { data } = await (supabase as any)
-      .from("subscriptions")
-      .select("*")
-      .eq("user_id", user.id)
-      .maybeSingle();
-    setSubscription(data ?? null);
-    // Paid access comes from a live subscription row only: active status
-    // and an unexpired period. An expired/refunded row never grants.
-    const live = isLivePaid(data ?? null);
-    setIsPremium(live && data?.plan === "premium");
-    let pro = live;
-    // Fallback: the admin console ("Make Pro") writes profiles.plan directly,
-    // which may not be mirrored into subscriptions yet. It applies ONLY when
-    // there is no subscriptions row at all — a row that exists is the source
-    // of truth, so a stale profiles.plan can never resurrect an expired,
-    // refunded or cancelled purchase.
-    if (!pro && !data) {
-      const { data: profile } = await (supabase as any)
+  const { user, loading: restoring } = useAuth();
+  const id = user?.id;
+  const query = useQuery({
+    queryKey: ["subscription", id],
+    enabled: !!id,
+    staleTime: 30000,
+    retry: 1,
+    queryFn: async () => {
+      if (!id) return null;
+      const { data, error } = await supabase
+        .from("subscriptions")
+        .select("status, plan, current_period_end, stripe_customer_id")
+        .eq("user_id", id)
+        .maybeSingle();
+      if (error) throw error;
+      if (data) return { subscription: data, legacyPro: false };
+      // Preserve the legacy admin grant only for a confirmed missing row.
+      const { data: profile } = await supabase
         .from("profiles")
         .select("plan")
-        .eq("id", user.id)
+        .eq("id", id)
         .maybeSingle();
-      pro = profile?.plan === "pro" || profile?.plan === "premium";
-    }
-    setIsPro(pro);
-    setLoading(false);
-  }, []);
-
-  useEffect(() => {
-    refresh();
-  }, [refresh]);
-
-  return { isPro, isPremium, loading, subscription, refresh };
+      return {
+        subscription: null,
+        legacyPro: profile?.plan === "pro" || profile?.plan === "premium",
+      };
+    },
+  });
+  const subscription = query.data?.subscription ?? null;
+  const live = isLivePaid(subscription);
+  return {
+    isPro: live || !!query.data?.legacyPro,
+    isPremium: live && subscription?.plan === "premium",
+    loading: restoring || query.isLoading,
+    subscription,
+    refresh: query.refetch,
+  };
 }

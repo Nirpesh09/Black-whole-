@@ -1,3 +1,5 @@
+import { authFetch } from "@/lib/auth-fetch";
+import { getBrowserSession } from "@/lib/browser-session";
 // One checkout entry point for every paid surface.
 //
 // Razorpay first: it is the only gateway that takes UPI (the default rail in
@@ -30,10 +32,10 @@ export function useCheckout() {
   const [loading, setLoading] = useState(false);
   const [pending, setPending] = useState<CheckoutTarget | null>(null);
 
-  const payWithRazorpay = useCallback(async (plan: CheckoutTarget, token: string) => {
-    const res = await fetch("/api/razorpay-order", {
+  const payWithRazorpay = useCallback(async (plan: CheckoutTarget) => {
+    const res = await authFetch("/api/razorpay-order", {
       method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ target: plan }),
     });
     if (res.status === 503) return "unconfigured" as const;
@@ -70,11 +72,10 @@ export function useCheckout() {
         },
         handler: async (response: Record<string, string>) => {
           try {
-            const verify = await fetch("/api/razorpay-verify", {
+            const verify = await authFetch("/api/razorpay-verify", {
               method: "POST",
               headers: {
                 "Content-Type": "application/json",
-                Authorization: `Bearer ${token}`,
               },
               // The server derives the target from the Razorpay order itself
               // (audit 7.1) — the browser never tells it what was bought.
@@ -107,18 +108,14 @@ export function useCheckout() {
     setLoading(true);
     setPending(plan);
     try {
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
+      const session = await getBrowserSession();
       if (!session) {
         window.location.href = "/auth";
         return;
       }
-      const token = session.access_token;
 
-      const razorpay = await payWithRazorpay(plan, token).catch((err) => {
-        throw err;
-      });
+      const razorpay = await payWithRazorpay(plan);
+      if (razorpay === "dismissed") return;
       if (razorpay === "paid") {
         const isCredit =
           plan === "credit_pack" || plan.startsWith("normal_") || plan.startsWith("fable_");

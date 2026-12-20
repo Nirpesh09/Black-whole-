@@ -34,19 +34,22 @@ function SitesPage() {
   const listFn = useServerFn(listProjects);
   const makeProject = useServerFn(createProject);
 
-  const { data: projects = [] } = useQuery({
-    queryKey: ["projects-page"],
+  const {
+    data: projects = [],
+    isError,
+    refetch,
+  } = useQuery({
+    queryKey: ["projects"],
+    staleTime: 15000,
     queryFn: () => listFn(),
   });
 
   const primeProjectCaches = (project: { id: string }) => {
-    for (const key of [["projects"], ["projects-page"]]) {
-      queryClient.setQueryData(key, (old: unknown) => {
-        const list = Array.isArray(old) ? old : [];
-        if (list.some((p) => (p as { id?: string })?.id === project.id)) return old;
-        return [project, ...list];
-      });
-    }
+    queryClient.setQueryData(["projects"], (old: unknown) => {
+      const list = Array.isArray(old) ? old : [];
+      if (list.some((p) => (p as { id?: string })?.id === project.id)) return old;
+      return [project, ...list];
+    });
   };
 
   const start = async (id: string, prompt: string, templateId?: string) => {
@@ -79,6 +82,14 @@ function SitesPage() {
     <div className="flex h-screen w-full overflow-hidden bg-[#08090d] text-white">
       <IconRail avatar={<DashboardAvatar />} />
       <main className="min-w-0 flex-1 overflow-y-auto">
+        {isError && (
+          <div className="p-4" role="alert">
+            Couldn’t load your projects.{" "}
+            <button type="button" className="underline" onClick={() => void refetch()}>
+              Try again
+            </button>
+          </div>
+        )}
         <SitesView
           projects={projects as never}
           startingId={startingId}
