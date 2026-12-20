@@ -1,3 +1,4 @@
+import { probeProjectSupabase } from "@/lib/project-supabase";
 import { authFetch } from "@/lib/auth-fetch";
 import "@/components/workspace/studio-workspace.css";
 import { setupChannel } from "@/components/workspace/workspace-connections";
@@ -430,9 +431,7 @@ function DatabaseSection({ projectId }: { projectId: string }) {
     if (!url || !sbAnon.trim()) return toast.error("Enter the Supabase URL and anon key");
     setBusy(true);
     try {
-      const res = await authFetch(`${url}/rest/v1/`, {
-        headers: { apikey: sbAnon.trim(), Authorization: `Bearer ${sbAnon.trim()}` },
-      });
+      const res = await probeProjectSupabase(url, sbAnon.trim());
       if (res.status !== 200) {
         toast.error("Connection failed — check the URL and anon key");
         return;

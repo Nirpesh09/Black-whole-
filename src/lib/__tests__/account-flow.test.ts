@@ -235,3 +235,23 @@ describe("API calls and onboarding", () => {
     expect(apiFailure(new Request(origin + "/help"), cause)).toBeNull();
   });
 });
+
+describe("external project connections", () => {
+  it.each([
+    ["fixture.anon.key", "Bearer fixture.anon.key"],
+    ["sb_publishable_fixture", null],
+  ])("uses only the supplied project key for %s", async (key, expected) => {
+    const { probeProjectSupabase } = await import("../project-supabase");
+    const fetcher = vi.fn(async (_url: string, _init: RequestInit) => new Response(null));
+    vi.stubGlobal("fetch", fetcher);
+    const result = await probeProjectSupabase("https://fixture.example.invalid", key);
+    expect(result.ok).toBe(true);
+    const [url, options] = fetcher.mock.calls[0];
+    expect(url).toBe("https://fixture.example.invalid/rest/v1/");
+    expect(options.credentials).toBe("omit");
+    const headers = new Headers(options.headers);
+    expect(headers.get("apikey")).toBe(key);
+    expect(headers.get("authorization")).toBe(expected);
+    expect(sdk.getSession).not.toHaveBeenCalled();
+  });
+});
