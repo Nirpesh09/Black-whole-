@@ -21,10 +21,10 @@ export function AnimatedNumber({
 }) {
   const ref = useRef<HTMLSpanElement>(null);
   const inView = useInView(ref, { once: false, margin: "-10% 0px" });
-  const [shown, setShown] = useState(0);
+  const [shown, setShown] = useState(value);
 
   useEffect(() => {
-    if (!inView) return;
+    if (!inView || shown === value) return;
     const controls = animate(shown, value, {
       duration: 0.55,
       ease: "easeOut",

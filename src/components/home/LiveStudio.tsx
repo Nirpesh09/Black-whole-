@@ -19,6 +19,19 @@ export function LiveStudio() {
   const [name, setName] = useState("");
   const [message, setMessage] = useState("");
   const doc = workshopDocument(files, dark);
+  const dirty = FILE_NAMES.some((path) => files[path] !== WORKSHOP_FILES[path]);
+  const [exported, setExported] = useState(false);
+
+  function resetDemo() {
+    setFiles(WORKSHOP_FILES);
+    setActive("index.html");
+    setView("preview");
+    setMobile(false);
+    setDark(false);
+    setName("");
+    setExported(false);
+    setMessage("Restored the original workshop example.");
+  }
 
   function applyEdit(html: string, success: string, unchanged: string) {
     if (html === files["index.html"]) {
@@ -40,6 +53,8 @@ export function LiveStudio() {
     link.click();
     link.remove();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setExported(true);
+    setMessage("HTML download started. Open the downloaded file in a browser to test it offline.");
   }
 
   return (
@@ -49,8 +64,8 @@ export function LiveStudio() {
         <div>
           <h2 id="studio-title">Edit a weekend class timetable</h2>
           <p>
-            Try the Black Whole studio with a ready-made project. Changes stay in this tab. Download
-            your version as a single HTML file.
+            No sign-in, API key or credits needed. Change a real example, test it at phone width,
+            and export your own HTML. Edits stay in this tab.
           </p>
         </div>
         <a href={WORKSHOP_URL}>Open the original timetable</a>
@@ -64,7 +79,12 @@ export function LiveStudio() {
       </noscript>
       <div className="studio-editor">
         <div className="studio-settings">
-          <h3>Change the example</h3>
+          <h3>Try your first edit</h3>
+          <ol className="studio-steps" aria-label="Demo steps">
+            <li>{dirty ? "Edited" : "Edit"}: rename the workshop or add a class.</li>
+            <li>Preview: switch to phone width and select Sunday.</li>
+            <li>{exported ? "Download started" : "Export"}: download HTML and open it offline.</li>
+          </ol>
           <form
             onSubmit={(event) => {
               event.preventDefault();
@@ -100,6 +120,9 @@ export function LiveStudio() {
             }
           >
             Add a Sunday evening class
+          </button>
+          <button type="button" onClick={resetDemo}>
+            Reset demo
           </button>
           <p className="studio-status" role="status">
             {message}
@@ -191,6 +214,8 @@ const CSS = `
 .bwlive .studio-editor{display:grid;grid-template-columns:minmax(215px,0.75fr) minmax(0,1.65fr);gap:1px;padding-top:0}
 .bwlive .studio-settings,.bwlive .studio-output{min-width:0;padding:16px;background:white;border:1px solid #dddcd5;border-radius:12px}
 .bwlive .studio-settings{display:grid;gap:12px;align-content:start}.bwlive .studio-settings form,.bwlive .studio-code{display:grid;gap:6px}
+.bwlive .studio-steps{margin:0;padding-inline-start:1.4rem;color:#56544a;font-size:.88rem;list-style:decimal}
+.bwlive .studio-steps li+li{margin-top:4px}
 .bwlive label{color:#484638;font-weight:600;font-size:.88rem}
 .bwlive .studio-input,.bwlive .studio-files,.bwlive .studio-toolbar{display:flex;flex-wrap:wrap;gap:6px}
 .bwlive button,.bwlive input{font:inherit;color:inherit;border:1px solid #c9c7be;border-radius:7px;min-height:40px;padding:6px 10px;background:#fff}
