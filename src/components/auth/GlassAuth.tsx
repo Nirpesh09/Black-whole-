@@ -648,7 +648,8 @@ export function GlassAuth({ redirectTo = "/dashboard", mfaFactorId }: { redirect
     if (confirmBusy) return;
     setConfirmBusy(true);
     try {
-      await runResendCode({ signal: AbortSignal.timeout(20000), data: { email } });
+      const result = await runResendCode({ signal: AbortSignal.timeout(20000), data: { email } });
+      if (!result.ok) throw new Error("Email delivery failed.");
       toast.success("Check your inbox for a code. Delivery may take a few minutes.");
     } catch {
       toast.error("Couldn't resend the code. Try again in a moment.");

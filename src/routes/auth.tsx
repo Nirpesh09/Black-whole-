@@ -1,5 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -50,7 +50,8 @@ function AuthPage() {
   const runVerifyEmail = useServerFn(verifyEmailSecure);
   const verification = useRef<string | null>(null);
   const leaving = useRef(false);
-  const verifying = !!(verify && email);
+  const [checkingLink, setCheckingLink] = useState(false);
+  const verifying = checkingLink || !!(verify && email);
 
   useEffect(() => {
     if (!loading) delete document.documentElement.dataset.bwRestoring;
@@ -59,11 +60,14 @@ function AuthPage() {
   // Keep one owner of navigation. setSession emits SIGNED_IN before its
   // caller resumes. Wait for verification (and MFA) before leaving /auth.
   useEffect(() => {
-    if (loading || unavailable || leaving.current || !/^\/auth\/?$/.test(window.location.pathname)) return;
+    if (checkingLink || loading || unavailable || leaving.current || !/^\/auth\/?$/.test(window.location.pathname)) return;
     if (verify && email) {
       const key = email + ":" + verify;
       if (verification.current === key) return;
       verification.current = key;
+      // Keep the verification alive after removing its one-time URL parameters.
+      setCheckingLink(true);
+      void navigate({ to: "/auth", search: { redirect }, replace: true });
       void (async () => {
         try {
           const result = await runVerifyEmail({ data: { email, code: String(verify) }, signal: AbortSignal.timeout(30000) });
@@ -80,8 +84,7 @@ function AuthPage() {
         } catch {
           toast.error("Couldn’t finish verification. Try signing in again.");
         } finally {
-          // Removing the code before the request settled used to cancel the result.
-          await navigate({ to: "/auth", search: { redirect }, replace: true });
+          setCheckingLink(false);
         }
       })();
       return;
@@ -90,7 +93,7 @@ function AuthPage() {
     leaving.current = true;
     const href = takeLoginDestination(redirect);
     void navigate({ href, replace: true });
-  }, [loading, unavailable, session, factor, verify, email, redirect, navigate, runVerifyEmail]);
+  }, [checkingLink, loading, unavailable, session, factor, verify, email, redirect, navigate, runVerifyEmail]);
 
   if (unavailable) {
     return <main className="grid min-h-dvh place-content-center gap-4">
