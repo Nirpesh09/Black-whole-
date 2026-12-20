@@ -7,10 +7,12 @@ export function useAdVisibility() {
   const { data: me, isLoading: meLoading } = useMe(!!user);
 
   const loading = authLoading || (!!user && meLoading);
-  const paid = me?.profile?.plan === "pro" || me?.profile?.plan === "premium" || !!me?.isOwner;
+  // A missing or stale profile must not put a paid member into free inventory.
+  const eligible =
+    !user || (me?.userId === user.id && me?.profile?.plan === "free" && !me?.isOwner);
 
   return {
-    showAds: !loading && !paid,
+    showAds: !loading && eligible,
     loading,
   };
 }

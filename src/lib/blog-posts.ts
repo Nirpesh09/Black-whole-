@@ -34,6 +34,7 @@ export const BLOG_POSTS: BlogPost[] = [
       "The quality of an AI-built website is decided before the build starts. Learn how to write a brief with the audience, offer, proof, and constraints that turn a vague prompt into a site that works.",
     date: "October 12, 2026",
     datePublished: "2026-10-12",
+    dateModified: "2026-12-19",
     readingMinutes: 9,
     tags: ["Prompting", "Strategy"],
     intro: [
@@ -70,6 +71,14 @@ export const BLOG_POSTS: BlogPost[] = [
           "Here is the same business, briefed properly:",
           "“Build a website for Crumb & Craft, a sourdough micro-bakery in Indiranagar, Bengaluru. Audience: health-conscious professionals aged 25–40 who buy bread weekly. Primary action: pre-order the Saturday bake via a simple form (name, phone, loaf count). Pages: home, our bread, pre-order, about. Proof: 400+ weekly regulars, featured in a local food blog (link provided), 48-hour fermented dough, no preservatives. Visual direction: warm cream and deep brown, editorial serif headlines, close-up photography of scored loaves, calm and uncluttered — avoid glossy corporate food styling and avoid any stock imagery.”",
           "Notice what changed: the AI now knows the business name, location, audience, the exact conversion, the pages, real proof points, and a visual direction with both a target and a guardrail. The first draft from this brief will still need review, but it will be recognizably this bakery's site rather than a generic template.",
+        ],
+      },
+      {
+        heading: "A price change that tests the brief",
+        paragraphs: [
+          "Consider a café with three drinks. A request to “show the cheapest price on the home page” could produce a beautifully styled ₹90 heading copied from today’s menu. It would look right in a screenshot. The next price change would reveal whether the builder understood the job.",
+          "Try this acceptance test in the café example. Give the drinks prices of ₹90, ₹140 and ₹165. Raise the first to ₹150. The home page must now quote ₹140 while the menu still lists filter coffee first. Change the third price to ₹95. This catches a builder that compares prices alphabetically, because the text “140” sorts before “95”.",
+          "That experiment changes the brief. Ask for one editable price list, a numeric minimum calculated at export, and a warning when a price is missing. Include a final test that follows the menu link after download. Someone opening a folder on a laptop should see the same two prices you checked in the editor.",
         ],
       },
       {
@@ -1367,7 +1376,7 @@ export function getPost(slug: string): BlogPost | undefined {
 }
 
 
-/** Minimum article length (words) before Google may index it or show ads on it. */
+/** House editorial floor only. Google does not prescribe a minimum word count. */
 export const MIN_INDEXABLE_WORDS = 800;
 
 export function postWordCount(post: BlogPost): number {

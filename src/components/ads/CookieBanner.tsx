@@ -1,5 +1,5 @@
 /**
- * CookieBanner — GDPR / CCPA compliant consent UI.
+ * CookieBanner — local opt-in preferences. This is not a certified CMP.
  *
  * Consent is stored in localStorage under "warp_cookie_consent":
  *   "all"       — analytics + advertising accepted
@@ -18,6 +18,7 @@ export type ConsentLevel = "all" | "essential" | "dismissed" | "custom" | null;
 
 const CONSENT_KEY = "warp_cookie_consent";
 const PREFS_KEY = "warp_cookie_consent_prefs";
+let storageDenied = false;
 
 export interface ConsentPrefs {
   analytics: boolean;
@@ -25,8 +26,13 @@ export interface ConsentPrefs {
 }
 
 export function getConsentLevel(): ConsentLevel {
+  if (storageDenied) return "essential";
   if (typeof window === "undefined") return null;
-  return (localStorage.getItem(CONSENT_KEY) as ConsentLevel) ?? null;
+  try {
+    return (localStorage.getItem(CONSENT_KEY) as ConsentLevel) ?? null;
+  } catch {
+    return null;
+  }
 }
 
 export function getConsentPrefs(): ConsentPrefs | null {
@@ -74,11 +80,18 @@ function pushConsentMode(level: ConsentLevel) {
 
 export function setConsentLevel(level: Exclude<ConsentLevel, null>, prefs?: ConsentPrefs) {
   if (typeof window === "undefined") return;
-  localStorage.setItem(CONSENT_KEY, level);
-  if (level === "custom" && prefs) {
-    localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
-  } else {
-    localStorage.removeItem(PREFS_KEY);
+  try {
+    if (level === "custom" && prefs) {
+      localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
+    } else {
+      localStorage.removeItem(PREFS_KEY);
+    }
+    localStorage.setItem(CONSENT_KEY, level);
+    storageDenied = false;
+  } catch {
+    // Storage can be unavailable in private browsing. Default to essential only.
+    storageDenied = true;
+    level = "essential";
   }
   pushConsentMode(level);
   // Fire custom event so __root.tsx can react without a full re-render
@@ -156,7 +169,9 @@ export function CookieBanner() {
 
   useEffect(() => {
     // Show banner only if no consent stored yet
-    if (!getConsentLevel()) {
+    const current = getConsentLevel();
+    if (current) pushConsentMode(current);
+    else {
       // Small delay so it doesn't flash on first paint
       const t = setTimeout(() => setVisible(true), 900);
       return () => clearTimeout(t);

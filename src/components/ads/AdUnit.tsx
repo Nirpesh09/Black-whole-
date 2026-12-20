@@ -18,9 +18,9 @@
  */
 
 import { useEffect, useRef, useState } from "react";
-import { hasAdConsent, getConsentLevel } from "@/components/ads/CookieBanner";
+import { hasAdConsent } from "@/components/ads/CookieBanner";
 import { useAdVisibility } from "@/hooks/use-ad-visibility";
-import { ADSENSE_PUBLISHER_ID, adSenseScriptSrc } from "@/lib/adsense";
+import { ADSENSE_PUBLISHER_ID, adSenseScriptSrc, isAdSenseArticle } from "@/lib/adsense";
 import {
   AD_PROVIDER,
   CUSTOM_AD_GLOBAL,
@@ -39,7 +39,7 @@ interface AdUnitProps {
   style?: React.CSSProperties;
   /** If true, renders a labelled placeholder in development when AdSense isn't loaded. */
   showDevPlaceholder?: boolean;
-  publisherArticle?: boolean;
+  articleSlug?: string;
 }
 
 const FORMAT_STYLES: Record<AdFormat, React.CSSProperties> = {
@@ -66,19 +66,30 @@ export function AdUnit({
   className = "",
   style,
   showDevPlaceholder = true,
-  publisherArticle = false,
+  articleSlug,
 }: AdUnitProps) {
   const ref = useRef<HTMLDivElement>(null);
-  const [consent, setConsent] = useState<boolean>(hasAdConsent());
+  const [consent, setConsent] = useState(false);
   const pushedRef = useRef(false);
   const isDev = import.meta.env.DEV;
   const { showAds } = useAdVisibility();
+  const eligible =
+    AD_PROVIDER === "adsense" &&
+    showAds &&
+    consent &&
+    typeof window !== "undefined" &&
+    isAdSenseArticle(articleSlug, window.location.hostname);
 
   // React to live consent changes (user clicking Accept in the banner)
   useEffect(() => {
     const handler = () => setConsent(hasAdConsent());
+    handler();
     window.addEventListener("warp:consent", handler);
-    return () => window.removeEventListener("warp:consent", handler);
+    window.addEventListener("storage", handler);
+    return () => {
+      window.removeEventListener("warp:consent", handler);
+      window.removeEventListener("storage", handler);
+    };
   }, []);
 
   // Custom network (Monetag / Adsterra / direct sponsor): load the loader and
@@ -89,7 +100,9 @@ export function AdUnit({
     let cancelled = false;
     void loadCustomAdScript().then(() => {
       if (cancelled) return;
-      const fn = CUSTOM_AD_GLOBAL ? (window as unknown as Record<string, unknown>)[CUSTOM_AD_GLOBAL] : undefined;
+      const fn = CUSTOM_AD_GLOBAL
+        ? (window as unknown as Record<string, unknown>)[CUSTOM_AD_GLOBAL]
+        : undefined;
       if (typeof fn === "function") {
         try {
           (fn as () => void)();
@@ -103,9 +116,14 @@ export function AdUnit({
     };
   }, [consent, showAds]);
 
-  // Push ad once consent is granted and the AdSense script is loaded
+  // AdSense supports a pre-load queue. No polling and no network requests
+  // until the current article, user and advertising choice are all eligible.
   useEffect(() => {
-    if (AD_PROVIDER !== "adsense" || !publisherArticle || !showAds || !consent || pushedRef.current) return;
+    if (!eligible) {
+      pushedRef.current = false;
+      return;
+    }
+    if (isDev || pushedRef.current || !ref.current || !hasAdConsent()) return;
     if (!document.querySelector('script[src*="adsbygoogle.js"]')) {
       const script = document.createElement("script");
       script.src = adSenseScriptSrc();
@@ -113,39 +131,17 @@ export function AdUnit({
       script.crossOrigin = "anonymous";
       document.head.appendChild(script);
     }
-
-    const push = () => {
-      if (!ref.current) return;
-      try {
-        ((window as any).adsbygoogle = (window as any).adsbygoogle || []).push({});
-        pushedRef.current = true;
-      } catch {
-        // adsbygoogle throws when called on the same element twice — safe to ignore
-      }
-    };
-
-    // If AdSense hasn't loaded yet, wait for it — at most 25 ticks (10 s).
-    // Without a cap this interval runs forever when AdSense never loads
-    // (blocked script, offline), waking the tab every 400 ms for nothing.
-    if ((window as any).adsbygoogle) {
-      push();
-    } else {
-      let attempts = 0;
-      const t = setInterval(() => {
-        attempts += 1;
-        if ((window as any).adsbygoogle) {
-          push();
-          clearInterval(t);
-        } else if (attempts >= 25) {
-          clearInterval(t);
-        }
-      }, 400);
-      return () => clearInterval(t);
+    const client = window as Window & { adsbygoogle?: unknown[] };
+    try {
+      (client.adsbygoogle ??= []).push({});
+      pushedRef.current = true;
+    } catch {
+      // An unavailable ad must never interrupt reading.
     }
-  }, [consent, showAds]);
+  }, [eligible, isDev]);
 
-  if (!showAds || (AD_PROVIDER === "adsense" && !publisherArticle)) return null;
-  if (AD_PROVIDER === "none") return null;
+  if (!showAds || !consent || AD_PROVIDER === "none") return null;
+  if (AD_PROVIDER === "adsense" && !eligible) return null;
 
   // Custom network: a plain container the remote loader fills in place.
   if (AD_PROVIDER === "custom") {
@@ -164,7 +160,8 @@ export function AdUnit({
         ref={ref}
         className={className}
         style={{
-          background: "repeating-linear-gradient(45deg,#f9f5f2 0px,#f9f5f2 10px,#fff 10px,#fff 20px)",
+          background:
+            "repeating-linear-gradient(45deg,#f9f5f2 0px,#f9f5f2 10px,#fff 10px,#fff 20px)",
           border: "1.5px dashed #D6D3D1",
           borderRadius: 8,
           display: "flex",
@@ -197,14 +194,12 @@ export function AdUnit({
     );
   }
 
-  // No consent → render nothing (but keep the mount point for when consent is granted)
-  if (!consent) return null;
-
   const formatStyle = FORMAT_STYLES[format];
   const formatAttrs = FORMAT_ATTRS[format];
 
   return (
     <div ref={ref} className={className} style={style}>
+      <small>Advertisement</small>
       <ins
         className="adsbygoogle"
         style={{ ...formatStyle, overflow: "hidden" }}

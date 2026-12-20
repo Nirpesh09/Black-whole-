@@ -12,7 +12,7 @@ export const Route = createFileRoute("/examples")({
       {
         name: "description",
         content:
-          "Open a working class timetable, edit it in the public studio and test the downloaded HTML. Follow Black Whole’s worked build and debugging notes.",
+          "Build a two-page café menu, check its links offline or edit a class timetable. Both starters include the source files and work without an account.",
       },
       { property: "og:title", content: "Examples and worked builds — Black Whole" },
       {
@@ -55,10 +55,47 @@ function ExamplesPage() {
   return (
     <PageShell
       eyebrow="Examples"
-      updated="12 December 2026"
+      updated="19 December 2026"
       title="Worked examples for Black Whole builders"
       intro="Start with a small website you can open, change and take away. The engineering notes below cover common problems in larger builds."
     >
+      <div id="cafe">
+        <Section title="A café menu that keeps its price promise">
+          <p>
+            A café owner wants to show a starting price before a visitor opens the menu.
+            Typing the same price into two pages makes it easy to advertise a drink that
+            the café no longer sells. Our <a className="underline" href="/#watch-build">café editor</a>{" "}
+            takes all three prices from one list and calculates the minimum each time it writes the files.
+          </p>
+          <h3 className="pt-3 text-lg font-semibold">Check the numbers before sharing</h3>
+          <ol className="list-decimal space-y-3 pl-6">
+            <li>
+              The example starts at ₹90. Change filter coffee to ₹150. The home page should
+              now show ₹140, the price of a cardamom latte. Choose View menu and check that
+              the drinks still appear in the order you entered them.
+            </li>
+            <li>
+              Clear the latte price. The editor should ask you to fill it in and disable
+              the download. An empty field would otherwise look like a free drink.
+              Enter 95 and check the home page again.
+            </li>
+            <li>
+              Download and extract the ZIP. Keep the folder together. Open <code>index.html</code>,
+              follow View menu to <code>pages/menu.html</code> and use Home to return.
+              The starting price should still be ₹95 with the network disconnected.
+            </li>
+          </ol>
+          <h3 className="pt-3 text-lg font-semibold">If the menu loses its styling</h3>
+          <p>
+            Open the menu file in a text editor. Its stylesheet link starts with{" "}
+            <code>../</code> to move up one folder. The home page links directly to{" "}
+            <code>cafe.css</code>. If only the menu looks unstyled, check that relative
+            path before changing the CSS. The export is static. To update prices later,
+            regenerate both pages or edit the menu and check the starting price yourself.
+          </p>
+          <p><a className="underline" href="/blog/how-to-write-a-website-brief-ai-understands">Write a brief with a testable outcome</a></p>
+        </Section>
+      </div>
       <Section title="A two-day pottery workshop">
         <p>
           The brief for this studio example was to let a visitor find a weekend class on a phone. We

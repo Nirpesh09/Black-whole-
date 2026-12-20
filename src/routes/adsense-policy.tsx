@@ -41,7 +41,7 @@ function AdsensePolicy() {
         Google AdSense &amp; Advertising Policy
       </h1>
       <p className="mt-3 text-sm text-muted-foreground">
-        Updated 3 December 2026. This policy explains how advertising works on Black Whole and the
+        Updated 19 December 2026. This policy explains how advertising works on Black Whole and the
         rules we and our advertising partners follow.
       </p>
 
@@ -52,7 +52,7 @@ function AdsensePolicy() {
             may show Google AdSense advertising after the visitor allows advertising cookies.
             The public studio and its downloadable example contain no ad placements.
           </p>
-          <p>Pro subscribers browse Black Whole without AdSense advertising.</p>
+          <p>Paid subscribers and owners browse Black Whole without AdSense advertising.</p>
         </Section>
 
         <Section title="2. Third-party vendors and cookies">
@@ -88,9 +88,9 @@ function AdsensePolicy() {
 
         <Section title="3. Consent">
           <p>
-            Visitors in the EEA, UK and Switzerland are shown a consent banner before non-essential
-            advertising and analytics cookies are set, in line with Google&apos;s EU user consent
-            policy. You can withdraw or change your choice at any time from the cookie banner.
+            Advertising is optional. You can change or withdraw your choice in{" "}
+            <a className="underline" href="/cookies">cookie settings</a>. A site ownership
+            verification tag can be present even when advertising is off. It does not request ads.
           </p>
         </Section>
 

@@ -1,3 +1,4 @@
+import { ADSENSE_PUBLISHER_ID } from "@/lib/adsense";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outlet,
@@ -181,19 +182,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "apple-mobile-web-app-title", content: "Black Whole" },
       { name: "application-name", content: "Black Whole" },
       { name: "msapplication-TileColor", content: "#000000" },
-      // Google AdSense site-ownership verification. This must be in the
-      // server-rendered HTML (not injected after hydration), otherwise the
-      // AdSense crawler cannot see the tag and reports "We couldn't verify
-      // your site" / "AdSense code not found" on every check. It is now
-      // the AdSense tag on public content pages before consent. On
-      // monetised blog posts the loader script is also in the served HTML
-      // (blog.$slug head) so a reviewer can see ad code without consenting;
-      // ad units and the adsbygoogle push remain consent-gated. Consent
-      // Mode defaults stay DENIED until the banner choice.
-      // Only on public content routes (see PUBLIC_CONTENT_ROUTE_IDS):
-      // never on app, login, utility, user-content or error/404 pages.
+      // Verification is a static meta tag. Advertising loads separately after consent.
       ...(showAdsenseMeta
-        ? [{ name: "google-adsense-account", content: "ca-pub-3649936420461243" }]
+        ? [{ name: "google-adsense-account", content: ADSENSE_PUBLISHER_ID }]
         : []),
     ],
     links: [
@@ -220,13 +211,6 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         // before; behaviour is unchanged.
         children: `try{var v=null;try{v=localStorage.getItem('bw.theme')}catch(e){}var w=v==='white';if(location.pathname.indexOf('/agent')!==0){var d=document.documentElement;d.dataset.bwTheme=w?'white':'black';d.classList.toggle('dark',!w);d.style.colorScheme=w?'light':'dark';}}catch(e){};window.dataLayer=window.dataLayer||[];window.gtag=window.gtag||function(){window.dataLayer.push(arguments)};window.gtag('consent','default',{ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied',analytics_storage:'denied'});`,
       },
-      // NOTE: the AdSense loader script is deliberately NOT in this root
-      // head list. It used to load unconditionally on every page view.
-      // Now it is in served HTML only on monetised (indexable) blog posts
-      // via blog.$slug head scripts, so an AdSense reviewer can see ad
-      // code without granting consent; units/push stay consent-gated and
-      // Consent Mode v2 defaults (above) stay DENIED until banner choice.
-      // Do not re-add the unconditional script here.
       {
         type: "application/ld+json",
         children: JSON.stringify({

@@ -17,13 +17,13 @@ export const Route = createFileRoute("/sitemap.xml")({
       GET: async () => {
         // Include canonical public reading pages and derive article dates from their source.
         const entries: SitemapEntry[] = [
-          { path: "/", lastmod: "2026-12-03", changefreq: "weekly", priority: "1.0" },
+          { path: "/", lastmod: "2026-12-19", changefreq: "weekly", priority: "1.0" },
           { path: "/about", changefreq: "monthly", priority: "0.8" },
           { path: "/features", changefreq: "monthly", priority: "0.8" },
           { path: "/how-it-works", changefreq: "monthly", priority: "0.8" },
           { path: "/use-cases", changefreq: "monthly", priority: "0.8" },
           { path: "/guides", changefreq: "monthly", priority: "0.8" },
-          { path: "/examples", lastmod: "2026-12-03", changefreq: "monthly", priority: "0.7" },
+          { path: "/examples", lastmod: "2026-12-19", changefreq: "monthly", priority: "0.7" },
           { path: "/refunds", changefreq: "yearly", priority: "0.4" },
           { path: "/pricing", changefreq: "monthly", priority: "0.9" },
           { path: "/docs", changefreq: "weekly", priority: "0.8" },

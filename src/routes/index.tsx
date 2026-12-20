@@ -2,7 +2,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
 import { BuiltWithStrip, Hero } from "@/components/home/Hero";
 import { LiveStudio } from "@/components/home/LiveStudio";
-import { WatchItBuild } from "@/components/home/WatchItBuild";
+import { CafeBuilder } from "@/components/home/CafeBuilder";
 import { useAuth } from "@/hooks/use-auth";
 import { isAppHost } from "@/lib/app-host";
 import { diagCarryValue } from "@/lib/diag-flag";
@@ -77,8 +77,8 @@ const FAQS = [
 
 const STEPS = [
   { n: "01", t: "Describe it", d: "Tell the agent what you want in plain words. It asks only what it truly needs." },
-  { n: "02", t: "Watch it build", d: "Every file, command and check streams live, so you see real work, not a spinner." },
-  { n: "03", t: "Publish", d: "One click puts it on your own address. Every save is a version you can restore." },
+  { n: "02", t: "Watch it build", d: "Review the changed files and check the preview on a phone and a desktop." },
+  { n: "03", t: "Publish", d: "Choose when to publish. Then open the public address and test your main links again." },
 ];
 
 const MARQUEE = ["Websites", "Web apps", "3D games", "Superagent", "GitHub sync", "Custom domains", "Live preview", "Version history"];
@@ -164,7 +164,7 @@ function HomePage() {
           dead. The real studio below it is untouched. */}
       <Hero />
       <BuiltWithStrip />
-      <WatchItBuild />
+      <CafeBuilder />
       <LiveStudio />
       <div ref={root} className="bwx">
         <style>{CSS}</style>

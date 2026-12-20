@@ -4,8 +4,7 @@ import { ArrowLeft, ArrowRight, Clock } from "lucide-react";
 import { PageShell, Section, P } from "@/components/site/PageShell";
 import { getPost, getAdjacent, isIndexablePost, type BlogPost } from "@/lib/blog-posts";
 import { AdUnit } from "@/components/ads/AdUnit";
-import { adSenseLoaderHeadScripts } from "@/lib/adsense";
-import { AD_PROVIDER } from "@/lib/ad-network";
+
 
 export const Route = createFileRoute("/blog/$slug")({
   loader: ({ params }) => {
@@ -43,12 +42,6 @@ export const Route = createFileRoute("/blog/$slug")({
         { name: "robots", content: isIndexablePost(loaderData) ? "index, follow" : "noindex, follow" },
       ],
       links: [{ rel: "canonical", href: url }],
-      // AdSense loader in SSR HTML on monetised posts only (same
-      // isIndexablePost gate as the AdUnit below), regardless of consent,
-      // so a reviewer can see ad code without granting consent. Units and
-      // adsbygoogle.push() stay consent-gated in AdUnit; thin/noindexed
-      // posts and non-AdSense providers get no loader.
-      scripts: adSenseLoaderHeadScripts(isIndexablePost(loaderData) && AD_PROVIDER === "adsense"),
     };
   },
   notFoundComponent: PostNotFound,
@@ -160,6 +153,16 @@ function BlogPostPage() {
         </Section>
       ))}
 
+      {post.slug === "how-to-write-a-website-brief-ai-understands" && (
+        <Section title="Run the café test">
+          <p>
+            <a className="underline" href="/#watch-build">Open the free café editor</a> to try
+            the price changes. Then <a className="underline" href="/examples#cafe">check the
+            exported files</a> without an internet connection.
+          </p>
+        </Section>
+      )}
+
       {post.faq && post.faq.length > 0 && (
         <Section title="Frequently asked questions">
           <div className="divide-y border-y" style={{ borderColor: P.border }}>
@@ -179,7 +182,7 @@ function BlogPostPage() {
           </div>
         </Section>
       )}
-      {isIndexablePost(post) && <AdUnit key={post.slug} publisherArticle slot="7391204865" format="auto" className="my-6" />}
+      {isIndexablePost(post) && <AdUnit key={post.slug} articleSlug={post.slug} slot="7391204865" format="auto" className="my-6" />}
 
       <nav
         className="grid gap-3 border-t pt-8 sm:grid-cols-2"

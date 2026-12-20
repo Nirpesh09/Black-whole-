@@ -1,5 +1,24 @@
 # AdSense Review Readiness — blackwhole.online
 
+## December 19 follow-up on the recurring low-value finding
+
+The older checklist below describes an earlier release. It does not establish current approval. Google confirmed site ownership and identified a site-level content issue without identifying a specific URL.
+
+The December crawl fetched 61 production sitemap URLs. The 13 listed articles carried the Google advertising loader in their initial HTML even though the cookie notice said the script waits for consent. The public coffee-shop demonstration used a timer and a fixed edit count. Neither observation proves which signals Google used.
+
+This revision replaces the loop with a working two-page café builder. Try changing the first price to 150 and the second to 95. Extract the ZIP, open index.html, follow the menu link and return home. Both pages should agree on the minimum. The examples page and website-brief article explain why this matters. The existing workshop and account features remain available.
+
+### Release and maintenance
+
+- AdSense serving defaults to off. Keep the ownership meta tag and authorized seller in ads.txt. No account deletion or review request is part of this change.
+- Once published, check the public homepage, examples, blog and a signed-out mobile visit. Verify that no adsbygoogle.js request occurs before consent. Test the export and verify that navigation works without a login. Check actual audience engagement in consented analytics and correct outdated examples when the product changes.
+- After approval and checking applicable consent requirements including Google's certified CMP rules, set VITE_ADSENSE_ARTICLES to a comma-separated list of individually reviewed blog slugs and rebuild. Leave it unset to pause again. The local preferences banner alone does not establish CMP certification. Review Auto ads and site exclusions in AdSense separately.
+- No word count, crawl result or code change guarantees approval. Request a review only after checking the published revision. No database changes are required.
+
+Sources include [AdSense site readiness](https://support.google.com/adsense/answer/12176698?hl=en), [content and user experience](https://support.google.com/adsense/answer/10015918?hl=en), [publisher inventory](https://support.google.com/publisherpolicies/answer/11112688?hl=en), [Google's AdSense blog](https://adsense.googleblog.com/2012/09/tips-for-creating-high-quality-sites.html) and [people-first content](https://developers.google.com/search/docs/fundamentals/creating-helpful-content).
+
+## Archived November checklist
+
 **Prepared:** 23 November 2026 · **Re-verified against production:** 24 November 2026
 **Review window:** a new review request is permitted from **29 November 2026**.
 

@@ -1,11 +1,3 @@
-// ---------------------------------------------------------------------------
-// Google AdSense plumbing.
-//
-// ADSENSE_PUBLISHER_ID is a placeholder until the real AdSense account is
-// approved. AdSlot renders nothing while the placeholder is active, so no
-// broken/invalid ad requests ever leave the page.
-// ---------------------------------------------------------------------------
-
 // Served from /ads.txt (src/lib/apex-meta-files.ts): pub-3649936420461243.
 // This is a public identifier (also served from /ads.txt), not a secret.
 export const ADSENSE_PUBLISHER_ID = "ca-pub-3649936420461243";
@@ -26,27 +18,14 @@ export function adSenseScriptSrc(): string {
   )}`;
 }
 
-/**
- * Head-script descriptor for the AdSense loader, for a route's TanStack
- * `head()` `scripts` list (rendered into SSR HTML by <HeadContent />).
- *
- * Only monetised (indexable) blog posts pass `enabled: true`; thin/noindexed
- * posts and every non-content route get no loader. The loader tag is present
- * in served HTML regardless of cookie consent so an AdSense reviewer who
- * never grants consent can still see the ad code on the page. No ad unit is
- * rendered and no `adsbygoogle.push()` happens until ad consent is granted
- * (see AdUnit), and Google Consent Mode defaults stay denied until then
- * (see __root.tsx), so no personalised ad request is made pre-consent.
- * Tradeoff: fetching the loader itself is still a request to Google before
- * consent — that is the deliberate cost of reviewer-visible ad code.
- *
- * Dedupe: AdUnit's consent-time injection checks for an existing
- * `script[src*="adsbygoogle.js"]` before appending one, so this SSR tag is
- * never loaded twice.
- */
-export function adSenseLoaderHeadScripts(
-  enabled: boolean,
-): Array<{ src: string; async: true; crossOrigin: "anonymous" }> {
-  if (!enabled || !isAdSenseConfigured()) return [];
-  return [{ src: adSenseScriptSrc(), async: true, crossOrigin: "anonymous" }];
+// Empty by default. Only list individual editorial slugs after site approval,
+// a consent review and a check of each article. No wildcard or template paths.
+export function isAdSenseArticle(
+  slug: string | undefined,
+  hostname: string,
+  allowed: string = import.meta.env.VITE_ADSENSE_ARTICLES ?? "",
+): boolean {
+  if (!slug || !/^[a-z0-9-]+$/.test(slug) || !isAdSenseConfigured()) return false;
+  if (hostname !== "blackwhole.online" && hostname !== "www.blackwhole.online") return false;
+  return allowed.split(",").some((entry) => entry.trim() === slug);
 }

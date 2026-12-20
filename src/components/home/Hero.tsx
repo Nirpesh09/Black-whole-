@@ -48,11 +48,7 @@ import { ArrowDown, FileText, Info, LayoutGrid, Newspaper, User } from "lucide-r
  * There is no "Works with Claude Code" badge any more — the user asked for
  * it to be removed; Claude Code still appears in the Built-with strip.
  *
- * The studio card shows a real vibe-coding preview, not the pottery
- * workshop example (that example still lives in the LiveStudio section
- * below the hero, untouched): Black Whole studio, live build, Frames 23
- * with the dev/review/draft split, Agent edits today 1,284, and Maya
- * asking the agent to build a coffee-shop landing page.
+ * The studio card links to the editable sample and describes its export.
  *
  * BuiltWithStrip below the hero is the infinite "Built with" strip. Its
  * items are the five the user named: AWS, Amazon Bedrock, Replit, Lovable,
@@ -342,54 +338,45 @@ export function Hero() {
             Start building
           </Link>
           <a href="#watch-build" className="bwh-watch">
-            Watch it build <ArrowDown size={15} />
+            Try a free example <ArrowDown size={15} />
           </a>
         </div>
 
-        <a className="bwh-studio" href="#live-studio" aria-label="Try the live studio below">
+        <a className="bwh-studio" href="#watch-build" aria-label="Edit the two-page café example">
           <div className="bwh-studio-head">
             <span className="dot" aria-hidden="true">
               B
             </span>
             <div>
               <b>Black Whole studio</b>
-              <small>Live build · Coffee shop landing page</small>
+              <small>Editable example · Coffee shop</small>
             </div>
-            <span className="bwh-live">
-              <i aria-hidden="true" />
-              Live
-            </span>
+            <span className="bwh-live">Free starter</span>
           </div>
           <div className="bwh-studio-grid">
             <div className="bwh-studio-cell">
-              <span className="lb">Frames</span>
-              <div className="big">23</div>
-              <div className="sub">12 ready for dev · 10 in review · 1 draft</div>
+              <span className="lb">Pages</span>
+              <div className="big">2</div>
+              <div className="sub">Home and menu</div>
             </div>
             <div className="bwh-studio-cell">
-              <span className="lb">Agent edits · Today</span>
-              <div className="big">1,284</div>
-              <div className="sub">Shipped while you watch</div>
+              <span className="lb">Source files</span>
+              <div className="big">3</div>
+              <div className="sub">Two HTML files and shared CSS</div>
             </div>
           </div>
           <div className="bwh-studio-chat">
             <div className="bwh-msg">
-              <div className="t">
-                Maya <span>#hero-v2</span>
-              </div>
-              <p>
-                <b>@agent</b> build me a landing page for a coffee shop
-              </p>
+              <div className="t">The brief</div>
+              <p>Show the cheapest drink on the home page and link to the full menu.</p>
             </div>
             <div className="bwh-msg done">
-              <div className="t">
-                Agent <span>just now</span>
-              </div>
-              <p>Done — hero, menu and booking are live.</p>
+              <div className="t">Try it yourself</div>
+              <p>Change a price, check both pages and download your site to keep.</p>
             </div>
           </div>
           <span className="bwh-studio-try">
-            Try the live studio <ArrowDown />
+            Open the café editor <ArrowDown />
           </span>
         </a>
       </div>
