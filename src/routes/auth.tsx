@@ -1,8 +1,8 @@
 import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase, supabaseConfigReady } from "@/integrations/supabase/client";
 import { GlassAuth } from "@/components/auth/GlassAuth";
 import { redirectToAppSubdomain } from "@/lib/app-subdomain";
 import { verifyEmailSecure } from "@/lib/security.functions";
@@ -52,6 +52,7 @@ function AuthPage() {
   const { redirect: redirectParam, verify, email } = Route.useSearch();
   const target = safeRedirect(redirectParam);
   const runVerifyEmail = useServerFn(verifyEmailSecure);
+  const linkVerification = useRef<{ key: string; result: ReturnType<typeof runVerifyEmail> } | null>(null);
 
   // NOTE (2026-10-29, updated 2026-11-13): the marketing→app-subdomain
   // bounce was removed once because app.blackwhole.online 302-redirected
@@ -62,30 +63,42 @@ function AuthPage() {
   // so sign-in keeps working on this host until the subdomain is live.
 
 
-  // Someone clicked "Verify my email" in their inbox: confirm the code,
-  // then let them sign in. The params are stripped right away so a page
-  // refresh never re-runs the check or leaks the code into history.
+  // Verify a link only once, even if React re-runs the effect. Strip the
+  // code from the route immediately, but keep the pending result alive so the
+  // toast is not lost when the search parameters change.
   useEffect(() => {
-    if (!verify || !email) return;
+    if (verify && email) {
+      const key = email + ":" + verify;
+      if (linkVerification.current?.key !== key) {
+        linkVerification.current = {
+          key,
+          result: runVerifyEmail({ data: { email, code: verify } }).catch(() => ({
+            ok: false,
+            error: "Verification failed. Open the link from your email again.",
+          })),
+        };
+      }
+      navigate({ to: "/auth", search: { redirect: redirectParam || undefined }, replace: true });
+      return;
+    }
+    const pending = linkVerification.current;
+    if (!pending) return;
     let active = true;
-    runVerifyEmail({ data: { email, code: verify } })
-      .then((result) => {
-        if (!active) return;
-        if (result.ok) {
-          toast.success("Email verified! Sign in with your email and password to continue.");
-        } else {
-          toast.error(result.error || "That verification link didn't work. Request a new one by signing in again.");
-        }
-      })
-      .catch(() => {
-        if (active) toast.error("Verification failed. Open the link from your email again.");
-      });
-    navigate({ to: "/auth", search: { redirect: redirectParam || undefined }, replace: true });
-    return () => {
-      active = false;
-    };
-  }, [verify, email]);
-
+    pending.result.then((result) => {
+      if (!active) return;
+      linkVerification.current = null;
+      if (result.ok) {
+        toast.success("Email verified! Sign in with your email and password to continue.");
+      } else {
+        toast.error(result.error || "That verification link didn't work. Request a new one by signing in again.");
+      }
+    }).catch(() => {
+      if (!active) return;
+      linkVerification.current = null;
+      toast.error("Verification failed. Open the link from your email again.");
+    });
+    return () => { active = false; };
+  }, [verify, email, navigate, redirectParam, runVerifyEmail]);
 
   // Someone who already has a session should never sit on the sign-in screen.
   // Covers both an existing session and one that lands mid-page (OAuth
@@ -93,9 +106,15 @@ function AuthPage() {
   // client's URL-token parsing, so OAuth returns could sit here forever.
   useEffect(() => {
     let active = true;
+    let navigating = false;
     const go = () => {
-      const stored = sessionStorage.getItem("warp_auth_redirect");
-      sessionStorage.removeItem("warp_auth_redirect");
+      if (!active || navigating) return;
+      navigating = true;
+      let stored: string | null = null;
+      try {
+        stored = sessionStorage.getItem("warp_auth_redirect");
+        sessionStorage.removeItem("warp_auth_redirect");
+      } catch { /* storage can be disabled */ }
       const dest = safeRedirect(stored ?? target);
       // Post-auth landing: hop to the app subdomain when we are on the
       // main host. redirectToAppSubdomain() returns false (no hop) when
@@ -105,15 +124,27 @@ function AuthPage() {
         navigate({ to: dest, replace: true });
       }
     };
-    supabase.auth.getSession().then(({ data }) => {
-      if (active && data.session?.user) go();
-    });
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (active && session?.user) go();
+    // Only restore an existing session here. GlassAuth owns active sign-in
+    // and waits for its second-factor step before navigating. A live
+    // SIGNED_IN event during setSession must not race that process.
+    let unsubscribe: (() => void) | undefined;
+    void supabaseConfigReady.then(() => {
+      if (!active) return;
+      const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
+        if (active && event === "INITIAL_SESSION" && session?.user) {
+          // Avoid starting another Supabase operation inside its auth callback.
+          setTimeout(() => {
+            if (active) go();
+          }, 0);
+        }
+      });
+      unsubscribe = () => sub.subscription.unsubscribe();
+    }).catch(() => {
+      if (active) toast.error("Could not restore your session. You can sign in again.");
     });
     return () => {
       active = false;
-      sub.subscription.unsubscribe();
+      unsubscribe?.();
     };
   }, [navigate, target]);
 

@@ -42,23 +42,28 @@ function Onboarding() {
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!valid) return;
+    if (!valid || saving) return;
     setSaving(true);
-    applyBwTheme(theme);
-    const res = await save({
-      data: {
-        displayName: displayName.trim(),
-        age: ageNum,
-        address: address.trim(),
-        city: city.trim(),
-      },
-    });
-    setSaving(false);
-    if (!res.ok) {
-      toast.error(res.error);
-      return;
+    try {
+      const res = await save({
+        data: {
+          displayName: displayName.trim(),
+          age: ageNum,
+          address: address.trim(),
+          city: city.trim(),
+        },
+      });
+      if (!res.ok) {
+        toast.error(res.error);
+        return;
+      }
+      applyBwTheme(theme);
+      await navigate({ to: "/dashboard", replace: true });
+    } catch {
+      toast.error("Could not save your details. Please try again; your entries are still here.");
+    } finally {
+      setSaving(false);
     }
-    navigate({ to: "/dashboard", replace: true });
   }
 
   return (

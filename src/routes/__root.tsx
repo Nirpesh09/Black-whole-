@@ -37,7 +37,7 @@ import {
 } from "@/lib/maintenance";
 import { LoadingScreen } from "@/components/brand/LoadingScreen";
 import { RouteLoadingOverlay } from "@/components/brand/RouteLoadingOverlay";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase, supabaseConfigReady } from "@/integrations/supabase/client";
 import { clearCachedToken, rememberToken } from "@/lib/auth-session";
 import { rememberDiagFlag } from "@/lib/diag-flag";
 
@@ -209,7 +209,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         // only ever take the events script — which hydration tolerates.
         // Theme first (pre-paint), then the consent stub, same order as
         // before; behaviour is unchanged.
-        children: `try{var v=null;try{v=localStorage.getItem('bw.theme')}catch(e){}var w=v==='white';if(location.pathname.indexOf('/agent')!==0){var d=document.documentElement;d.dataset.bwTheme=w?'white':'black';d.classList.toggle('dark',!w);d.style.colorScheme=w?'light':'dark';}}catch(e){};window.dataLayer=window.dataLayer||[];window.gtag=window.gtag||function(){window.dataLayer.push(arguments)};window.gtag('consent','default',{ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied',analytics_storage:'denied'});`,
+        children: `try{var v=null;try{v=localStorage.getItem('bw.theme')}catch(e){}var w=v==='white';if(location.pathname.indexOf('/agent')!==0){var d=document.documentElement;d.dataset.bwTheme=w?'white':'black';d.classList.toggle('dark',!w);d.style.colorScheme=w?'light':'dark';}}catch(e){};try{if(location.pathname==='/'&&Array.from({length:localStorage.length},function(_,i){return localStorage.key(i)}).some(function(k){return k&&k.indexOf('sb-')===0&&k.endsWith('-auth-token')})){document.documentElement.dataset.bwReturning='1';setTimeout(function(){delete document.documentElement.dataset.bwReturning},6500)}}catch(e){};window.dataLayer=window.dataLayer||[];window.gtag=window.gtag||function(){window.dataLayer.push(arguments)};window.gtag('consent','default',{ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied',analytics_storage:'denied'});`,
       },
       {
         type: "application/ld+json",
@@ -341,12 +341,21 @@ function RootComponent() {
   // never fires on the dashboard or the home page. It also primes the cache
   // on mount via the INITIAL_SESSION event.
   useEffect(() => {
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
-      const token = session?.access_token;
-      if (token) rememberToken(token);
-      else clearCachedToken();
-    });
-    return () => sub.subscription.unsubscribe();
+    let active = true;
+    let unsubscribe: (() => void) | undefined;
+    void supabaseConfigReady.then(() => {
+      if (!active) return;
+      const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
+        const token = session?.access_token;
+        if (token) rememberToken(token);
+        else clearCachedToken();
+      });
+      unsubscribe = () => sub.subscription.unsubscribe();
+    }).catch(() => clearCachedToken());
+    return () => {
+      active = false;
+      unsubscribe?.();
+    };
   }, []);
 
   // ─── Remember ?diag=1 for this tab ───────────────────────────────────────

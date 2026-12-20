@@ -1,14 +1,12 @@
 // One checkout entry point for every paid surface.
 //
-// Razorpay first: it is the only gateway that takes UPI (the default rail in
-// India) together with cards and netbanking in one hosted checkout. If the
-// server has no Razorpay keys yet it answers 503 and we fall through to the
-// legacy Stripe path, so nothing breaks before the keys are set.
+// Never start a second provider's checkout after dismissal or an unavailable
+// gateway: that provider may charge different amounts or renewal terms.
 
 import { useCallback, useState } from "react";
 import { toast } from "sonner";
 import { loadRazorpayCheckout } from "@/hooks/useRazorpay";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase, supabaseConfigReady } from "@/integrations/supabase/client";
 
 import type { CreditPackId } from "@/lib/credit-packs";
 
@@ -107,6 +105,7 @@ export function useCheckout() {
     setLoading(true);
     setPending(plan);
     try {
+      await supabaseConfigReady;
       const {
         data: { session },
       } = await supabase.auth.getSession();
@@ -129,22 +128,9 @@ export function useCheckout() {
         return;
       }
 
-      // Not configured server-side yet: legacy Stripe checkout.
-      const priceId =
-        plan === "pro"
-          ? ((import.meta.env.VITE_STRIPE_PRICE_ID as string | undefined) ?? undefined)
-          : undefined;
-      const { data, error } = await supabase.functions.invoke("create-checkout", {
-        body: {
-          plan,
-          priceId,
-          successUrl: `${window.location.origin}/success`,
-          cancelUrl: `${window.location.origin}/pricing`,
-        },
-      });
-      if (error) throw error;
-      if (data?.url) window.location.href = data.url;
-      else throw new Error("No checkout URL returned");
+      if (razorpay === "dismissed") return;
+      throw new Error("Checkout is temporarily unavailable. No payment was collected.");
+
     } catch (err) {
       const message =
         err instanceof Error && err.message ? err.message : "Payment failed to start.";

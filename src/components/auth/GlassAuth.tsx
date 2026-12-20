@@ -10,7 +10,7 @@ import { AnimatePresence, motion, useInView, Variants, Transition } from "framer
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase, supabaseConfigReady } from "@/integrations/supabase/client";
 import { redirectToAppSubdomain } from "@/lib/app-subdomain";
 import { signInSecure, signUpSecure, verifyEmailSecure, resendEmailCode } from "@/lib/security.functions";
 import { beginGithubLogin } from "@/lib/github-login.functions";
@@ -347,6 +347,7 @@ export function GlassAuth({ redirectTo = "/dashboard" }: { redirectTo?: string }
         googleBusyRef.current = false;
         return;
       }
+      await supabaseConfigReady;
       const { error } = await supabase.auth.signInWithIdToken({
         provider: "google",
         token: credential,
@@ -580,10 +581,12 @@ export function GlassAuth({ redirectTo = "/dashboard" }: { redirectTo?: string }
         return;
       }
       const { accessToken, refreshToken } = result as { accessToken: string; refreshToken: string };
+      await supabaseConfigReady;
       const { error: sessionError } = await supabase.auth.setSession({ access_token: accessToken, refresh_token: refreshToken });
       if (sessionError) throw sessionError;
       // If the account has an authenticator app, ask for the code first.
-      const { data: factors } = await supabase.auth.mfa.listFactors();
+      const { data: factors, error: factorError } = await supabase.auth.mfa.listFactors();
+      if (factorError) throw factorError;
       const factor = (factors?.totp ?? []).find((f) => f.status === "verified");
       if (factor) {
         setMfaFactorId(factor.id);
@@ -619,12 +622,22 @@ export function GlassAuth({ redirectTo = "/dashboard" }: { redirectTo?: string }
         // failed), fall back to the old manual sign-in.
         const tokens = res as { accessToken?: string; refreshToken?: string };
         if (tokens.accessToken && tokens.refreshToken) {
+          await supabaseConfigReady;
           const { error: sessionError } = await supabase.auth.setSession({
             access_token: tokens.accessToken,
             refresh_token: tokens.refreshToken,
           });
           if (sessionError) throw sessionError;
-          setModalStatus("success");
+          const { data: factors, error: factorError } = await supabase.auth.mfa.listFactors();
+          if (factorError) throw factorError;
+          const factor = (factors?.totp ?? []).find((f) => f.status === "verified");
+          if (factor) {
+            setMfaFactorId(factor.id);
+            setMfaCode("");
+            setModalStatus("mfa");
+          } else {
+            setModalStatus("success");
+          }
         } else {
           toast.success("Email verified! Sign in to continue.");
           setModalStatus("closed");
@@ -645,7 +658,8 @@ export function GlassAuth({ redirectTo = "/dashboard" }: { redirectTo?: string }
     if (confirmBusy) return;
     setConfirmBusy(true);
     try {
-      await runResendCode({ data: { email } });
+      const result = await runResendCode({ data: { email } });
+      if (!result.ok) throw new Error("Email delivery failed.");
       toast.success("A new code is on its way to your inbox.");
     } catch {
       toast.error("Couldn't resend the code. Try again in a moment.");

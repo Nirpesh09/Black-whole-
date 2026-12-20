@@ -1,23 +1,22 @@
 import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
 import { BadgeUnlockWatcher } from "@/components/rewards/BadgeUnlockWatcher";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase, supabaseConfigReady } from "@/integrations/supabase/client";
 import { StaffPortalGuard } from "@/components/admin/StaffPortalGuard";
-import { readStoredSession } from "@/lib/auth-session";
 
-// getSession() can make a token-refresh network call. On a bad connection
-// that call can hang indefinitely with no built-in timeout, which would hang
-// this whole route transition (and the router's pending UI) with it. Race it
-// against a timeout and fail closed — same posture as a confirmed logged-out
-// session — so navigation always resolves instead of hanging.
-const SESSION_CHECK_TIMEOUT_MS = 6000;
-
-async function getSessionWithTimeout() {
-  return Promise.race([
-    supabase.auth.getSession(),
-    new Promise<{ data: { session: null } }>((resolve) =>
-      setTimeout(() => resolve({ data: { session: null } }), SESSION_CHECK_TIMEOUT_MS),
-    ),
-  ]);
+// A timeout is not a signed-out result. Surface a retryable route error
+// instead of bouncing between /auth and /dashboard on a slow connection.
+async function withTimeout<T>(operation: PromiseLike<T>, message: string): Promise<T> {
+  let timeout: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      Promise.resolve(operation),
+      new Promise<never>((_, reject) => {
+        timeout = setTimeout(() => reject(new Error(message)), 12000);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timeout);
+  }
 }
 
 /**
@@ -30,34 +29,14 @@ let onboardingVerifiedFor: string | null = null;
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
   beforeLoad: async ({ location }) => {
-    // getSession restores the persisted session from local storage instantly.
-    // getUser() would add a network round-trip to every navigation and made the
-    // dashboard visibly slow to arrive after sign-in.
-    let { data } = await getSessionWithTimeout();
-    let user = data.session?.user;
+    await withTimeout(supabaseConfigReady, "Connection is taking longer than expected. Please retry.");
+    const { data, error } = await withTimeout(
+      supabase.auth.getSession(),
+      "Session restore is taking longer than expected. Please retry.",
+    );
+    if (error) throw new Error("Could not restore your session. Please retry.");
+    const user = data.session?.user;
     if (!user) {
-      // A fresh deploy can make the first token refresh slow. Retry once
-      // before treating the visitor as signed out — never bounce a signed-in
-      // user to the login screen just because one restore was slow.
-      await new Promise((r) => setTimeout(r, 750));
-      ({ data } = await getSessionWithTimeout());
-      user = data.session?.user;
-    }
-    if (!user) {
-      // getSession() can still return null transiently while a token refresh
-      // is in flight — or failed once — on a slow connection, even though
-      // the sign-in is real and sits in storage. The old code failed closed
-      // here and redirected to /auth, while the /auth page bounces a
-      // signed-in user straight back to /dashboard: the login page
-      // "fluctuated" forever, and only a hard refresh (which re-read the
-      // session from storage) fixed it. A non-expired token in storage
-      // proves the sign-in with no network at all, so let the navigation
-      // through — the client hydrates the session a moment later, and the
-      // server functions independently require a valid token anyway.
-      const stored = readStoredSession();
-      if (stored?.user) {
-        return { user: stored.user as NonNullable<typeof user> };
-      }
       throw redirect({
         to: "/auth",
         search: {
@@ -68,11 +47,11 @@ export const Route = createFileRoute("/_authenticated")({
 
     // New accounts answer the onboarding questions exactly once.
     if (!location.pathname.startsWith("/onboarding") && onboardingVerifiedFor !== user.id) {
-      const { data: profile } = await supabase
-        .from("profiles")
-        .select("onboarding_completed_at")
-        .eq("id", user.id)
-        .maybeSingle();
+      const { data: profile, error: profileError } = await withTimeout(
+        supabase.from("profiles").select("onboarding_completed_at").eq("id", user.id).maybeSingle(),
+        "Could not load your profile. Please retry.",
+      );
+      if (profileError) throw new Error("Could not check your profile. Please retry.");
       // A missing profile row must not sail through to the dashboard:
       // without a row there is nothing to mark complete, so the gate
       // sends the user to onboarding instead of failing open.
@@ -86,6 +65,18 @@ export const Route = createFileRoute("/_authenticated")({
 
     return { user };
   },
+  errorComponent: ({ reset }) => (
+    <div className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-background px-6 text-center text-foreground">
+      <h1 className="text-xl font-semibold">We couldn't restore your account</h1>
+      <p className="text-sm text-muted-foreground">Your session may still be active. Check your connection and try again.</p>
+      <button type="button" className="rounded-md border px-4 py-2" onClick={() => reset()}>
+        Try again
+      </button>
+      <button type="button" className="text-sm underline" onClick={() => window.location.reload()}>
+        Reload page
+      </button>
+    </div>
+  ),
   component: () => (
     <>
       <StaffPortalGuard />

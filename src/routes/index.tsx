@@ -122,7 +122,7 @@ const CSS = `
 
 function HomePage() {
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, loading } = useAuth();
   const root = useRef<HTMLDivElement>(null);
 
   // The app host never shows the marketing page. Carry the query string
@@ -141,8 +141,15 @@ function HomePage() {
   // second, so the carry survives even when the query string itself was
   // already lost before this effect ran.
   useEffect(() => {
-    if (user) navigate({ to: "/dashboard", search: { diag: diagCarryValue(window.location.search) } });
+    if (user) navigate({ to: "/dashboard", replace: true, search: { diag: diagCarryValue(window.location.search) } });
   }, [user, navigate]);
+
+  // The pre-paint hint only controls the public splash, never authentication.
+  // A signed-out or timed-out visitor gets the public page back automatically.
+  useEffect(() => {
+    if (!loading && !user) delete document.documentElement.dataset.bwReturning;
+  }, [loading, user]);
+  useEffect(() => () => { delete document.documentElement.dataset.bwReturning; }, []);
 
   // Sections fade up as they scroll into view.
   useEffect(() => {
@@ -157,6 +164,9 @@ function HomePage() {
   }, []);
 
   return (
+    <>
+      <style>{`#bw-returning-splash{display:none}html[data-bw-returning="1"] #bw-returning-splash{display:flex}html[data-bw-returning="1"] #main-content{display:none}`}</style>
+      <div id="bw-returning-splash" role="status" className="min-h-dvh items-center justify-center bg-background text-foreground">Restoring your workspace…</div>
     <main id="main-content">
       {/* The hero is a real, full-bleed, interactive section now. It used to
           be a fixed 1440px design scaled down with `zoom` and injected as raw
@@ -231,5 +241,6 @@ function HomePage() {
         </footer>
       </div>
     </main>
+    </>
   );
 }
