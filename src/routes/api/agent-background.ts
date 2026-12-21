@@ -1,3 +1,4 @@
+import { memoryOnlyTurn } from "@/lib/customer-memory";
 import {sitePlan,missingPages} from "@/lib/site-page-plan";
 import {requestsEdit, savedPaths, changedPaths} from "@/lib/build-evidence";
 import { fileAction } from "@/lib/workspace-steps";
@@ -661,6 +662,7 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
     /* best-effort */
   }
   const requestBody = opts.body as Record<string, unknown> | undefined;
+  const memoryOnly = memoryOnlyTurn(requestBody?.messages);
   // The reasoning level raises what this drain allows: High/Max get more
   // continuation turns and more total nudges (the test loop's room to
   // verify → fix → re-verify); Low/Medium keep the historical 3/6.
@@ -796,7 +798,7 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
   // Build the build-chat body. On resume, append a "continue, don't restart"
   // preamble so the agent picks up where the stalled run stopped.
   let outBody: unknown = opts.body;
-  if (opts.resumeTimeline?.length) {
+  if (!memoryOnly && opts.resumeTimeline?.length) {
     const b = (opts.body ?? {}) as Record<string, unknown>;
     const messages = Array.isArray(b.messages) ? [...(b.messages as unknown[])] : [];
     messages.push({
@@ -919,6 +921,7 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
    * and the transient-failure retry so both resume from the same true state.
    */
   const buildContinueBody = async (preamble: string): Promise<boolean> => {
+    if (memoryOnly) return false;
     try {
       const history = await loadFreshHistory(runProjectId as string, runUserId as string);
       if (!Array.isArray(history) || !history.length) return false;
@@ -966,7 +969,7 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
       // fetch failure still throws below, as before. (The abort reason is
       // a DOMException, not an Error, so match on its name, not instanceof.)
       const timedOut = (e as { name?: unknown } | null)?.name === "TimeoutError";
-      if (timedOut && runProjectId && runUserId) {
+      if (!memoryOnly && timedOut && runProjectId && runUserId) {
         const attempts = Math.max(
           transientRetries,
           Number((progress.transientRetries as number | undefined) ?? 0),
@@ -1030,7 +1033,7 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
       // (2026-12-04 Spider-Verse: the pool was dry, so a fresh "Plan
       // only" request hit this 503 at once and the run died instantly.)
       // The heartbeat stays alive on this path: the drain keeps going.
-      if (res.status === 503 && text.trim() === NO_HEALTHY_PROVIDER_MESSAGE) {
+      if (!memoryOnly && res.status === 503 && text.trim() === NO_HEALTHY_PROVIDER_MESSAGE) {
         const attempts = Math.max(
           transientRetries,
           Number((progress.transientRetries as number | undefined) ?? 0),
@@ -1453,6 +1456,12 @@ The previous attempt failed because every AI provider was temporarily out of cap
 
     // A mid-round stop skips the wait and the continuation logic entirely.
     if (runStopped) break;
+    // A receipt needs no build evidence or follow-up model turn. A dropped
+    // command stream must never become an unreserved inference request.
+    if (memoryOnly || memoryReplied) {
+      if (!memoryReplied) runError ||= "Memory response interrupted. Check Agent memory before retrying.";
+      break;
+    }
     // build-chat's onFinish persists the messages; give it a moment.
     await new Promise((r) => setTimeout(r, 2500));
     progress.drainClaimedAt = Date.now();
@@ -1852,7 +1861,7 @@ async function drainQueuedBuild(job: BackgroundJob, signal?: AbortSignal): Promi
   if (!guardianSecret) return err("worker_unavailable", "The build worker is unavailable.", 503);
   const resume = typeof run.progress?.drainId === "string";
   const body = { ...job.request_body };
-  if (resume) {
+  if (resume && !memoryOnlyTurn(body.messages)) {
     const history = await loadFreshHistory(run.project_id, run.user_id);
     const original = Array.isArray(body.messages) ? body.messages : [];
     // Only adopt persisted history if it contains the current queued turn, not an old repeat.
@@ -2114,7 +2123,9 @@ export const Route = createFileRoute("/api/agent-background")({
             const { isFableAllowed } = await import("@/lib/fable-limit.server");
             isFablePick = await isFableAllowed(user.id);
           }
-          if (!isByokRun && !isFablePick) {
+          // A standalone memory command returns a database receipt. Mixed
+          // requests still follow the usual billing and execution checks.
+          if (!isByokRun && !isFablePick && !memoryOnlyTurn(body.messages)) {
             const verdict = await reserveRunCredits(
               user.id,
               run.id,

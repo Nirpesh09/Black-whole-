@@ -9,6 +9,7 @@ import {
   type MemoryScope,
   type MemoryRow,
   memoryCommand,
+  memoryOnlyTurn,
   memoryProblem,
   packMemory,
   recallEntries,
@@ -302,4 +303,33 @@ it("switches tactics on repeated failures and resets after a pass", async () => 
   expect(next.method?.skills).toContain("observability");
   await next.outcome(true, ["debugging"], ["one.ts"], "");
   expect((await run("Repair bug")).method?.skills).toEqual(["debugging"]);
+});
+
+it("keeps combined instructions on the paid work path and stores only their preference", async () => {
+  const { run, rows } = fixture();
+  const text = "Remember I prefer dark mode and also update the header";
+  const response = await run(text);
+  expect(response.reply).toBe("");
+  expect(response.command).toBeNull();
+  expect(rows).toHaveLength(1);
+  expect(rows[0].content).toContain("I prefer dark mode");
+  expect(rows[0].content).not.toContain("header");
+  expect(memoryCommand("/remember use indigo, then please also build a site")).toBeNull();
+  expect(memoryCommand("Remember I like red and blue")?.text).toBe("I like red and blue");
+});
+it("exempts only standalone memory text on the latest user turn", () => {
+  const msg = (...texts: string[]) => ({
+    role: "user",
+    parts: texts.map((text) => ({ type: "text", text })),
+  });
+  for (const text of ["/remember My site is teal", "/recall", "/forget teal"])
+    expect(memoryOnlyTurn([msg(text)])).toBe(true);
+  expect(memoryOnlyTurn([msg("/recall"), msg("fix the bug")])).toBe(false);
+  expect(memoryOnlyTurn([msg("/remember dark", " and also update the menu")])).toBe(false);
+  expect(memoryOnlyTurn([msg("/recall"), msg()])).toBe(false);
+  expect(
+    memoryOnlyTurn([
+      { role: "user", parts: [{ type: "text", text: "/recall" }, { type: "file" }] },
+    ]),
+  ).toBe(false);
 });

@@ -8,6 +8,7 @@ import {
   categoryFor,
   checkRecord,
   memoryCommand,
+  leadingMemorySave,
   memoryContext,
   memoryProblem,
   nextMethod,
@@ -253,35 +254,36 @@ export async function openAgentMemory(db: DB, owner: string, scope: MemoryScope,
   }
   let receipt: Result | undefined;
   let reply = "";
-  const isLocal = !!command?.local;
-  if (command) {
+  const directive = command ?? leadingMemorySave(request);
+  const isLocal = !!directive?.local;
+  if (directive) {
     if (isLocal && (!scope.project || scope.agent === "super"))
       receipt = {
         ok: false,
         summary: "Open a project in Normal Agent or Game Agent to use project memory.",
       };
-    else if (command.action === "forget") receipt = await forget(command.text, isLocal);
+    else if (directive.action === "forget") receipt = await forget(directive.text, isLocal);
     else if (blocked) receipt = blocked;
-    else if (command.action === "save") {
+    else if (directive.action === "save") {
       const target = isLocal ? scope : personal;
-      const signal = styleSignals("Always " + command.text);
+      const signal = styleSignals("Always " + directive.text);
       // Explicit corrections replace the relevant style slot. Keep multi-part notes intact.
       const slot =
         signal.length === 1 &&
-        command.text.split(/\s+/).length <= 7 &&
-        !/\b(?:and|but|or)\b/i.test(command.text)
+        directive.text.split(/\s+/).length <= 7 &&
+        !/\b(?:and|but|or)\b/i.test(directive.text)
           ? signal[0].slot
           : "note";
       receipt = await save(
         target,
         slot,
-        command.text,
-        /^(always|never)\b/i.test(command.text) ? "rule" : "preference",
+        directive.text,
+        /^(always|never)\b/i.test(directive.text) ? "rule" : "preference",
         "user",
         true,
       );
     } else {
-      const found = recall(command.text, true, isLocal);
+      const found = recall(directive.text, true, isLocal);
       receipt = done(
         found.length
           ? `Recalled ${found.length} saved ${found.length === 1 ? "memory" : "memories"}.`
@@ -298,7 +300,7 @@ export async function openAgentMemory(db: DB, owner: string, scope: MemoryScope,
         ),
       ].join("\n\n");
     }
-    reply ||= receipt.summary;
+    if (command) reply ||= receipt.summary;
   } else if (!blocked) {
     const signals = styleSignals(request);
     if (

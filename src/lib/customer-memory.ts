@@ -63,16 +63,34 @@ export function memoryProblem(raw: string, limit = 400) {
   return "";
 }
 export type MemoryCommand = { action: "save" | "forget" | "recall"; text: string; local: boolean };
+// The server must run "remember X and also update Y" as real work.
+// Recognize common transitions without splitting lists such as "red and blue".
+const extraWork =
+  /(?:\b(?:and|then|also|plus|next)\b|[.,;!?]\s*|\n)\s*(?:(?:and|then|also|please|now|next|can you|could you|go ahead and)\s+){0,5}(?:build|design|create|fix|update|deploy|publish|edit|make|add|write|show|implement|change|remove|search|look up|replace|open|run|test|check|render|review|refactor|investigate|generate|connect|analyze|analyse|explain|tell me|redesign|improve|use it)\b/i;
+export function leadingMemorySave(raw: string): MemoryCommand | null {
+  const start = raw.search(extraWork);
+  if (start < 1) return null;
+  const first = memoryCommand(raw.slice(0, start).trim());
+  return first?.action === "save" && first.text ? first : null;
+}
+
+// Only a complete, standalone text command can bypass a build reservation.
+// Match the build endpoint's last user turn and include every text part.
+export function memoryOnlyTurn(messages: unknown): boolean {
+  if (!Array.isArray(messages)) return false;
+  const last = [...messages].reverse().find((m) => m?.role === "user");
+  if (!Array.isArray(last?.parts) || !last.parts.length) return false;
+  const parts = last.parts as Array<{ type?: string; text?: string }>;
+  if (!parts.every((p) => p?.type === "text" && typeof p.text === "string")) return false;
+  return !!memoryCommand(parts.map((p) => p.text).join(""));
+}
+
 export function memoryCommand(raw: string): MemoryCommand | null {
   const s = raw.trim().replace(/^please\s+/i, "");
-  // A conversational question or combined build instruction must still reach the model.
   if (
-    !s.startsWith("/") &&
-    (/^(?:remember|recall)\s+(?:when|how|what|why|where|our last)\b/i.test(s) ||
-      s.endsWith("?") ||
-      /(?:\band\b|\bthen\b|[.,]\s*|\n)\s*(?:please\s+)?(?:now\s+)?(?:build|design|create|fix|update|deploy|publish|edit|make|add|write|show|implement|change|remove|search|look up)\b/i.test(
-        s,
-      ))
+    extraWork.test(s) ||
+    (!s.startsWith("/") &&
+      (/^(?:remember|recall)\s+(?:when|how|what|why|where|our last)\b/i.test(s) || s.endsWith("?")))
   )
     return null;
   const match = s.match(
