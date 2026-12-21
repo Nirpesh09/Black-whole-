@@ -142,8 +142,14 @@ export function classifyRoute(ctx: RouteContext): RouteClass {
   // existing build was charged and served as a full build run. Questions that
   // carry a build/edit verb ("can you add a pricing table?") still fall
   // through, because those are work requests wearing a question mark.
+  // A short question remains a question when followed only by an output
+  // formatting instruction, e.g. "What did I say? Reply with only the word."
+  // Treating that as a build forces tools and retries already-correct prose.
+  const questionEnd = prompt.lastIndexOf("?");
+  const answerFormat = questionEnd >= 0 ? prompt.slice(questionEnd + 1).trim() : "";
+  const formatOnlyTail = /^(?:please\s+)?(?:reply|respond|answer)\s+(?:(?:with\s+)?only\b|(?:in\s+)?(?:one|a single)\s+(?:word|sentence|line)\b|briefly\b|concisely\b|in\s+(?:plain\s+)?text\b)[^!?;]{0,100}[.!]?$/i.test(answerFormat);
   const questionLike =
-    prompt.endsWith("?") &&
+    questionEnd >= 0 && (questionEnd === prompt.length - 1 || formatOnlyTail) &&
     !BUILD_VERBS.test(prompt) &&
     !EDIT_VERBS.test(prompt) &&
     prompt.length < 400;

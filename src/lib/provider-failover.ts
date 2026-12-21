@@ -76,3 +76,36 @@ export class ProviderCheckpoint {
     ];
   }
 }
+
+/** Do not reveal a tool-required candidate's unverified prose. Once it
+ * actually starts an action, release buffered chunks in the original order.
+ * Plain Q&A and continuations after a completed tool stream immediately. */
+export class PreToolStreamBuffer<T extends { type: string }> {
+  private pending: T[] = [];
+  constructor(private ready: boolean) {}
+
+  get released(): boolean {
+    return this.ready;
+  }
+
+  accept(chunk: T): T[] {
+    if (this.ready) return [chunk];
+    if (
+      chunk.type === "tool-input-start" ||
+      chunk.type === "tool-input-available" ||
+      chunk.type === "tool-output-available" ||
+      chunk.type === "tool-output-error" ||
+      chunk.type === "tool-approval-request"
+    ) {
+      this.ready = true;
+      const result = [...this.pending, chunk];
+      this.pending = [];
+      return result;
+    }
+    // Bound memory and retry rather than letting a prose-only candidate
+    // spend unbounded time or publish a false completion.
+    if (this.pending.length >= 4096) throw new Error("No tool calls before stream limit");
+    this.pending.push(chunk);
+    return [];
+  }
+}

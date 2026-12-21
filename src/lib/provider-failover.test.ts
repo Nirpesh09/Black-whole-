@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { ProviderCheckpoint } from "./provider-failover";
+import { ProviderCheckpoint, PreToolStreamBuffer } from "./provider-failover";
 import { selectBestProvider } from "./best-provider.server";
 import type { ModelMessage } from "ai";
 
@@ -188,4 +188,32 @@ it("continues a real SDK stream on another model without repeating a completed t
   const second = streamText({ model: backup, messages: resumed!, tools, maxRetries: 0 });
   expect(await second.text).toBe("Draft saved.");
   expect(executed).toBe(1);
+});
+
+describe("provisional Superagent work stream", () => {
+  it("discards each unaccepted prose attempt instead of leaking duplicate answers", () => {
+    const first = new PreToolStreamBuffer(false);
+    const second = new PreToolStreamBuffer(false);
+    const start = { type: "text-start", id: "x" };
+    const prose = { type: "text-delta", delta: "Done without doing anything" };
+    expect(first.accept(start)).toEqual([]);
+    expect(first.accept(prose)).toEqual([]);
+    expect(first.released).toBe(false);
+    expect(second.accept(prose)).toEqual([]);
+    expect(second.released).toBe(false);
+  });
+  it("releases the original chunks in order once real tool work begins", () => {
+    const gate = new PreToolStreamBuffer(false);
+    const prose = { type: "text-delta", delta: "I'll check" };
+    const toolStarted = { type: "tool-input-start", toolCallId: "real" };
+    expect(gate.accept(prose)).toEqual([]);
+    expect(gate.accept(toolStarted)).toEqual([prose, toolStarted]);
+    expect(gate.released).toBe(true);
+    const answer = { type: "text-delta", delta: "Complete" };
+    expect(gate.accept(answer)).toEqual([answer]);
+  });
+  it("streams conversational answers immediately", () => {
+    const chunk = { type: "text-delta", delta: "Cedar-41" };
+    expect(new PreToolStreamBuffer(true).accept(chunk)).toEqual([chunk]);
+  });
 });

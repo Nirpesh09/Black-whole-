@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { createUIMessageStream, type UIMessageChunk } from "ai";
 import { ScriptTarget, transpileModule } from "typescript";
 import { describe, expect, it, vi } from "vitest";
-import { ProviderCheckpoint } from "../provider-failover";
+import { ProviderCheckpoint, PreToolStreamBuffer } from "../provider-failover";
 
 // Execute the route's actual forwarding/failure block with deterministic
 // provider streams. No network, account changes, or inference charges.
@@ -19,6 +19,7 @@ const executeBlock = new AsyncFunction(
   "state",
   "checkpoint",
   "useBestProvider",
+  "streamGate",
   `let sentStart = false;
    let toolCalls = 0;
    let hasVisibleText = false;
@@ -38,7 +39,12 @@ const executeBlock = new AsyncFunction(
    finally { state.outcome = superagentOutcome; }`,
 );
 
-async function runProvider(partial: boolean, throws: boolean, useBestProvider = false) {
+async function runProvider(
+  partial: boolean,
+  throws: boolean,
+  useBestProvider = false,
+  needsTools = false,
+) {
   const state = { outcome: "ok" };
   const fableFailureAnswer = vi.fn();
   const result = {
@@ -62,6 +68,7 @@ async function runProvider(partial: boolean, throws: boolean, useBestProvider = 
         state,
         new ProviderCheckpoint(),
         useBestProvider,
+        new PreToolStreamBuffer<UIMessageChunk>(!needsTools),
       ),
     onError: () => "Terminal failure",
   });
@@ -101,6 +108,12 @@ describe("Superagent partial-output recovery", () => {
   it("preserves partial Auto output while handing the failure to the fallback loop", async () => {
     const { chunks, text } = await runProvider(true, true, true);
     expect(text).toBe("Partial answer");
+    expect(chunks.filter((c) => c.type === "error")).toHaveLength(1);
+  });
+
+  it("does not publish provisional prose from a work candidate without a tool", async () => {
+    const { chunks, text } = await runProvider(true, true, true, true);
+    expect(text).toBe("");
     expect(chunks.filter((c) => c.type === "error")).toHaveLength(1);
   });
 

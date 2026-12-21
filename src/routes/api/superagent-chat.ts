@@ -17,13 +17,14 @@ import {
   createUIMessageStreamResponse,
   type ToolSet,
   type UIMessage,
+  type UIMessageChunk,
 } from "ai";
 import { z } from "zod";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { enqueueAgentJob, holdAgentWorker, readWorkerJob, type BackgroundJob } from "@/lib/background-agent-jobs.server";
 import { getSuperagentJob, runSuperagentJob, stopSuperagentJob, watchSuperagentJob } from "@/lib/superagent-background.server";
 import { notifyAutoProviderOutage, sharedProviderCandidates } from "@/lib/shared-provider-router.server";
-import { ProviderCheckpoint } from "@/lib/provider-failover";
+import { ProviderCheckpoint, PreToolStreamBuffer } from "@/lib/provider-failover";
 import { selectBestProvider, routeNeedsToolCalls, NO_HEALTHY_PROVIDER_MESSAGE } from "@/lib/best-provider.server";
 import { hydratePoolKeys } from "@/lib/ai-pool-keys.server";
 import { loadPersistedHealth, persistHealthSoon } from "@/lib/ai-health.server";
@@ -1468,6 +1469,9 @@ async function superagentChat(
               const keyAttemptStartedAt = Date.now();
               const checkpoint = new ProviderCheckpoint();
               let toolCalls = 0;
+              const streamGate = new PreToolStreamBuffer<UIMessageChunk>(
+                !useBestProvider || !routeNeedsToolCalls(routed.routeClass) || completedTools,
+              );
               lastRawStreamError = null;
               lastStreamErrorMessage = null;
               if (isFableModelId(candidate) && fableKeyIndex === null) {
@@ -1542,7 +1546,6 @@ async function superagentChat(
                     if (type === "tool-input-available") toolCalls += 1;
                     if (type === "text-delta" || type === "text") {
                       sawText = true;
-                      hasVisibleText = true;
                     }
                     if (type === "error") {
                       streamError = new Error(
@@ -1558,10 +1561,17 @@ async function superagentChat(
                     if (type === "start") {
                       if (sentStart) continue;
                       sentStart = true;
+                      writer.write(chunk);
+                      continue;
                     }
                     // Only the outer message stream may finish the turn.
                     // A failed candidate must never finalize the reply.
-                    if (type !== "finish" && type !== "abort") writer.write(chunk);
+                    if (type !== "finish" && type !== "abort") {
+                      for (const outgoing of streamGate.accept(chunk)) {
+                        if (outgoing.type === "text-delta") hasVisibleText = true;
+                        writer.write(outgoing);
+                      }
+                    }
                   }
                 } catch (e) {
                   streamError = e;
@@ -1639,7 +1649,13 @@ async function superagentChat(
                 const failure = describeAiError(e, candidate);
                 noteAttempt(candidate, false, Date.now() - keyAttemptStartedAt, failure.message, toFailKind(failure.kind, e));
                 persistHealthSoon();
-                const continuation = checkpoint.continuation(modelMessages);
+                // A tool-required attempt that never made a call produced
+                // provisional prose, not progress. Retry the same original
+                // context rather than appending repeated answers.
+                const savedContinuation = checkpoint.continuation(modelMessages);
+                const continuation = savedContinuation === null
+                  ? null
+                  : streamGate.released ? savedContinuation : modelMessages;
                 if (!continuation) {
                   superagentOutcome = "failed";
                   writeFailureAnswer("\n\nThe connection stopped while an action was in progress. Verify the action before retrying.");
