@@ -513,16 +513,17 @@ export const BLOG_POSTS: BlogPost[] = [
   },
   {
     slug: "landing-page-copy-that-converts",
-    title: "Landing page copy that converts: a practical guide",
+    title: "Landing page copy that converts: free worksheet",
     description:
-      "The words sell; the design just delivers them. A practical framework for writing landing page headlines, subheads, proof, and calls to action — with before-and-after examples.",
+      "Write clearer landing page copy with a free worksheet, practical headline and CTA examples, honest proof checks, and a five-second test.",
     date: "October 12, 2026",
     datePublished: "2026-10-12",
+    dateModified: "2026-12-21",
     readingMinutes: 9,
     tags: ["Copywriting", "Marketing"],
     intro: [
       "AI website builders are good at layout and terrible at knowing what your business should say. The result is a familiar sight: a beautiful page with a headline like “Welcome to Excellence” and a button that says “Learn More” — copy that cost nothing to write and earns nothing in return.",
-      "This guide is the copywriting layer AI cannot supply for you: a practical framework for headlines, subheads, proof, and calls to action, with before-and-after examples you can steal.",
+      "This guide is the copywriting layer AI cannot supply for you: a practical framework for headlines, subheads, proof, and calls to action, with before-and-after examples you can adapt. The free worksheet below turns your own facts into a draft you can test and export without an account.",
     ],
     sections: [
       {
@@ -573,8 +574,8 @@ export const BLOG_POSTS: BlogPost[] = [
       {
         heading: "The before-and-after",
         paragraphs: [
-          "Before (typical AI first draft): Headline: “Welcome to Crumb & Craft — Artisan Baking Excellence.” Subhead: “We are passionate about delivering premium baked experiences.” Button: “Learn More.” Proof: three five-star quotes from people with stock-photo faces.",
-          "After (same business, rewritten): Headline: “Sourdough baking classes in Pune — 12 seats every Saturday.” Subhead: “Mix, shape, and bake two loaves in four hours. Ingredients, tools, and lunch included — take home what you bake.” Button: “Reserve Saturday's seat — ₹1,800.” Proof: “4.9 from 212 Google reviews,” plus two real quotes with full names and the class they attended.",
+          "Before (hypothetical AI first draft, not a real business): Headline: “Welcome to Crumb & Craft — Artisan Baking Excellence.” Subhead: “We are passionate about delivering premium baked experiences.” Button: “Learn More.” Proof: three five-star quotes from people with stock-photo faces.",
+          "After (hypothetical example, rewritten): Headline: “Sourdough baking classes in Pune — 12 seats every Saturday.” Subhead: “Mix, shape, and bake two loaves in four hours. Ingredients, tools, and lunch included — take home what you bake.” Button: “Reserve Saturday's seat — ₹1,800.” Proof: add a genuine review rating, source, and customer quotes only when you have permission and can verify them. Until then, leave this section blank.",
           "Same page, same design, same business. The only change is that every line now does its job with facts instead of decoration. That is the entire secret of copy that converts, and it is the layer no AI can write for you — because the facts live in your business, not in the model.",
         ],
       },
@@ -780,16 +781,17 @@ export const BLOG_POSTS: BlogPost[] = [
   },
   {
     slug: "maintaining-your-ai-built-website",
-    title: "How to maintain and update an AI-built website",
+    title: "AI website maintenance: free release checklist",
     description:
-      "Launch day is the starting line. A practical maintenance routine for AI-built websites: weekly, monthly, and quarterly tasks, plus how to make changes with AI without breaking what works.",
+      "Maintain your AI-built website with a free release checklist: test the critical path, save evidence, review changes, and plan a safe rollback.",
     date: "October 12, 2026",
     datePublished: "2026-10-12",
+    dateModified: "2026-12-21",
     readingMinutes: 9,
     tags: ["Maintenance", "Workflow"],
     intro: [
       "The most dangerous sentence in web projects is “the website is done.” A website is a living business asset: prices change, people join and leave, links rot, platforms update, and competitors improve. An AI-built site needs the same maintenance as any other — the good news is that AI makes most maintenance tasks dramatically easier, if you have a routine.",
-      "This is that routine: what to check weekly, monthly, and quarterly, and how to make changes through your AI builder without breaking the parts that already work.",
+      "This is that routine: what to check weekly, monthly, and quarterly, and how to make changes through your AI builder without breaking the parts that already work. Use the release checklist below before publishing a change, then download your test record.",
     ],
     sections: [
       {
@@ -824,6 +826,14 @@ export const BLOG_POSTS: BlogPost[] = [
           "Name what must not change. “Update the pricing table; keep the header, footer, and all other sections exactly as they are.” Explicit preservation beats assumed preservation.",
           "Check the preview before accepting. Every decent builder shows the change before it is final — actually look at it, on mobile too, before moving on.",
           "Use version history or checkpoints before big changes. If the builder offers undo or snapshots, take one before structural work. The five seconds it costs have saved countless hours.",
+        ],
+      },
+      {
+        heading: "A real failure caught before declaring a build complete",
+        paragraphs: [
+          "In a private Black Whole Normal Agent QA exercise on December 21, 2026, the initial build produced malformed files. The preview opened, but its counter stayed at 0 after a click. A page that renders is not proof that its interactions work.",
+          "The agent repaired the files and the final checks passed. A second actual click moved the counter from 0 to 1. The lesson is narrow but useful: test an observable action, record its before-and-after result, and re-run that same action after a repair. This was one internal test, not a guarantee that all generated sites work.",
+          "Apply the same method to your own critical path. For a contact form, record whether a safe test submission arrives at the intended destination. For a booking interface, verify that the selected time is reflected in the next step without creating a real booking. Do not use live payment methods to test checkout.",
         ],
       },
       {
