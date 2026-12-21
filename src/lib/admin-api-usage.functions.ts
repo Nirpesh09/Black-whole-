@@ -19,6 +19,9 @@ export type PoolApiRow = {
   label: string;
   configured: boolean;
   coolingDown: boolean;
+  health: "healthy" | "unknown" | "failed" | "cooling-down" | "unsupported" | "not-configured";
+  checkedAt?: number;
+  toolCapable?: boolean;
   /** Route classes this pool serves, e.g. ["build","edit"]. */
   serves: string[];
   /** Provider dashboard URL, "" when none is on file. */
@@ -75,7 +78,19 @@ export const getAdminApiUsage = createServerFn({ method: "GET" })
     await assertAdmin(context.supabase, context.userId);
     // Dynamic import: ai-router.server is server-only and must not leak
     // into the client bundle.
-    const { poolHealth } = await import("./ai-router.server");
+    const { poolHealth, providerHealthSnapshot, routeRequest } = await import("./ai-router.server");
+    const { hydratePoolKeys } = await import("./ai-pool-keys.server");
+    const { loadPersistedHealth } = await import("./ai-health.server");
+    const { sharedProviderCandidates } = await import("./shared-provider-router.server");
+    const { rankProviders } = await import("./best-provider.server");
+    await hydratePoolKeys().catch(() => null);
+    await loadPersistedHealth().catch(() => null);
+    const snapshot = providerHealthSnapshot();
+    const autoBuild = routeRequest({ prompt: "Build an application", hasFiles: false, priorTurns: 0, access: { isPro: true, isPremium: true, isOwner: true } });
+    const eligible = rankProviders(sharedProviderCandidates(autoBuild.chain), snapshot, "build");
+    const outage = eligible.length > 0 && eligible.every((p) => !p.selectable);
+    const ranked = rankProviders(sharedProviderCandidates(poolHealth().map((p) => p.id)), snapshot, "build");
+    const status = new Map(ranked.map((p) => [p.id, p.tier]));
     const pools: PoolApiRow[] = poolHealth().map((p) => {
       const meta = POOL_META[p.id];
       return {
@@ -83,13 +98,16 @@ export const getAdminApiUsage = createServerFn({ method: "GET" })
         label: p.label,
         configured: p.configured,
         coolingDown: p.coolingDown,
+        health: status.get(p.id) ?? "unknown",
+        checkedAt: snapshot[p.id]?.at,
+        toolCapable: snapshot[p.id]?.toolCapable,
         serves: meta?.serves ?? [],
         dashboard: meta?.dashboard ?? "",
         remainingNote: meta?.remainingNote ?? p.note ?? "No usage endpoint.",
         note: p.note,
       };
     });
-    return { pools };
+    return { pools, outage };
   });
 
 export type UserActivity = {

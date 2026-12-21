@@ -271,7 +271,14 @@ export function seedProviderHealth(snapshot: Record<string, ProviderState>): voi
     // The selector itself still treats a success older than 6h as stale,
     // so keeping the record longer never over-trusts an old success.
     if (now - state.at > 24 * 60 * 60 * 1000) continue;
-    if (!health.has(id)) health.set(id, state);
+    const local = health.get(id);
+    if (!local || state.at > local.at) {
+      health.set(id, state);
+      if (state.ok) {
+        failures.delete(id);
+        cooldownUntil.delete(id);
+      }
+    }
   }
 }
 
