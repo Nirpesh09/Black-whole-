@@ -1,4 +1,3 @@
-import { CustomerMemoryPanel } from "@/components/agent/CustomerMemoryPanel";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQueryClient } from "@tanstack/react-query";
@@ -46,6 +45,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { useSubscription } from "@/hooks/useSubscription";
 import { updateProfile, getLedger, getReferralInfo, getUsageStats, deleteMyAccount } from "@/lib/user.functions";
 import { SecurityTab } from "@/components/settings/SecurityTab";
+import { CustomerMemoryPanel } from "@/components/agent/CustomerMemoryPanel";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { GithubDialog, useGithubStatus } from "@/components/github/GithubDialog";
