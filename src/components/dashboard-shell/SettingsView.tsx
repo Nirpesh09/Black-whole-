@@ -1,3 +1,4 @@
+import { CustomerMemoryPanel } from "@/components/agent/CustomerMemoryPanel";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQueryClient } from "@tanstack/react-query";
@@ -826,6 +827,7 @@ function SkillsSection() {
   return (
     <div className="space-y-5">
       <div>
+        <div className="mb-6"><CustomerMemoryPanel /></div>
         <h2 className="text-lg font-semibold text-foreground">Skills</h2>
         <p className="text-sm text-muted-foreground">
           Capability packs the agent can use. They are switched on and off per agent, in the

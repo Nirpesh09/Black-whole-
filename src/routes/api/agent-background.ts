@@ -411,7 +411,7 @@ function mapStreamEvent(
             ["build_website", "write_file", "apply_patch"].includes(evt.toolName ?? ""))
           return `→ Writing ${files.length} files…`;
         if (evt.toolName === "diagnose") return "→ Tracing the issue…";
-        if (evt.toolName === "remember") return "→ Saving your preference…";
+        if (evt.toolName === "remember") return "→ Suggesting a preference…";
         if (evt.toolName === "recall_memory") return "→ Reading saved context…";
         if (evt.toolName === "use_skills") return "→ Loading skills…";
         if (evt.toolName === "verify_preview") return "→ Checking the preview…";
@@ -721,6 +721,8 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
   let sawSummary = false;
   /** build-chat's own-model branch served this round's answer. */
   let ownModelServed = false;
+  // Direct memory commands end in a receipt without inference, tools or a build summary.
+  let memoryReplied = false;
   /** Shape of the latest data-summary: files changed + commands run. */
   let summaryFiles = 0;
   let summaryCommands = 0;
@@ -1261,6 +1263,7 @@ The previous attempt failed because every AI provider was temporarily out of cap
           // stream end is a finished run — never nudge it to "continue".
           if (evt?.type === "tool-input-available" && evt.toolName === "ask_clarification")
             waitingForUser = true;
+          if (evt?.type === "data-memory-reply") memoryReplied = true;
           if (evt?.type === "data-own-model") {
             ownModelServed = true;
           }
@@ -1390,7 +1393,7 @@ The previous attempt failed because every AI provider was temporarily out of cap
                   observe(id, null);
                   // Keep nested file operations and failures. The enclosing
                   // tool already supplies the top-level completion line.
-                  if (planning || step.parent || step.status === "error") {
+                  if (planning || step.parent || step.status === "error" || step.id === "agent-memory" || step.id === "memory-method") {
                     const result = label.replace(/^Reading /, "Read ").replace(/^Writing /, "Wrote ");
                     pushLine(step.status === "error" ? "⚠ " + label : "✓ " + result, true);
                   }
@@ -1602,7 +1605,7 @@ The previous attempt failed for a temporary reason (the AI service was busy or t
       runError=pageIssue+" Open Code to inspect saved work. Retry the missing pages.";
     }
     const terminal =
-      canFinish() || ownModelServed || runError || streamDropped
+      canFinish() || ownModelServed || memoryReplied || runError || streamDropped
         ? true
         : // A stream that ended cleanly but with no summary and no error means
           // the agent stopped mid-task — nudge it to finish (Lovable/Replit
@@ -1668,7 +1671,7 @@ The previous attempt failed for a temporary reason (the AI service was busy or t
   if (!signal.aborted && current?.status === "running" && current.progress?.drainId === drainId) {
     if (
       canFinish() ||
-      ownModelServed ||
+      ownModelServed || memoryReplied ||
       // A dropped stream after the work is done also finishes: the last
       // known state already proves the build complete, so the run must
       // not sit "paused" and resume into another research loop.
@@ -1698,7 +1701,8 @@ The previous attempt failed for a temporary reason (the AI service was busy or t
         }))
     ) {
       pushLine("✓ Run complete");
-      await settleRunCredits(runId);
+      if (memoryReplied) await refundRunCredits(runId);
+      else await settleRunCredits(runId);
       // The class price paid for starting the run; the meter pays for the work
       // it actually did. Fire-and-forget, idempotent per run, silent in chat.
       // The effort level and the thinking tokens the run spent ride along:
@@ -1706,7 +1710,7 @@ The previous attempt failed for a temporary reason (the AI service was busy or t
       // (a Max one-liner can never cost more than 15 in total, a Max big
       // task never more than 115), and the cap is on the total — so the
       // class price already paid at creation is subtracted first.
-      void meterRunUsage({
+      if (!memoryReplied) void meterRunUsage({
         runId,
         userId: runUserId,
         prompt: (() => {

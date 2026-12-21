@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
@@ -52,6 +52,7 @@ function MemoryRoute() {
   const { agentId } = useAgentContext();
   return (
     <div className="space-y-5">
+      <Link to="/agent/learned" className="inline-flex rounded-xl border border-border px-4 py-3 text-sm font-medium hover:bg-muted">Manage agent memory and suggestions →</Link>
       <AiInstructions />
       <SavedFacts agentId={agentId} />
       <DailySessions agentId={agentId} />

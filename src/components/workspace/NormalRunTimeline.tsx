@@ -1,3 +1,4 @@
+import { WorkSignature } from "./WorkSignature";
 import { Fragment, useEffect, useId, useMemo, useRef, useState } from "react";
 import {
   Check,
@@ -53,7 +54,7 @@ function motionKind(row: Row) {
   if (/^(writing|editing|wrote|changed|created) /.test(name)) return "write";
   if (/^read(ing)? /.test(name)) return "read";
   if (/^retry|^continuing|^↻/.test(name) || row.detail.startsWith("↻")) return "retry";
-  if (/skill|remember|recall memory|teach|saving your preference|saved context/.test(name))
+  if (/skill|memory|memories|remember|recall|learn about user|reflect on run|teach|working preferences|saved context/.test(name))
     return "skill";
   if (/debug|diagnos|trac(e|ing)|references|search code|codebase/.test(name)) return "trace";
   if (/verif|check|test|audit|security scan/.test(name)) return "verify";
@@ -572,7 +573,7 @@ function currentTitle(row: Row | undefined, kind: keyof typeof marks, active: Ro
   if (row.tool === "run_checks") return "Running checks";
   if (row.tool === "verify_preview") return "Checking the preview";
   if (row.tool === "use_skills") return "Loading skills";
-  if (row.tool === "remember") return "Saving your preference";
+  if (row.tool === "remember" || row.tool === "learn_about_user") return "Suggesting a preference";
   if (row.tool === "recall_memory") return "Reading saved context";
   if (row.tool === "propose_plan") return "Planning the work";
   if (row.tool === "find_references") return "Tracing references";
@@ -926,6 +927,16 @@ export function NormalRunTimeline({
       />
     );
   };
+  const operation = signal
+    ? motionKind({ id: "live", kind: "step", label: headline, detail: "", preview: "", status: "running" })
+    : directThinking ? "think" : directText ? "write" : kind;
+  const signature = live && moving ? (
+    <WorkSignature
+      kind={/memory|memories|recall|remember|saved context/i.test(headline) ? "memory" : operation}
+      eventId={signal ? headline : current?.id ?? phase?.id ?? operation}
+      concurrency={Math.max(active.length, current?.paths?.length ?? 0, Number(headline.match(/^Writing (\d+) files/)?.[1] ?? 1))}
+    />
+  ) : null;
   if (live && !detailed) {
     const history = compact.filter(
       (row) => row !== current && !row.label.startsWith("Agent started"),
@@ -959,6 +970,7 @@ export function NormalRunTimeline({
         {written.size > 0 && <p className="ink-count">{count(written.size, "file")} written</p>}
         <header>
           <div className="ink-current">
+            {signature}
             <strong role="status" aria-atomic="true">
               <span key={headline} className={moving ? "ink-pulse ink-sweep" : "ink-waiting"}>
                 <StepLabel text={headline} />
@@ -985,7 +997,7 @@ export function NormalRunTimeline({
   const SummaryIcon = marks[kind];
   const title = (
     <>
-      <SummaryIcon size={16} aria-hidden="true" />
+      {signature ?? <SummaryIcon size={16} aria-hidden="true" />}
       <strong>
         <StepLabel text={headline} />
       </strong>

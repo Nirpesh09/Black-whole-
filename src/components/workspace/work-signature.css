@@ -1,0 +1,89 @@
+/* Decoration follows a live status. No animation clock drives run state. */
+.bw-work {
+  --work-color: #18ab97;
+  display: inline-grid;
+  flex: 0 0 auto;
+  inline-size: 38px;
+  block-size: 38px;
+  place-items: center;
+  contain: layout;
+}
+.bw-work:is([data-motion="read"], [data-motion="search"], [data-motion="image"]) {
+  --work-color: #4296ed;
+}
+.bw-work:is([data-motion="skill"], [data-motion="memory"], [data-motion="plan"]) {
+  --work-color: #9781f4;
+}
+.bw-work:is([data-motion="verify"], [data-motion="trace"]) {
+  --work-color: #21b87c;
+}
+.bw-work:is([data-motion="retry"], [data-motion="command"]) {
+  --work-color: #db9734;
+}
+.bw-work:is([data-motion="files"], [data-motion="write"], [data-motion="deploy"]) {
+  --work-color: #20b9cf;
+}
+.ink-current .bw-work svg,
+.bw-work svg {
+  color: var(--work-color);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .bw-work svg {
+    animation: bw-work-arrive 240ms cubic-bezier(0.2, 0.7, 0.3, 1) both;
+  }
+  .bw-work-flow {
+    stroke-dasharray: 36 64;
+    animation: bw-work-travel 2s linear infinite;
+    filter: drop-shadow(0 0 2px color-mix(in srgb, currentColor 46%, transparent));
+  }
+  .bw-work:is([data-motion="write"], [data-motion="files"], [data-motion="command"]) .bw-work-flow {
+    animation-name: bw-work-ink;
+    animation-timing-function: ease-in-out;
+    stroke-dasharray: 100;
+  }
+  .bw-work:is([data-motion="read"], [data-motion="search"], [data-motion="image"]) g:last-of-type {
+    animation: bw-work-scan 1.9s ease-in-out infinite alternate;
+  }
+  .bw-work-core {
+    transform-origin: center;
+    animation: bw-work-breathe 1.8s ease-in-out infinite alternate;
+  }
+}
+@keyframes bw-work-arrive {
+  from {
+    opacity: 0.3;
+    transform: scale(0.82);
+  }
+}
+@keyframes bw-work-travel {
+  to {
+    stroke-dashoffset: -100;
+  }
+}
+@keyframes bw-work-ink {
+  0%,
+  100% {
+    stroke-dashoffset: 100;
+  }
+  45%,
+  60% {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes bw-work-scan {
+  from {
+    transform: translateX(-9px);
+  }
+  to {
+    transform: translateX(9px);
+  }
+}
+@keyframes bw-work-breathe {
+  from {
+    opacity: 0.6;
+    transform: scale(0.75);
+  }
+  to {
+    transform: scale(1.2);
+  }
+}
