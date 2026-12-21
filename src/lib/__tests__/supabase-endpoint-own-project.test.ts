@@ -207,10 +207,7 @@ describe("service-role key", () => {
     fetchMock.mockImplementation(
       async (_url: unknown, init: RequestInit) =>
         new Response(null, {
-          status:
-            new Headers(init.headers).get("apikey") === "own-service"
-              ? 200
-              : 401,
+          status: new Headers(init.headers).get("apikey") === "own-service" ? 200 : 401,
         }),
     );
     const { resolveServiceKey } = await load();
@@ -293,9 +290,7 @@ describe("service-role key", () => {
   it("probes only BW_ candidates when the own project is configured", async () => {
     setLegacyEnv();
     setOwnEnv();
-    fetchMock.mockImplementation(
-      async () => new Response("no", { status: 401 }),
-    );
+    fetchMock.mockImplementation(async () => new Response("no", { status: 401 }));
     const { resolveServiceKey } = await load();
     await expect(resolveServiceKey(OWN_URL)).resolves.toBe("own-service");
     for (const call of fetchMock.mock.calls) {
