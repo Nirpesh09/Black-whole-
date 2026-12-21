@@ -39,8 +39,7 @@ function paragraphs(s: string): string {
     .join("");
 }
 
-const LOGO_URL =
-  "https://blackwhole.online/brand-email.png";
+const LOGO_URL = "https://blackwhole.online/brand-email.png";
 
 function banners(urls: string[]): string {
   if (!urls.length) return "";

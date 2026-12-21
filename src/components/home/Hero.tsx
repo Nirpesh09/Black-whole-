@@ -289,7 +289,13 @@ export function Hero() {
       <div className="bwh-inner">
         <header className="bwh-nav">
           <Link to="/" className="bwh-logo" aria-label="Black Whole home">
-            <img src="/brand-wordmark-dark.svg" className="bwh-brand-wordmark" alt="Black Whole" width={124} height={29} />
+            <img
+              src="/brand-wordmark-dark.svg"
+              className="bwh-brand-wordmark"
+              alt="Black Whole"
+              width={124}
+              height={29}
+            />
           </Link>
           <nav className="bwh-pill" aria-label="Site">
             <Link to="/" className="on" aria-label="Home" title="Home" aria-current="page">
