@@ -53,7 +53,8 @@ async function keyWorks(url: string, key: string): Promise<boolean> {
  * same three sources the client does, in the same order.
  */
 function legacyEnvPair(): { url: string; key: string } {
-  const url = process.env["SUPABASE_URL"] || import.meta.env.VITE_SUPABASE_URL || "";
+  const url =
+    process.env["SUPABASE_URL"] || import.meta.env.VITE_SUPABASE_URL || "";
   const key =
     process.env["SUPABASE_PUBLISHABLE_KEY"] ||
     process.env["SUPABASE_ANON_KEY"] ||
@@ -79,7 +80,10 @@ function ownPair(): { url: string; key: string } | null {
   if (!url) return null;
   return {
     url,
-    key: process.env["BW_SUPABASE_PUBLISHABLE_KEY"] || process.env["BW_SUPABASE_ANON_KEY"] || "",
+    key:
+      process.env["BW_SUPABASE_PUBLISHABLE_KEY"] ||
+      process.env["BW_SUPABASE_ANON_KEY"] ||
+      "",
   };
 }
 
@@ -89,7 +93,11 @@ function ownPair(): { url: string; key: string } | null {
  * Direct process.env.SUPABASE_* reads bypass the own-project rule — do not
  * add new ones.
  */
-export function configuredSupabasePair(): { url: string; key: string; own: boolean } {
+export function configuredSupabasePair(): {
+  url: string;
+  key: string;
+  own: boolean;
+} {
   const own = ownPair();
   if (own) return { ...own, own: true };
   return { ...legacyEnvPair(), own: false };
@@ -110,7 +118,8 @@ export function resolveSupabaseEndpointSync(): { url: string; key: string } {
   // Own project: never hand out a cached fallback project.
   if (own) return own;
   const { url: envUrl, key: envKey } = envPair();
-  if (cached && Date.now() - cached.at < TTL_MS) return { url: cached.url, key: cached.key };
+  if (cached && Date.now() - cached.at < TTL_MS)
+    return { url: cached.url, key: cached.key };
   return { url: envUrl, key: envKey };
 }
 
@@ -134,7 +143,12 @@ export async function resolveSupabaseEndpoint(): Promise<{
   if (own) {
     const { url, key } = own;
     if (!key) return { url, key, verified: false };
-    if (cached && cached.url === url && cached.key === key && Date.now() - cached.at < TTL_MS) {
+    if (
+      cached &&
+      cached.url === url &&
+      cached.key === key &&
+      Date.now() - cached.at < TTL_MS
+    ) {
       return { url, key, verified: cached.verified };
     }
     const verified = await keyWorks(url, key);
@@ -146,7 +160,12 @@ export async function resolveSupabaseEndpoint(): Promise<{
 
   if (!url || !key) return { url, key, verified: false };
 
-  if (cached && cached.url === url && cached.key === key && Date.now() - cached.at < TTL_MS) {
+  if (
+    cached &&
+    cached.url === url &&
+    cached.key === key &&
+    Date.now() - cached.at < TTL_MS
+  ) {
     return { url: cached.url, key: cached.key, verified: cached.verified };
   }
 
@@ -181,23 +200,31 @@ export async function resolveSupabaseEndpoint(): Promise<{
 // hit when it tried to create a user.
 //
 // With BW_SUPABASE_URL set, only BW_ service keys are candidates
-// (BW_SUPABASE_SERVICE_ROLE_KEY, then the legacy BW_SERVICE_ROLE_KEY alias):
+// (dedicated BW_SUPABASE_SECRET_KEY, then existing service-role aliases):
 // the Lovable-injected key belongs to the managed project and must never be
 // paired with the own project's URL.
 // ---------------------------------------------------------------------------
 
-type ResolvedService = { url: string; key: string; at: number; verified: boolean };
+type ResolvedService = {
+  url: string;
+  key: string;
+  at: number;
+  verified: boolean;
+};
 let cachedService: ResolvedService | null = null;
 
 async function serviceKeyWorks(url: string, key: string): Promise<boolean> {
   try {
-    const res = await fetch(`${url.replace(/\/$/, "")}/rest/v1/profiles?select=id&limit=1`, {
-      method: "HEAD",
-      headers: key.startsWith("sb_secret_")
-        ? { apikey: key }
-        : { apikey: key, authorization: `Bearer ${key}` },
-      signal: AbortSignal.timeout(6000),
-    });
+    const res = await fetch(
+      `${url.replace(/\/$/, "")}/rest/v1/profiles?select=id&limit=1`,
+      {
+        method: "HEAD",
+        headers: key.startsWith("sb_secret_")
+          ? { apikey: key }
+          : { apikey: key, authorization: `Bearer ${key}` },
+        signal: AbortSignal.timeout(6000),
+      },
+    );
     return res.ok;
   } catch {
     return false;
@@ -208,12 +235,22 @@ function serviceKeyCandidates(): string[] {
   const own = ownPair();
   if (own && !own.url) return [];
   const names = own
-    ? ["BW_SUPABASE_SERVICE_ROLE_KEY", "BW_SERVICE_ROLE_KEY"]
+    ? [
+        "BW_SUPABASE_SECRET_KEY",
+        "BW_SUPABASE_SERVICE_ROLE_KEY",
+        "BW_SERVICE_ROLE_KEY",
+      ]
     : ["SUPABASE_SERVICE_ROLE_KEY", "BW_SERVICE_ROLE_KEY"];
   return [
     ...new Set(
       names
-        .map((n) => process.env[n]?.trim())
+        .map((n) => {
+          const key = process.env[n]?.trim();
+          // This separate migration slot accepts only modern server-only keys.
+          if (n === "BW_SUPABASE_SECRET_KEY" && !key?.startsWith("sb_secret_"))
+            return undefined;
+          return key;
+        })
         .filter((k): k is string => !!k && !k.startsWith("sb_publishable_")),
     ),
   ];
