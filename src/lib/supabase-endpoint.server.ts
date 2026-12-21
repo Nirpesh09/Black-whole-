@@ -186,13 +186,16 @@ export async function resolveSupabaseEndpoint(): Promise<{
 // paired with the own project's URL.
 // ---------------------------------------------------------------------------
 
-type ResolvedService = { url: string; key: string; at: number };
+type ResolvedService = { url: string; key: string; at: number; verified: boolean };
 let cachedService: ResolvedService | null = null;
 
 async function serviceKeyWorks(url: string, key: string): Promise<boolean> {
   try {
     const res = await fetch(`${url.replace(/\/$/, "")}/rest/v1/profiles?select=id&limit=1`, {
-      headers: { apikey: key, authorization: `Bearer ${key}` },
+      method: "HEAD",
+      headers: key.startsWith("sb_secret_")
+        ? { apikey: key }
+        : { apikey: key, authorization: `Bearer ${key}` },
       signal: AbortSignal.timeout(6000),
     });
     return res.ok;
@@ -207,7 +210,13 @@ function serviceKeyCandidates(): string[] {
   const names = own
     ? ["BW_SUPABASE_SERVICE_ROLE_KEY", "BW_SERVICE_ROLE_KEY"]
     : ["SUPABASE_SERVICE_ROLE_KEY", "BW_SERVICE_ROLE_KEY"];
-  return names.map((n) => process.env[n]).filter((k): k is string => !!k);
+  return [
+    ...new Set(
+      names
+        .map((n) => process.env[n]?.trim())
+        .filter((k): k is string => !!k && !k.startsWith("sb_publishable_")),
+    ),
+  ];
 }
 
 /**
@@ -220,23 +229,39 @@ export function configuredServiceRoleKey(): string {
 
 /** The service-role key that actually belongs to `url`. */
 export async function resolveServiceKey(url: string): Promise<string> {
+  const own = ownPair();
+  if (own && own.url !== url) return "";
   const candidates = serviceKeyCandidates();
   if (candidates.length === 0) return "";
-  if (cachedService && cachedService.url === url && Date.now() - cachedService.at < TTL_MS) {
+  if (
+    cachedService &&
+    cachedService.url === url &&
+    candidates.includes(cachedService.key) &&
+    Date.now() - cachedService.at < (cachedService.verified ? TTL_MS : 30_000)
+  ) {
     return cachedService.key;
   }
   for (const key of candidates) {
     if (await serviceKeyWorks(url, key)) {
-      cachedService = { url, key, at: Date.now() };
+      cachedService = { url, key, at: Date.now(), verified: true };
       return key;
     }
   }
+  // Keep existing failure semantics, but avoid hammering the database on every
+  // request where all configured keys are rejected. Never switch projects.
+  cachedService = { url, key: candidates[0], at: Date.now(), verified: false };
   return candidates[0];
 }
 
 /** Cached service key for callers that cannot await (the admin Proxy). */
 export function resolveServiceKeySync(url: string): string {
-  if (cachedService && cachedService.url === url && Date.now() - cachedService.at < TTL_MS) {
+  if (
+    cachedService &&
+    cachedService.verified &&
+    cachedService.url === url &&
+    serviceKeyCandidates().includes(cachedService.key) &&
+    Date.now() - cachedService.at < TTL_MS
+  ) {
     return cachedService.key;
   }
   // Own project: BW_ keys only. Legacy: managed key first, BW_ alias second.

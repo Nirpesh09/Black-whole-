@@ -208,12 +208,49 @@ describe("service-role key", () => {
     expect(configuredServiceRoleKey()).toBe("managed-service");
   });
 
+  it("uses a verified opaque alias without a Bearer header and never tries the managed key", async () => {
+    setLegacyEnv();
+    setOwnEnv();
+    process.env.BW_SUPABASE_SERVICE_ROLE_KEY = "sb_secret_stale";
+    process.env.BW_SERVICE_ROLE_KEY = "sb_secret_active";
+    fetchMock.mockImplementation(async (url: unknown, init: RequestInit) => {
+      const headers = new Headers(init.headers);
+      expect(String(url)).toContain(OWN_URL);
+      expect(init.method).toBe("HEAD");
+      expect(headers.has("authorization")).toBe(false);
+      return new Response(null, {
+        status: headers.get("apikey") === "sb_secret_active" ? 200 : 401,
+      });
+    });
+    const { resolveServiceKey, resolveServiceKeySync } = await load();
+    await expect(resolveServiceKey(OWN_URL)).resolves.toBe("sb_secret_active");
+    expect(resolveServiceKeySync(OWN_URL)).toBe("sb_secret_active");
+    await expect(resolveServiceKey(OWN_URL)).resolves.toBe("sb_secret_active");
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not probe an old client URL after an owned project cutover", async () => {
+    setLegacyEnv();
+    setOwnEnv();
+    const { resolveServiceKey } = await load();
+    await expect(resolveServiceKey(MANAGED_URL)).resolves.toBe("");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("does not treat a browser publishable key as an admin credential", async () => {
+    setLegacyEnv();
+    setOwnEnv();
+    process.env.BW_SUPABASE_SERVICE_ROLE_KEY = "sb_publishable_wrong";
+    const { configuredServiceRoleKey, resolveServiceKey } = await load();
+    expect(configuredServiceRoleKey()).toBe("");
+    await expect(resolveServiceKey(OWN_URL)).resolves.toBe("");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it("probes only BW_ candidates when the own project is configured", async () => {
     setLegacyEnv();
     setOwnEnv();
-    fetchMock.mockImplementation(
-      async () => new Response("no", { status: 401 }),
-    );
+    fetchMock.mockImplementation(async () => new Response("no", { status: 401 }));
     const { resolveServiceKey } = await load();
     await expect(resolveServiceKey(OWN_URL)).resolves.toBe("own-service");
     for (const call of fetchMock.mock.calls) {
