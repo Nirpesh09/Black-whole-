@@ -200,6 +200,15 @@ describe("service-role key", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
+  it("reprobes when the dedicated key is added after caching the legacy credential", async () => {
+    setOwnEnv();
+    const { resolveServiceKey } = await load();
+    await expect(resolveServiceKey(OWN_URL)).resolves.toBe("own-service");
+    process.env.BW_SUPABASE_SECRET_KEY = "sb_secret_new";
+    await expect(resolveServiceKey(OWN_URL)).resolves.toBe("sb_secret_new");
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
   it("uses the existing own-project service key when the modern key is rejected", async () => {
     setLegacyEnv();
     setOwnEnv();

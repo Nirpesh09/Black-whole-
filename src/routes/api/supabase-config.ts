@@ -31,7 +31,7 @@ export const Route = createFileRoute("/api/supabase-config")({
 
         // Verified pair: if the configured URL rejects the key (the drift that
         // broke sign-in), hand the browser the project the key really belongs to.
-        const { resolveSupabaseEndpoint, resolveServiceKey } =
+        const { resolveSupabaseEndpoint, resolveServiceKey, configuredServiceRoleKey } =
           await import("@/lib/supabase-endpoint.server");
         const { url, key, verified } = await resolveSupabaseEndpoint();
 
@@ -47,8 +47,7 @@ export const Route = createFileRoute("/api/supabase-config")({
         let modernAdminKey: boolean | undefined;
         if (new URL(request.url).searchParams.get("probe") === "admin") {
           try {
-            const { supabaseAdmin } =
-              await import("@/integrations/supabase/client.server");
+            const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
             const { error } = await supabaseAdmin
               .from("profiles")
               .select("id", { head: true, count: "exact" })
@@ -56,10 +55,8 @@ export const Route = createFileRoute("/api/supabase-config")({
             admin = !error;
             // Expose only the key classification, never its value. This lets
             // operators distinguish a verified migrated key from legacy fallback.
-            modernAdminKey =
-              admin && (await resolveServiceKey(url)).startsWith("sb_secret_");
-            if (error)
-              console.error("[Supabase] admin probe failed:", error.message);
+            modernAdminKey = admin && (await resolveServiceKey(url)).startsWith("sb_secret_");
+            if (error) console.error("[Supabase] admin probe failed:", error.message);
           } catch (err) {
             admin = false;
             modernAdminKey = false;
@@ -75,7 +72,13 @@ export const Route = createFileRoute("/api/supabase-config")({
           url,
           key,
           verified,
-          ...(admin === undefined ? {} : { admin, modernAdminKey }),
+          ...(admin === undefined
+            ? {}
+            : {
+                admin,
+                modernAdminKey,
+                modernAdminConfigured: configuredServiceRoleKey().startsWith("sb_secret_"),
+              }),
         });
       },
     },

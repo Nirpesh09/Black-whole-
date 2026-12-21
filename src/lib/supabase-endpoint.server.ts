@@ -53,8 +53,7 @@ async function keyWorks(url: string, key: string): Promise<boolean> {
  * same three sources the client does, in the same order.
  */
 function legacyEnvPair(): { url: string; key: string } {
-  const url =
-    process.env["SUPABASE_URL"] || import.meta.env.VITE_SUPABASE_URL || "";
+  const url = process.env["SUPABASE_URL"] || import.meta.env.VITE_SUPABASE_URL || "";
   const key =
     process.env["SUPABASE_PUBLISHABLE_KEY"] ||
     process.env["SUPABASE_ANON_KEY"] ||
@@ -80,10 +79,7 @@ function ownPair(): { url: string; key: string } | null {
   if (!url) return null;
   return {
     url,
-    key:
-      process.env["BW_SUPABASE_PUBLISHABLE_KEY"] ||
-      process.env["BW_SUPABASE_ANON_KEY"] ||
-      "",
+    key: process.env["BW_SUPABASE_PUBLISHABLE_KEY"] || process.env["BW_SUPABASE_ANON_KEY"] || "",
   };
 }
 
@@ -118,8 +114,7 @@ export function resolveSupabaseEndpointSync(): { url: string; key: string } {
   // Own project: never hand out a cached fallback project.
   if (own) return own;
   const { url: envUrl, key: envKey } = envPair();
-  if (cached && Date.now() - cached.at < TTL_MS)
-    return { url: cached.url, key: cached.key };
+  if (cached && Date.now() - cached.at < TTL_MS) return { url: cached.url, key: cached.key };
   return { url: envUrl, key: envKey };
 }
 
@@ -143,12 +138,7 @@ export async function resolveSupabaseEndpoint(): Promise<{
   if (own) {
     const { url, key } = own;
     if (!key) return { url, key, verified: false };
-    if (
-      cached &&
-      cached.url === url &&
-      cached.key === key &&
-      Date.now() - cached.at < TTL_MS
-    ) {
+    if (cached && cached.url === url && cached.key === key && Date.now() - cached.at < TTL_MS) {
       return { url, key, verified: cached.verified };
     }
     const verified = await keyWorks(url, key);
@@ -160,12 +150,7 @@ export async function resolveSupabaseEndpoint(): Promise<{
 
   if (!url || !key) return { url, key, verified: false };
 
-  if (
-    cached &&
-    cached.url === url &&
-    cached.key === key &&
-    Date.now() - cached.at < TTL_MS
-  ) {
+  if (cached && cached.url === url && cached.key === key && Date.now() - cached.at < TTL_MS) {
     return { url: cached.url, key: cached.key, verified: cached.verified };
   }
 
@@ -210,21 +195,23 @@ type ResolvedService = {
   key: string;
   at: number;
   verified: boolean;
+  candidates: string[];
 };
 let cachedService: ResolvedService | null = null;
 
+function sameServiceCandidates(cached: string[], current: string[]): boolean {
+  return cached.length === current.length && cached.every((key, index) => key === current[index]);
+}
+
 async function serviceKeyWorks(url: string, key: string): Promise<boolean> {
   try {
-    const res = await fetch(
-      `${url.replace(/\/$/, "")}/rest/v1/profiles?select=id&limit=1`,
-      {
-        method: "HEAD",
-        headers: key.startsWith("sb_secret_")
-          ? { apikey: key }
-          : { apikey: key, authorization: `Bearer ${key}` },
-        signal: AbortSignal.timeout(6000),
-      },
-    );
+    const res = await fetch(`${url.replace(/\/$/, "")}/rest/v1/profiles?select=id&limit=1`, {
+      method: "HEAD",
+      headers: key.startsWith("sb_secret_")
+        ? { apikey: key }
+        : { apikey: key, authorization: `Bearer ${key}` },
+      signal: AbortSignal.timeout(6000),
+    });
     return res.ok;
   } catch {
     return false;
@@ -235,11 +222,7 @@ function serviceKeyCandidates(): string[] {
   const own = ownPair();
   if (own && !own.url) return [];
   const names = own
-    ? [
-        "BW_SUPABASE_SECRET_KEY",
-        "BW_SUPABASE_SERVICE_ROLE_KEY",
-        "BW_SERVICE_ROLE_KEY",
-      ]
+    ? ["BW_SUPABASE_SECRET_KEY", "BW_SUPABASE_SERVICE_ROLE_KEY", "BW_SERVICE_ROLE_KEY"]
     : ["SUPABASE_SERVICE_ROLE_KEY", "BW_SERVICE_ROLE_KEY"];
   return [
     ...new Set(
@@ -247,8 +230,7 @@ function serviceKeyCandidates(): string[] {
         .map((n) => {
           const key = process.env[n]?.trim();
           // This separate migration slot accepts only modern server-only keys.
-          if (n === "BW_SUPABASE_SECRET_KEY" && !key?.startsWith("sb_secret_"))
-            return undefined;
+          if (n === "BW_SUPABASE_SECRET_KEY" && !key?.startsWith("sb_secret_")) return undefined;
           return key;
         })
         .filter((k): k is string => !!k && !k.startsWith("sb_publishable_")),
@@ -273,20 +255,20 @@ export async function resolveServiceKey(url: string): Promise<string> {
   if (
     cachedService &&
     cachedService.url === url &&
-    candidates.includes(cachedService.key) &&
+    sameServiceCandidates(cachedService.candidates, candidates) &&
     Date.now() - cachedService.at < (cachedService.verified ? TTL_MS : 30_000)
   ) {
     return cachedService.key;
   }
   for (const key of candidates) {
     if (await serviceKeyWorks(url, key)) {
-      cachedService = { url, key, at: Date.now(), verified: true };
+      cachedService = { url, key, at: Date.now(), verified: true, candidates };
       return key;
     }
   }
   // Keep existing failure semantics, but avoid hammering the database on every
   // request where all configured keys are rejected. Never switch projects.
-  cachedService = { url, key: candidates[0], at: Date.now(), verified: false };
+  cachedService = { url, key: candidates[0], at: Date.now(), verified: false, candidates };
   return candidates[0];
 }
 
@@ -296,7 +278,7 @@ export function resolveServiceKeySync(url: string): string {
     cachedService &&
     cachedService.verified &&
     cachedService.url === url &&
-    serviceKeyCandidates().includes(cachedService.key) &&
+    sameServiceCandidates(cachedService.candidates, serviceKeyCandidates()) &&
     Date.now() - cachedService.at < TTL_MS
   ) {
     return cachedService.key;
