@@ -18,7 +18,7 @@ import { beginGoogleLogin } from "@/lib/google-login.functions";
 import { assessBotRiskFn } from "@/lib/bot-gate.functions";
 import { startBotTelemetry, type BotTelemetryCollector } from "@/lib/bot-telemetry";
 import { validatePasswordPolicy } from "@/lib/password-policy";
-import { WarpLogo } from "@/components/WarpLogo";
+import { WarpWordmark } from "@/components/WarpLogo";
 import { WEBSITE_COUNT, WEBSITE_TEMPLATES } from "@/lib/website-templates/catalog";
 
 // --- Google Identity Services (ID-token sign-in) ---------------------------
@@ -889,7 +889,7 @@ export function GlassAuth({ redirectTo = "/dashboard" }: { redirectTo?: string }
         <Modal />
 
         <div className={cn( "fixed top-4 left-4 z-20 flex items-center gap-2", "md:left-1/2 md:-translate-x-1/2" )}>
-            <WarpLogo size={30} animated={false} />
+            <WarpWordmark size={36} />
         </div>
 
         <div className={cn("flex w-full min-h-screen items-center justify-center bg-card", "relative overflow-hidden")}>

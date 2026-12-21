@@ -78,7 +78,7 @@ const CSS = `
 .bwh-inner{position:relative;z-index:2;max-width:1120px;margin:0 auto;padding:28px 24px 56px;display:flex;flex-direction:column;align-items:center;text-align:center}
 .bwh-nav{width:100%;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
 .bwh-logo{display:flex;align-items:center;gap:10px;color:#121212;text-decoration:none;font-size:20px;font-weight:500;letter-spacing:-.04em;line-height:1}
-.bwh-logo .tile{width:28px;height:28px;display:block;border-radius:8px;box-shadow:0 1px 2px rgba(10,20,30,.12)}
+.bwh-logo .bwh-brand-wordmark{width:124px;height:auto;display:block}
 .bwh-pill{display:flex;gap:5px;background:#fff;border-radius:13px;padding:4px;box-shadow:0 1px 2px rgba(20,30,40,.06)}
 .bwh-pill a{width:46px;height:48px;border-radius:10px;display:grid;place-items:center;color:#151515;transition:background .2s;text-decoration:none}
 .bwh-pill a:hover{background:#f3f3ef}
@@ -289,21 +289,7 @@ export function Hero() {
       <div className="bwh-inner">
         <header className="bwh-nav">
           <Link to="/" className="bwh-logo" aria-label="Black Whole home">
-            <svg className="tile" viewBox="0 0 24 24" aria-hidden="true">
-              <rect width="24" height="24" rx="6.5" fill="#0b0b0f" />
-              <ellipse
-                cx="12"
-                cy="12"
-                rx="9"
-                ry="3.4"
-                transform="rotate(-20 12 12)"
-                fill="none"
-                stroke="#fafafa"
-                strokeWidth="1.8"
-              />
-              <circle cx="12" cy="12" r="4.2" fill="#0b0b0f" stroke="#fafafa" strokeWidth=".6" />
-            </svg>
-            <span>Black Whole</span>
+            <img src="/brand-wordmark-dark.svg" className="bwh-brand-wordmark" alt="Black Whole" width={124} height={29} />
           </Link>
           <nav className="bwh-pill" aria-label="Site">
             <Link to="/" className="on" aria-label="Home" title="Home" aria-current="page">
@@ -344,9 +330,7 @@ export function Hero() {
 
         <a className="bwh-studio" href="#watch-build" aria-label="Edit the two-page café example">
           <div className="bwh-studio-head">
-            <span className="dot" aria-hidden="true">
-              B
-            </span>
+            <img src="/brand-icon.svg" className="dot" alt="" width={28} height={28} />
             <div>
               <b>Black Whole studio</b>
               <small>Editable example · Coffee shop</small>
