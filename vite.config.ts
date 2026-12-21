@@ -86,13 +86,10 @@ if (CONFIG_PROJECT_ID && urlProjectId && urlProjectId !== CONFIG_PROJECT_ID) {
 }
 
 export default defineConfig({
-  // Lovable hosts this app on its Cloudflare-based pipeline, and Nitro v3's
-  // preset is named "cloudflare-module" (the bare "cloudflare" name errors
-  // with "Nitro entry is missing"). Note: inside the Lovable build sandbox
-  // this preset is forced to cloudflare-module anyway; this explicit value
-  // matters for local/offline builds so they mirror what Lovable deploys.
+  // Vercel needs its server functions and routes in .vercel/output.
+  // Lovable and local builds keep the Cloudflare module layout.
   nitro: {
-    preset: "cloudflare-module",
+    preset: process.env.VERCEL === "1" ? "vercel" : "cloudflare-module",
     // `public/_headers` is a Cloudflare Pages / Netlify convention that Vercel never
     // reads, so the security headers documented in DOCS.md §14 were inert. Nitro emits
     // them for real on every preset. `/p/**` gets a looser CSP because a `srcDoc`
