@@ -9,7 +9,10 @@ export class ProviderCheckpoint {
   private unsafe = false;
 
   observe(chunk: { type: string; toolCallId?: string; delta?: string }): void {
-    if ((chunk.type === "tool-input-start" || chunk.type === "tool-input-available") && chunk.toolCallId) {
+    if (
+      (chunk.type === "tool-input-start" || chunk.type === "tool-input-available") &&
+      chunk.toolCallId
+    ) {
       this.seen.add(chunk.toolCallId);
     }
     if (chunk.type === "finish-step") this.partial = "";
@@ -39,12 +42,16 @@ export class ProviderCheckpoint {
           calls.add(part.toolCallId);
         }
         if (part.type === "tool-result") results.add(part.toolCallId);
-        if (part.type === "tool-approval-request" || part.type === "tool-approval-response") this.unsafe = true;
+        if (part.type === "tool-approval-request" || part.type === "tool-approval-response")
+          this.unsafe = true;
         const portable = { ...part };
         if ("providerOptions" in portable) delete portable.providerOptions;
         return [portable];
       });
-      if (parts.length) messages.push({ role: message.role, content: parts } as AssistantModelMessage | ToolModelMessage);
+      if (parts.length)
+        messages.push({ role: message.role, content: parts } as
+          | AssistantModelMessage
+          | ToolModelMessage);
     }
     if ([...calls].some((id) => !results.has(id)) || [...results].some((id) => !calls.has(id))) {
       this.unsafe = true;
@@ -64,7 +71,8 @@ export class ProviderCheckpoint {
       ...(this.partial ? [{ role: "assistant" as const, content: this.partial }] : []),
       {
         role: "user",
-        content: "Continue the original request from the completed work above. Preserve the existing context and tool results; do not repeat completed actions. Finish only the remaining work.",
+        content:
+          "Continue the original request from the completed work above. Preserve the existing context and tool results; do not repeat completed actions. Finish only the remaining work.",
       },
     ];
   }

@@ -1,5 +1,8 @@
 import { POOL_DEFS, isPoolModelId, providerCoolingDown } from "./ai-router.server";
-import { isGatewayLastResortConfigured, providerSupportsStructuredOutputs } from "./ai-gateway.server";
+import {
+  isGatewayLastResortConfigured,
+  providerSupportsStructuredOutputs,
+} from "./ai-gateway.server";
 import type { ProviderCandidateInput } from "./best-provider.server";
 export function sharedProviderCandidates(ids: readonly string[]): ProviderCandidateInput[] {
   const gateway = isGatewayLastResortConfigured();
@@ -37,7 +40,10 @@ export async function notifyAutoProviderOutage(ids: readonly string[]): Promise<
     const key = "ai_auto_provider_outage:" + day;
     const { data, error } = await agentRunsDb()
       .from("durable_settings")
-      .upsert({ key, value: JSON.stringify({ detectedAt: Date.now() }) }, { onConflict: "key", ignoreDuplicates: true })
+      .upsert(
+        { key, value: JSON.stringify({ detectedAt: Date.now() }) },
+        { onConflict: "key", ignoreDuplicates: true },
+      )
       .select("key")
       .maybeSingle();
     if (error || !data) return;

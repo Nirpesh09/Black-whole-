@@ -1451,6 +1451,7 @@ async function superagentChat(
               writer.write({ type: "text-end", id });
             };
             let sentStart = false;
+            let hasVisibleText = false;
             let completedTools = false;
             for (let ci = 0; ci < candidates.length; ci++) {
               if (job && request.signal.aborted) throw request.signal.reason;
@@ -1539,7 +1540,10 @@ async function superagentChat(
                     checkpoint.observe(chunk);
                     const type = (chunk as { type?: string }).type;
                     if (type === "tool-input-available") toolCalls += 1;
-                    if (type === "text-delta" || type === "text") sawText = true;
+                    if (type === "text-delta" || type === "text") {
+                      sawText = true;
+                      hasVisibleText = true;
+                    }
                     if (type === "error") {
                       streamError = new Error(
                         (chunk as { errorText?: string }).errorText ?? "provider stream error",
@@ -1694,6 +1698,10 @@ async function superagentChat(
                 if (fablePicked && isFableModelId(candidate)) {
                   const text = await fableFailureAnswer(e);
                   writeFailureAnswer(text);
+                  return;
+                }
+                if (hasVisibleText) {
+                  writeFailureAnswer("\n\nThis reply was interrupted and may be incomplete. Please retry when you're ready.");
                   return;
                 }
                 throw e;
