@@ -111,3 +111,10 @@
 - [ ] Add an end-to-end custom-domain workflow for published user projects (via Cloudflare for SaaS)
 - [ ] Restore public creator profiles and SuperAgent page saving; resolve both Project Monitoring findings
 - [ ] Repair current preview checks and verify the main workflows
+
+## Customer payments (2026-12-21)
+- [x] Read existing products and create matching payment catalog, with monthly Pro/Premium renewal
+- [ ] Connect checkout choices: existing UPI and new card checkout, without duplicate subscriptions
+- [ ] Keep cancelled access to month end; immediate prorated upgrades and next-renewal downgrades
+- [ ] Add verified, idempotent fulfillment in the owner's Supabase (requires applying the supplied SQL there)
+- [ ] Verify checkout, cancellation, plan changes, credit grants and environment separation

@@ -164,6 +164,7 @@ import { Route as ApiWarRoomRoleRouteImport } from './routes/api/war-room/role'
 import { Route as ApiWarRoomStateRouteImport } from './routes/api/war-room/state'
 import { Route as AuthenticatedAgentGamesIndexRouteImport } from './routes/_authenticated/agent_.games.index'
 import { Route as AuthenticatedWorkspaceProjectIdSettingsRouteImport } from './routes/_authenticated/workspace.$projectId_.settings'
+import { Route as ApiPublicPaymentsWebhookRouteImport } from './routes/api/public/payments/webhook'
 import { Route as ApiPublicVercelCallbackRouteImport } from './routes/api/public/vercel/callback'
 import { Route as LovableEmailAuthPreviewRouteImport } from './routes/lovable/email/auth/preview'
 import { Route as LovableEmailAuthWebhookRouteImport } from './routes/lovable/email/auth/webhook'
@@ -963,6 +964,12 @@ const AuthenticatedWorkspaceProjectIdSettingsRoute =
     path: '/workspace/$projectId/settings',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const ApiPublicPaymentsWebhookRoute =
+  ApiPublicPaymentsWebhookRouteImport.update({
+    id: '/api/public/payments/webhook',
+    path: '/api/public/payments/webhook',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicVercelCallbackRoute = ApiPublicVercelCallbackRouteImport.update({
   id: '/api/public/vercel/callback',
   path: '/api/public/vercel/callback',
@@ -1151,6 +1158,7 @@ export interface FileRoutesByFullPath {
   '/api/war-room/state': typeof ApiWarRoomStateRoute
   '/agent/': typeof AuthenticatedAgentIndexRoute
   '/workspace/$projectId/settings': typeof AuthenticatedWorkspaceProjectIdSettingsRoute
+  '/api/public/payments/webhook': typeof ApiPublicPaymentsWebhookRoute
   '/api/public/vercel/callback': typeof ApiPublicVercelCallbackRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
@@ -1311,6 +1319,7 @@ export interface FileRoutesByTo {
   '/api/war-room/state': typeof ApiWarRoomStateRoute
   '/agent': typeof AuthenticatedAgentIndexRoute
   '/workspace/$projectId/settings': typeof AuthenticatedWorkspaceProjectIdSettingsRoute
+  '/api/public/payments/webhook': typeof ApiPublicPaymentsWebhookRoute
   '/api/public/vercel/callback': typeof ApiPublicVercelCallbackRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
@@ -1475,6 +1484,7 @@ export interface FileRoutesById {
   '/api/war-room/state': typeof ApiWarRoomStateRoute
   '/_authenticated/agent/': typeof AuthenticatedAgentIndexRoute
   '/_authenticated/workspace/$projectId_/settings': typeof AuthenticatedWorkspaceProjectIdSettingsRoute
+  '/api/public/payments/webhook': typeof ApiPublicPaymentsWebhookRoute
   '/api/public/vercel/callback': typeof ApiPublicVercelCallbackRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
@@ -1639,6 +1649,7 @@ export interface FileRouteTypes {
     | '/api/war-room/state'
     | '/agent/'
     | '/workspace/$projectId/settings'
+    | '/api/public/payments/webhook'
     | '/api/public/vercel/callback'
     | '/lovable/email/auth/preview'
     | '/lovable/email/auth/webhook'
@@ -1799,6 +1810,7 @@ export interface FileRouteTypes {
     | '/api/war-room/state'
     | '/agent'
     | '/workspace/$projectId/settings'
+    | '/api/public/payments/webhook'
     | '/api/public/vercel/callback'
     | '/lovable/email/auth/preview'
     | '/lovable/email/auth/webhook'
@@ -1962,6 +1974,7 @@ export interface FileRouteTypes {
     | '/api/war-room/state'
     | '/_authenticated/agent/'
     | '/_authenticated/workspace/$projectId_/settings'
+    | '/api/public/payments/webhook'
     | '/api/public/vercel/callback'
     | '/lovable/email/auth/preview'
     | '/lovable/email/auth/webhook'
@@ -2066,6 +2079,7 @@ export interface RootRouteChildren {
   ApiWarRoomMessagesRoute: typeof ApiWarRoomMessagesRoute
   ApiWarRoomRoleRoute: typeof ApiWarRoomRoleRoute
   ApiWarRoomStateRoute: typeof ApiWarRoomStateRoute
+  ApiPublicPaymentsWebhookRoute: typeof ApiPublicPaymentsWebhookRoute
   ApiPublicVercelCallbackRoute: typeof ApiPublicVercelCallbackRoute
   LovableEmailAuthPreviewRoute: typeof LovableEmailAuthPreviewRoute
   LovableEmailAuthWebhookRoute: typeof LovableEmailAuthWebhookRoute
@@ -3160,6 +3174,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedWorkspaceProjectIdSettingsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/api/public/payments/webhook': {
+      id: '/api/public/payments/webhook'
+      path: '/api/public/payments/webhook'
+      fullPath: '/api/public/payments/webhook'
+      preLoaderRoute: typeof ApiPublicPaymentsWebhookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/vercel/callback': {
       id: '/api/public/vercel/callback'
       path: '/api/public/vercel/callback'
@@ -3462,6 +3483,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiWarRoomMessagesRoute: ApiWarRoomMessagesRoute,
   ApiWarRoomRoleRoute: ApiWarRoomRoleRoute,
   ApiWarRoomStateRoute: ApiWarRoomStateRoute,
+  ApiPublicPaymentsWebhookRoute: ApiPublicPaymentsWebhookRoute,
   ApiPublicVercelCallbackRoute: ApiPublicVercelCallbackRoute,
   LovableEmailAuthPreviewRoute: LovableEmailAuthPreviewRoute,
   LovableEmailAuthWebhookRoute: LovableEmailAuthWebhookRoute,
