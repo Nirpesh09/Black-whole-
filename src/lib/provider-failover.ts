@@ -50,8 +50,7 @@ export class ProviderCheckpoint {
       });
       if (parts.length)
         messages.push({ role: message.role, content: parts } as
-          | AssistantModelMessage
-          | ToolModelMessage);
+          AssistantModelMessage | ToolModelMessage);
     }
     if ([...calls].some((id) => !results.has(id)) || [...results].some((id) => !calls.has(id))) {
       this.unsafe = true;
