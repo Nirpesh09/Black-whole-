@@ -1,10 +1,11 @@
+import { billingRpc as rpc } from "./admin-rpc.server";
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import {builderPlan} from "./builder-access";
 // Build credits — the TS side of the bw_*_credits RPCs (migration
 // 20261021200000_build_credits.sql). One money system for agent runs:
 // reserve at creation, settle on success, refund on failure. BYOK runs and
 // the platform owner are never charged (the owner is handled inside the
 // reserve RPC; BYOK runs never call it).
-import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { PLAN_BUILD_ALLOTMENTS } from "@/lib/plans";
 import type { RouteClass } from "@/lib/ai-router.server";
 
@@ -26,10 +27,7 @@ export const CLASS_LEDGER_REASONS: Record<RouteClass, string> = {
 
 // The bw_* functions arrive with migration 20261021200000 and are not in
 // the generated Supabase types yet, so RPC calls go through this alias.
-const rpc = supabaseAdmin.rpc.bind(supabaseAdmin) as unknown as (
-  fn: string,
-  args: Record<string, unknown>,
-) => Promise<{ data: unknown; error: { message: string } | null }>;
+
 
 
 

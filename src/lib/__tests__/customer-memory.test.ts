@@ -1,4 +1,5 @@
 // @vitest-environment node
+import "../ws-polyfill";
 import { describe, expect, it } from "vitest";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
