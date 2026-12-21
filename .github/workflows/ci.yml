@@ -16,6 +16,18 @@ env:
   NEXT_TELEMETRY_DISABLED: "1"
 
 jobs:
+  dotenv-secret-guard:
+    name: Privileged dotenv secret guard
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 scripts/check-env-secrets-test.py
+      - run: python3 scripts/check-env-secrets.py
+
   typecheck:
     name: TypeScript
     runs-on: ubuntu-latest
