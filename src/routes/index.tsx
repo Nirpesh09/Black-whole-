@@ -4,8 +4,8 @@ import { BuiltWithStrip, Hero } from "@/components/home/Hero";
 import { LiveStudio } from "@/components/home/LiveStudio";
 import { CafeBuilder } from "@/components/home/CafeBuilder";
 import { useAuth } from "@/hooks/use-auth";
-import { isAppHost } from "@/lib/app-host";
 import { readSessionHost } from "@/lib/session-host";
+import { isAppHost } from "@/lib/app-host";
 import { diagCarryValue } from "@/lib/diag-flag";
 
 const SITE_URL = "https://blackwhole.online";
@@ -77,12 +77,33 @@ const FAQS = [
 ];
 
 const STEPS = [
-  { n: "01", t: "Describe it", d: "Tell the agent what you want in plain words. It asks only what it truly needs." },
-  { n: "02", t: "Watch it build", d: "Review the changed files and check the preview on a phone and a desktop." },
-  { n: "03", t: "Publish", d: "Choose when to publish. Then open the public address and test your main links again." },
+  {
+    n: "01",
+    t: "Describe it",
+    d: "Tell the agent what you want in plain words. It asks only what it truly needs.",
+  },
+  {
+    n: "02",
+    t: "Watch it build",
+    d: "Review the changed files and check the preview on a phone and a desktop.",
+  },
+  {
+    n: "03",
+    t: "Publish",
+    d: "Choose when to publish. Then open the public address and test your main links again.",
+  },
 ];
 
-const MARQUEE = ["Websites", "Web apps", "3D games", "Superagent", "GitHub sync", "Custom domains", "Live preview", "Version history"];
+const MARQUEE = [
+  "Websites",
+  "Web apps",
+  "3D games",
+  "Superagent",
+  "GitHub sync",
+  "Custom domains",
+  "Live preview",
+  "Version history",
+];
 
 const CSS = `
 .bwx{--ink:#141414;--soft:#6b6b6b;--line:#ececec;--olive-d:#627e4a;--claude:#d97757;background:#fdfdfd;color:var(--ink);font-family:Inter,system-ui,sans-serif;letter-spacing:-.01em;-webkit-font-smoothing:antialiased}
@@ -121,6 +142,24 @@ const CSS = `
 @media(prefers-reduced-motion:reduce){.bwx .mq div{animation:none}.bwx .rv{opacity:1;transform:none;filter:none;transition:none}}
 `;
 
+// The server always renders the marketing page for crawlers and signed-out
+// visitors. The existing pre-paint hint hides it only for suspected returning
+// sessions. Once real auth confirms a user, keep the splash up until navigation
+// unmounts this page, even if the hint's safety timer has expired.
+const RETURNING_SPLASH_CSS = `
+#bw-returning-splash{display:none;position:fixed;inset:0;z-index:110;min-height:100dvh}
+html[data-bw-restoring="1"] #bw-returning-splash,#bw-returning-splash[data-session-confirmed="1"]{display:flex}
+html[data-bw-restoring="1"] #main-content,#bw-returning-splash[data-session-confirmed="1"]+#main-content{display:none}
+#bw-returning-splash .bw-returning-mark{display:block;width:84px;height:84px;border-radius:18px;filter:drop-shadow(0 0 14px rgba(122,151,201,.32))}
+@media(prefers-reduced-motion:no-preference){
+  #bw-returning-splash .bw-returning-mark{animation:bw-workspace-breathe 2.8s ease-in-out infinite}
+}
+@keyframes bw-workspace-breathe{
+  0%,100%{transform:scale(.96);filter:drop-shadow(0 0 10px rgba(122,151,201,.28))}
+  50%{transform:scale(1.055);filter:drop-shadow(0 0 25px rgba(145,174,225,.56))}
+}
+`;
+
 function HomePage() {
   const navigate = useNavigate();
   const { user, loading, unavailable } = useAuth();
@@ -131,8 +170,13 @@ function HomePage() {
     if (loading || leaving.current || window.location.pathname !== "/") return;
     const diag = diagCarryValue(window.location.search);
     const other = readSessionHost();
-    if (!unavailable && !user && other && other !== location.hostname &&
-        !new URLSearchParams(location.search).has("bw_resume")) {
+    if (
+      !unavailable &&
+      !user &&
+      other &&
+      other !== location.hostname &&
+      !new URLSearchParams(location.search).has("bw_resume")
+    ) {
       leaving.current = true;
       // Reopen the origin that owns the session. Never forward arbitrary URL data.
       window.location.replace(`https://${other}/?bw_resume=1${diag ? "&diag=1" : ""}`);
@@ -151,7 +195,10 @@ function HomePage() {
     if (typeof IntersectionObserver === "undefined") return;
     const els = root.current?.querySelectorAll(".rv") ?? [];
     const io = new IntersectionObserver(
-      (entries) => entries.forEach((e) => e.isIntersecting && (e.target.classList.add("in"), io.unobserve(e.target))),
+      (entries) =>
+        entries.forEach(
+          (e) => e.isIntersecting && (e.target.classList.add("in"), io.unobserve(e.target)),
+        ),
       { threshold: 0.15 },
     );
     els.forEach((el) => io.observe(el));
@@ -159,79 +206,112 @@ function HomePage() {
   }, []);
 
   return (
-    <main id="main-content" data-bw-entry="">
-      {/* The hero is a real, full-bleed, interactive section now. It used to
+    <>
+      <style>{RETURNING_SPLASH_CSS}</style>
+      <div
+        id="bw-returning-splash"
+        data-session-confirmed={user ? "1" : undefined}
+        role="status"
+        className="items-center justify-center bg-background text-foreground"
+      >
+        <img
+          className="bw-returning-mark"
+          src="/brand-icon.svg"
+          width={84}
+          height={84}
+          alt=""
+          aria-hidden="true"
+          draggable={false}
+        />
+        <span className="sr-only">Restoring your workspace…</span>
+      </div>
+      <main id="main-content" data-bw-entry="">
+        {/* The hero is a real, full-bleed, interactive section now. It used to
           be a fixed 1440px design scaled down with `zoom` and injected as raw
           HTML, so on a phone it shrank into a picture and its icon pill was
           dead. The real studio below it is untouched. */}
-      <Hero />
-      <BuiltWithStrip />
-      <CafeBuilder />
-      <LiveStudio />
-      <div ref={root} className="bwx">
-        <style>{CSS}</style>
-        <div className="mq" aria-hidden="true">
-          <div>
-            {[...MARQUEE, ...MARQUEE].map((w, i) => (
-              <span key={i} className="serif">{w}</span>
-            ))}
+        <Hero />
+        <BuiltWithStrip />
+        <CafeBuilder />
+        <LiveStudio />
+        <div ref={root} className="bwx">
+          <style>{CSS}</style>
+          <div className="mq" aria-hidden="true">
+            <div>
+              {[...MARQUEE, ...MARQUEE].map((w, i) => (
+                <span key={i} className="serif">
+                  {w}
+                </span>
+              ))}
+            </div>
           </div>
+
+          <section className="wrap" style={{ padding: "120px 24px" }}>
+            <p className="eyebrow rv">How Black Whole works</p>
+            <h2 className="serif rv" style={{ marginTop: 16 }}>
+              From one sentence
+              <br />
+              to a live website.
+            </h2>
+            <div className="steps">
+              {STEPS.map((s, i) => (
+                <div key={s.n} className="step rv" style={{ animationDelay: `${i * 120}ms` }}>
+                  <b>{s.n}</b>
+                  <h3 className="serif">{s.t}</h3>
+                  <p>{s.d}</p>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          <section className="wrap" style={{ paddingBottom: 120 }}>
+            <p className="eyebrow rv">Questions</p>
+            <h2 className="serif rv" style={{ margin: "16px 0 32px" }}>
+              Asked often.
+            </h2>
+            <div className="rv">
+              {FAQS.map((f) => (
+                <details key={f.q}>
+                  <summary className="serif">
+                    {f.q}
+                    <i aria-hidden="true">+</i>
+                  </summary>
+                  <p>{f.a}</p>
+                </details>
+              ))}
+            </div>
+          </section>
+
+          <section className="final rv">
+            <h2 className="serif">Build together, live.</h2>
+            <p style={{ margin: "18px auto 36px", maxWidth: 460, color: "#3c3c3c" }}>
+              Start free. Describe what you want and watch Black Whole build it.
+            </p>
+            <Link to="/auth" className="btn">
+              Start building
+            </Link>
+          </section>
+
+          <footer>
+            <span>© {new Date().getFullYear()} Black Whole · support@blackwhole.online</span>
+            <nav aria-label="Resources" style={{ display: "flex", gap: 24, flexWrap: "wrap" }}>
+              <Link to="/pricing">Pricing</Link>
+              <Link to="/features">Features</Link>
+              <Link to="/how-it-works">How it works</Link>
+              <Link to="/use-cases">Use cases</Link>
+              <Link to="/faq">FAQ</Link>
+              <Link to="/examples">Worked examples</Link>
+              <Link to="/guides">Guides</Link>
+              <Link to="/docs">Docs</Link>
+              <Link to="/blog">Blog</Link>
+              <Link to="/about">About</Link>
+              <Link to="/contact">Contact</Link>
+              <Link to="/privacy">Privacy</Link>
+              <Link to="/terms">Terms</Link>
+            </nav>
+          </footer>
         </div>
-
-        <section className="wrap" style={{ padding: "120px 24px" }}>
-          <p className="eyebrow rv">How Black Whole works</p>
-          <h2 className="serif rv" style={{ marginTop: 16 }}>From one sentence<br />to a live website.</h2>
-          <div className="steps">
-            {STEPS.map((s, i) => (
-              <div key={s.n} className="step rv" style={{ animationDelay: `${i * 120}ms` }}>
-                <b>{s.n}</b>
-                <h3 className="serif">{s.t}</h3>
-                <p>{s.d}</p>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        <section className="wrap" style={{ paddingBottom: 120 }}>
-          <p className="eyebrow rv">Questions</p>
-          <h2 className="serif rv" style={{ margin: "16px 0 32px" }}>Asked often.</h2>
-          <div className="rv">
-            {FAQS.map((f) => (
-              <details key={f.q}>
-                <summary className="serif">{f.q}<i aria-hidden="true">+</i></summary>
-                <p>{f.a}</p>
-              </details>
-            ))}
-          </div>
-        </section>
-
-        <section className="final rv">
-          <h2 className="serif">Build together, live.</h2>
-          <p style={{ margin: "18px auto 36px", maxWidth: 460, color: "#3c3c3c" }}>
-            Start free. Describe what you want and watch Black Whole build it.
-          </p>
-          <Link to="/auth" className="btn">Start building</Link>
-        </section>
-
-        <footer>
-          <span>© {new Date().getFullYear()} Black Whole · support@blackwhole.online</span>
-          <nav aria-label="Resources" style={{ display: "flex", gap: 24, flexWrap: "wrap" }}>
-            <Link to="/pricing">Pricing</Link>
-            <Link to="/features">Features</Link>
-            <Link to="/how-it-works">How it works</Link>
-            <Link to="/use-cases">Use cases</Link>
-            <Link to="/faq">FAQ</Link>
-            <Link to="/examples">Worked examples</Link>
-            <Link to="/guides">Guides</Link>
-            <Link to="/docs">Docs</Link>
-            <Link to="/blog">Blog</Link>
-            <Link to="/about">About</Link>
-            <Link to="/contact">Contact</Link>
-            <Link to="/privacy">Privacy</Link>
-            <Link to="/terms">Terms</Link>
-          </nav>
-        </footer>
-      </div>
-    </main>
+      </main>
+    </>
   );
 }

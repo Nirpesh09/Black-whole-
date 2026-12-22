@@ -5434,7 +5434,8 @@ html[data-bw-restoring] [data-bw-entry] {
   visibility: hidden;
 }
 
-html[data-bw-restoring] body::after {
+/* The homepage renders its own branded splash. Reserve the spinner for auth. */
+html[data-bw-restoring] body:not(:has(#bw-returning-splash))::after {
   content: "";
   position: fixed;
   top: calc(50% - 12px);
