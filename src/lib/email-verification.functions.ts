@@ -150,11 +150,16 @@ export const verifyEmailSecure = createServerFn({ method: "POST" })
     // Guess limits are kept per network address + email, never on the code
     // row itself, so a stranger's wrong guesses cannot lock the owner out.
     {
-      const { data: hits } = await supabaseAdmin.rpc("bw_rate_limit_hit", {
+      const { data: hits, error: counterError } = await supabaseAdmin.rpc("bw_rate_limit_hit", {
         p_key: `ev-guess:${ip ?? "unknown"}:${data.email}`,
         p_window_ms: 15 * 60_000,
       });
       if (typeof hits === "number" && hits > 6) return { ok: false, error: TOO_MANY };
+      if (counterError || typeof hits !== "number") {
+        const { checkRateLimit } = await import("./rate-limit");
+        const fallback=checkRateLimit(getRequest(),{scope:"verify-email",limit:6,windowMs:15*60_000});
+        if(!fallback.ok) return {ok:false,error:TOO_MANY};
+      }
     }
 
     // Any of the few newest live codes is accepted (a public resend keeps
@@ -185,11 +190,17 @@ export const verifyEmailSecure = createServerFn({ method: "POST" })
       if (!match) {
         return { ok: false, error: "That code didn't match. Check your email and try again." };
       }
-      await supabaseAdmin
+      // Only the request that consumes the live code may establish a session.
+      const { data: claimed, error: claimError } = await supabaseAdmin
         .from("email_verifications")
         .update({ consumed_at: new Date().toISOString() })
         .eq("email", data.email)
-        .is("consumed_at", null);
+        .is("consumed_at", null)
+        .gt("expires_at", new Date().toISOString())
+        .select("id");
+      if (claimError || !claimed?.some(entry=>entry.id===match.id)) {
+        return { ok: false, error: "This code is no longer available. Request a new code." };
+      }
       await markVerifiedAndWelcome(match.user_id, data.email);
       // The code proved the mailbox: hand the browser a session now instead
       // of sending the user back to sign in again by hand.

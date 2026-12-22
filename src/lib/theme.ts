@@ -19,16 +19,23 @@ export function getBwTheme(): BwTheme {
   }
 }
 
+// Route changes and theme listeners only render the selected value.
+// Broadcasting from the event handler would synchronously invoke it again.
+export function renderBwTheme(theme: BwTheme): void {
+  if (typeof document === "undefined") return;
+  const root = document.documentElement;
+  root.dataset.bwTheme = theme;
+  root.classList.toggle("dark", theme === "black");
+  root.style.colorScheme = theme === "black" ? "dark" : "light";
+}
+
 export function applyBwTheme(theme: BwTheme): void {
+  if (typeof window === "undefined") return;
+  renderBwTheme(theme);
   try {
-    if (typeof window === "undefined" || typeof document === "undefined") return;
     window.localStorage.setItem(BW_THEME_KEY, theme);
-    const root = document.documentElement;
-    root.dataset.bwTheme = theme;
-    root.classList.toggle("dark", theme === "black");
-    root.style.colorScheme = theme === "black" ? "dark" : "light";
-    window.dispatchEvent(new CustomEvent(BW_THEME_EVENT, { detail: theme }));
   } catch {
-    // Theme is cosmetic; never throw (SSR / restricted storage).
+    // Restricted storage still permits an in-page theme change.
   }
+  window.dispatchEvent(new CustomEvent(BW_THEME_EVENT, { detail: theme }));
 }

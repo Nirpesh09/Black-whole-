@@ -1,9 +1,10 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { BuiltWithStrip, Hero } from "@/components/home/Hero";
 import { LiveStudio } from "@/components/home/LiveStudio";
 import { CafeBuilder } from "@/components/home/CafeBuilder";
 import { useAuth } from "@/hooks/use-auth";
+import { FirstVisitFilm } from "@/components/brand/Multiverse";
 import { isAppHost } from "@/lib/app-host";
 import { diagCarryValue } from "@/lib/diag-flag";
 
@@ -144,11 +145,11 @@ const CSS = `
 // The server always renders the marketing page for crawlers and signed-out
 // visitors. The existing pre-paint hint hides it only for suspected returning
 // sessions. Once real auth confirms a user, keep the splash up until navigation
-// unmounts this page, even if the hint's safety timer has expired.
+// commits the destination. A timeout offers recovery without revealing Home.
 const RETURNING_SPLASH_CSS = `
-#bw-returning-splash{display:none;position:fixed;inset:0;z-index:110;min-height:100dvh}
+#bw-returning-splash{display:none;flex-direction:column;gap:24px;position:fixed;inset:0;z-index:110;min-height:100dvh}
 html[data-bw-returning="1"] #bw-returning-splash,#bw-returning-splash[data-session-confirmed="1"]{display:flex}
-html[data-bw-returning="1"] #main-content,#bw-returning-splash[data-session-confirmed="1"]+#main-content{display:none}
+html[data-bw-returning="1"] #bw-returning-splash+#main-content,#bw-returning-splash[data-session-confirmed="1"]+#main-content{display:none}
 #bw-returning-splash .bw-returning-mark{display:block;width:84px;height:84px;border-radius:18px;filter:drop-shadow(0 0 14px rgba(122,151,201,.32))}
 @media(prefers-reduced-motion:no-preference){
   #bw-returning-splash .bw-returning-mark{animation:bw-workspace-breathe 2.8s ease-in-out infinite}
@@ -161,7 +162,7 @@ html[data-bw-returning="1"] #main-content,#bw-returning-splash[data-session-conf
 
 function HomePage() {
   const navigate = useNavigate();
-  const { user, loading } = useAuth();
+  const { user, loading, restoreFailed } = useAuth();
   const root = useRef<HTMLDivElement>(null);
 
   // The app host never shows the marketing page. Carry the query string
@@ -180,7 +181,7 @@ function HomePage() {
   // second, so the carry survives even when the query string itself was
   // already lost before this effect ran.
   useEffect(() => {
-    if (user)
+    if (user && !isAppHost())
       navigate({
         to: "/dashboard",
         replace: true,
@@ -188,17 +189,20 @@ function HomePage() {
       });
   }, [user, navigate]);
 
-  // The pre-paint hint only controls the public splash, never authentication.
-  // A signed-out or timed-out visitor gets the public page back automatically.
-  useEffect(() => {
-    if (!loading && !user) delete document.documentElement.dataset.bwReturning;
-  }, [loading, user]);
-  useEffect(
-    () => () => {
-      delete document.documentElement.dataset.bwReturning;
-    },
-    [],
-  );
+  // Re-establish the paint guard on client-side visits too. Never remove
+  // it in an effect cleanup (StrictMode and pending routes can remount us).
+  useLayoutEffect(() => {
+    const html = document.documentElement;
+    if (user || isAppHost()) html.dataset.bwReturning = "1";
+    else if (!loading && !restoreFailed) delete html.dataset.bwReturning;
+    else {
+      try {
+        if (Object.keys(localStorage).some((key) => /^sb-.*-auth-token$/.test(key))) {
+          html.dataset.bwReturning = "1";
+        }
+      } catch { /* restricted storage */ }
+    }
+  }, [loading, user, restoreFailed]);
 
   // Sections fade up as they scroll into view.
   useEffect(() => {
@@ -234,8 +238,14 @@ function HomePage() {
           draggable={false}
         />
         <span className="sr-only">Restoring your workspace…</span>
+        {restoreFailed && !user && (
+          <div className="text-center">
+            <p>Still connecting to your workspace.</p>
+            <button type="button" onClick={() => window.location.reload()} className="mt-3 rounded-xl border px-5 py-2">Try again</button>
+          </div>
+        )}
       </div>
-      <main id="main-content">
+      <main id="main-content" hidden={!!user}>
         {/* The hero is a real, full-bleed, interactive section now. It used to
           be a fixed 1440px design scaled down with `zoom` and injected as raw
           HTML, so on a phone it shrank into a picture and its icon pill was
@@ -322,6 +332,7 @@ function HomePage() {
           </footer>
         </div>
       </main>
+      {!loading && !restoreFailed && !user && !isAppHost() && <FirstVisitFilm />}
     </>
   );
 }

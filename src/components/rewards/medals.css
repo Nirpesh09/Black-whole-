@@ -1,0 +1,166 @@
+.bw-medal {
+  position: relative;
+  isolation: isolate;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  vertical-align: middle;
+}
+.bw-medal:before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--jewel) 55%, transparent),
+    transparent
+  );
+  z-index: -1;
+  scale: 1.5;
+}
+.bw-medal svg {
+  filter: drop-shadow(0 4px 4px #0004);
+}
+.bw-medal svg svg {
+  filter: none;
+}
+.medal-locked {
+  filter: saturate(0.62);
+  opacity: 0.77;
+}
+.medal-locked:before {
+  opacity: 0.35;
+}
+.medal-burst {
+  height: 215px;
+  position: relative;
+  display: grid;
+  place-items: center;
+  isolation: isolate;
+}
+.medal-burst:before,
+.medal-burst:after {
+  content: "";
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: 182px;
+  height: 182px;
+  translate: -50% -50%;
+  border-radius: 50%;
+  border: 1px solid #b5fbec57;
+  z-index: -1;
+}
+.medal-burst:after {
+  width: 216px;
+  height: 216px;
+  border: 1px dashed #cafffc35;
+}
+.medal-burst i {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  height: 8px;
+  width: 4px;
+  border-radius: 5px;
+  background: #ccfffa;
+  opacity: 0;
+  box-shadow: 0 0 10px #7cf1cd;
+}
+.medal-burst i:nth-child(3n) {
+  background: #fbb574;
+}
+.medal-burst i:nth-child(3n + 1) {
+  background: #c5baff;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .medal-live > svg {
+    animation: medal-lift 5.6s ease-in-out infinite;
+  }
+  .medal-live:before {
+    animation: medal-glow 3s ease-in-out infinite;
+  }
+  .medal-glint {
+    animation: medal-glint 4.8s ease-in-out infinite;
+  }
+  .medal-burst .bw-medal {
+    animation: medal-arrival 1.18s cubic-bezier(0.16, 0.93, 0.25, 1.1) both;
+  }
+  .medal-burst:after {
+    animation: medal-turn 24s linear infinite;
+  }
+  .medal-burst:before {
+    animation: medal-wave 1.4s ease-out 0.2s both;
+  }
+  .medal-burst i {
+    animation: medal-spark 1.3s cubic-bezier(0.12, 0.71, 0.3, 1) var(--delay) both;
+  }
+}
+@keyframes medal-lift {
+  0%,
+  100% {
+    transform: perspective(480px) rotateY(-10deg) translateY(2%);
+  }
+  50% {
+    transform: perspective(480px) rotateY(13deg) translateY(-4%);
+  }
+}
+@keyframes medal-glint {
+  0%,
+  45% {
+    transform: translateX(0) skewX(-16deg);
+  }
+  78%,
+  100% {
+    transform: translateX(220px) skewX(-16deg);
+  }
+}
+@keyframes medal-glow {
+  50% {
+    opacity: 0.62;
+    scale: 1.82;
+  }
+}
+@keyframes medal-arrival {
+  0% {
+    transform: perspective(600px) rotateY(-255deg) scale(0.15);
+    opacity: 0.1;
+  }
+  64% {
+    transform: perspective(600px) rotateY(18deg) scale(1.12);
+  }
+  100% {
+    transform: perspective(600px) rotateY(0) scale(1);
+  }
+}
+@keyframes medal-wave {
+  from {
+    scale: 0.1;
+    opacity: 0;
+  }
+  40% {
+    opacity: 0.9;
+  }
+  to {
+    scale: 1.6;
+    opacity: 0;
+  }
+}
+@keyframes medal-turn {
+  to {
+    rotate: 1turn;
+  }
+}
+@keyframes medal-spark {
+  0% {
+    opacity: 0;
+    transform: rotate(var(--angle)) translateY(-34px);
+  }
+  25% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(var(--angle)) translateY(var(--reach)) rotate(155deg) scale(0.5);
+  }
+}

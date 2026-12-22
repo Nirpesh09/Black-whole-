@@ -6,7 +6,11 @@ import { hydrateRoot, type Root } from "react-dom/client";
 import type { ComponentType } from "react";
 
 const state = vi.hoisted(() => ({
-  auth: { user: null as { id: string } | null, loading: true },
+  auth: { user: null as { id: string } | null, loading: true } as {
+    user: { id: string } | null;
+    loading: boolean;
+    restoreFailed?: boolean;
+  },
   navigate: vi.fn(),
 }));
 vi.mock("@tanstack/react-router", () => ({
@@ -87,6 +91,29 @@ describe("returning workspace entry", () => {
     });
     delete document.documentElement.dataset.bwReturning;
     expect(display("bw-returning-splash")).toBe("flex");
+    expect(display("main-content")).toBe("none");
+  });
+
+  it("does not flash the homepage when authentication times out before a late session", () => {
+    document.documentElement.dataset.bwReturning = "1";
+    const { rerender, getByText } = render(<Home />);
+    state.auth = { user: null, loading: false, restoreFailed: true };
+    rerender(<Home />);
+    expect(display("main-content")).toBe("none");
+    expect(getByText("Try again")).toBeTruthy();
+    expect(state.navigate).not.toHaveBeenCalled();
+    state.auth = { user: { id: "late" }, loading: false };
+    rerender(<Home />);
+    expect(display("main-content")).toBe("none");
+    expect(state.navigate).toHaveBeenCalledTimes(1);
+  });
+
+  it("retains the guard if a transition remounts Home before the dashboard is ready", () => {
+    state.auth = { user: { id: "known" }, loading: false };
+    const first = render(<Home />);
+    first.unmount();
+    state.auth = { user: null, loading: true };
+    render(<Home />);
     expect(display("main-content")).toBe("none");
   });
 

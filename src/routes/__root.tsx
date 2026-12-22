@@ -15,7 +15,7 @@ import { Toaster } from "sonner";
 import { PaymentCheckoutProvider } from "@/components/PaymentCheckoutProvider";
 
 import appCss from "../styles.css?url";
-import { BW_THEME_EVENT, BW_THEME_KEY, applyBwTheme, getBwTheme, type BwTheme } from "../lib/theme";
+import { BW_THEME_EVENT, BW_THEME_KEY, renderBwTheme, getBwTheme, type BwTheme } from "../lib/theme";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { installUserErrorReporter, reportCrash } from "../lib/user-error-reporter";
 import ErrorBoundary from "@/components/ErrorBoundary";
@@ -211,7 +211,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         // only ever take the events script — which hydration tolerates.
         // Theme first (pre-paint), then the consent stub, same order as
         // before; behaviour is unchanged.
-        children: `try{var v=null;try{v=localStorage.getItem('bw.theme')}catch(e){}var w=v==='white';if(location.pathname.indexOf('/agent')!==0){var d=document.documentElement;d.dataset.bwTheme=w?'white':'black';d.classList.toggle('dark',!w);d.style.colorScheme=w?'light':'dark';}}catch(e){};try{if(location.pathname==='/'&&Array.from({length:localStorage.length},function(_,i){return localStorage.key(i)}).some(function(k){return k&&k.indexOf('sb-')===0&&k.endsWith('-auth-token')})){document.documentElement.dataset.bwReturning='1';setTimeout(function(){delete document.documentElement.dataset.bwReturning},6500)}}catch(e){};window.dataLayer=window.dataLayer||[];window.gtag=window.gtag||function(){window.dataLayer.push(arguments)};window.gtag('consent','default',{ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied',analytics_storage:'denied'});`,
+        children: `try{var v=null;try{v=localStorage.getItem('bw.theme')}catch(e){}var w=v==='white';if(location.pathname.indexOf('/agent')!==0){var d=document.documentElement;d.dataset.bwTheme=w?'white':'black';d.classList.toggle('dark',!w);d.style.colorScheme=w?'light':'dark';}}catch(e){};try{if(location.pathname==='/'&&(location.hostname==='app.blackwhole.online'||Array.from({length:localStorage.length},function(_,i){return localStorage.key(i)}).some(function(k){return k&&k.indexOf('sb-')===0&&k.endsWith('-auth-token')}))){document.documentElement.dataset.bwReturning='1'}}catch(e){};window.dataLayer=window.dataLayer||[];window.gtag=window.gtag||function(){window.dataLayer.push(arguments)};window.gtag('consent','default',{ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied',analytics_storage:'denied'});`,
       },
       {
         type: "application/ld+json",
@@ -329,6 +329,11 @@ function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
 
+  const committedPath = useRouterState({select: s => s.matches.at(-1)?.pathname});
+  useEffect(() => {
+    if (committedPath && committedPath !== "/") delete document.documentElement.dataset.bwReturning;
+  }, [committedPath]);
+
   // 24/7 watcher: report real-user errors to the owner (de-duplicated server-side).
   useEffect(() => {
     installUserErrorReporter();
@@ -382,14 +387,14 @@ function RootComponent() {
   // superagent owns its own theme there (data-sa-theme); on those paths
   // any bw-theme state is removed instead.
   useEffect(() => {
-    function apply() {
+    function apply(theme = getBwTheme()) {
       if (window.location.pathname.startsWith("/agent")) {
         const root = document.documentElement;
         delete root.dataset.bwTheme;
         root.classList.remove("dark");
         return;
       }
-      applyBwTheme(getBwTheme());
+      renderBwTheme(theme);
     }
 
     apply();
@@ -399,17 +404,7 @@ function RootComponent() {
     }
     function onThemeEvent(e: Event) {
       const detail = (e as CustomEvent<BwTheme>).detail;
-      if (detail === "white" || detail === "black") {
-        if (window.location.pathname.startsWith("/agent")) {
-          const root = document.documentElement;
-          delete root.dataset.bwTheme;
-          root.classList.remove("dark");
-          return;
-        }
-        applyBwTheme(detail);
-      } else {
-        apply();
-      }
+      apply(detail === "white" || detail === "black" ? detail : getBwTheme());
     }
 
     window.addEventListener("storage", onStorage);
@@ -473,7 +468,7 @@ function RootComponent() {
       <ErrorBoundary>
         <VisitorTracker />
         <LoadingScreen />
-        <RouteLoadingOverlay />
+        {committedPath !== "/" && <RouteLoadingOverlay />}
         <ClickFX />
         <SplashOverlay />
         <SiteGate>

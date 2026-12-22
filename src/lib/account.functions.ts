@@ -67,8 +67,8 @@ export const completeOnboarding = createServerFn({ method: "POST" })
       .object({
         displayName: z.string().trim().min(2).max(60),
         age: z.number().int().min(1).max(120),
-        address: z.string().trim().min(2).max(200),
-        city: z.string().trim().min(2).max(100),
+        address: z.string().trim().min(2).max(200).optional(),
+        city: z.string().trim().min(2).max(100).optional(),
       })
       .parse(data),
   )
@@ -84,8 +84,8 @@ export const completeOnboarding = createServerFn({ method: "POST" })
           id: context.userId,
           display_name: data.displayName,
           age: data.age,
-          address: data.address,
-          city: data.city,
+          ...(data.address ? { address: data.address } : {}),
+          ...(data.city ? { city: data.city } : {}),
           onboarding_completed_at: new Date().toISOString(),
         },
         { onConflict: "id" },

@@ -43,7 +43,11 @@ export function LoadingScreen() {
 
   useEffect(() => {
     // Public pages are already readable and interactive at first paint.
-    if (isMarketingHost() || document.readyState === "complete") {
+    if (
+      window.location.pathname === "/" ||
+      isMarketingHost() ||
+      document.readyState === "complete"
+    ) {
       window.dispatchEvent(new CustomEvent("bw:boot-done"));
       return;
     }
@@ -91,9 +95,7 @@ export function LoadingScreen() {
             <GooeyLoader
               primaryColor={theme === "white" ? "#111111" : "#ffffff"}
               secondaryColor={theme === "white" ? "#71717a" : "#a1a1aa"}
-              borderColor={
-                theme === "white" ? "rgba(0,0,0,0.25)" : "rgba(255,255,255,0.25)"
-              }
+              borderColor={theme === "white" ? "rgba(0,0,0,0.25)" : "rgba(255,255,255,0.25)"}
             />
           </div>
         </motion.div>

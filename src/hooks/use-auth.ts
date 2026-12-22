@@ -9,33 +9,42 @@ const SESSION_RESTORE_TIMEOUT_MS = 6000;
 export function useAuth() {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
+  // An elapsed timer cannot establish that the visitor signed out.
+  const [restoreFailed, setRestoreFailed] = useState(false);
 
   useEffect(() => {
     let active = true;
     let unsubscribe: (() => void) | undefined;
     const timeout = setTimeout(() => {
-      if (active) setLoading(false);
+      if (active) {
+        setRestoreFailed(true);
+        setLoading(false);
+      }
     }, SESSION_RESTORE_TIMEOUT_MS);
 
-    void supabaseConfigReady.then(() => {
-      if (!active) return;
-      // INITIAL_SESSION is emitted once the selected client's persisted state
-      // is restored. Do not race it against a duplicate getSession() whose
-      // stale result could overwrite a newer SIGNED_IN or SIGNED_OUT event.
-      const { data: sub } = supabase.auth.onAuthStateChange((_event, next) => {
+    void supabaseConfigReady
+      .then(() => {
         if (!active) return;
+        // INITIAL_SESSION is emitted once the selected client's persisted state
+        // is restored. Do not race it against a duplicate getSession() whose
+        // stale result could overwrite a newer SIGNED_IN or SIGNED_OUT event.
+        const { data: sub } = supabase.auth.onAuthStateChange((_event, next) => {
+          if (!active) return;
+          clearTimeout(timeout);
+          setRestoreFailed(false);
+          setSession(next);
+          setLoading(false);
+        });
+        unsubscribe = () => sub.subscription.unsubscribe();
+      })
+      .catch((error: unknown) => {
+        if (!active) return;
+        console.error("Unable to initialize authentication:", error);
         clearTimeout(timeout);
-        setSession(next);
+        setRestoreFailed(true);
+        setSession(null);
         setLoading(false);
       });
-      unsubscribe = () => sub.subscription.unsubscribe();
-    }).catch((error: unknown) => {
-      if (!active) return;
-      console.error("Unable to initialize authentication:", error);
-      clearTimeout(timeout);
-      setSession(null);
-      setLoading(false);
-    });
     return () => {
       active = false;
       clearTimeout(timeout);
@@ -43,5 +52,5 @@ export function useAuth() {
     };
   }, []);
 
-  return { session, user: session?.user ?? null, loading };
+  return { session, user: session?.user ?? null, loading, restoreFailed };
 }

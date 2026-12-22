@@ -178,7 +178,7 @@ function ProfilePage() {
                   key={b.key}
                   className="flex flex-col items-center gap-2 rounded-2xl border border-border bg-card p-4 text-center"
                 >
-                  <BadgeMedal tier={b.tier} size={64} />
+                  <BadgeMedal badgeKey={b.key} tier={b.tier} size={64} />
                   <span className="text-sm font-semibold text-foreground">{b.name}</span>
                   <span className="text-xs text-muted-foreground">{tierLabel(b.tier)}</span>
                 </div>

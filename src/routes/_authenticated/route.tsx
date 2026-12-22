@@ -1,4 +1,4 @@
-import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
+import { createFileRoute, Outlet, redirect, useRouterState } from "@tanstack/react-router";
 import { BadgeUnlockWatcher } from "@/components/rewards/BadgeUnlockWatcher";
 import { supabase, supabaseConfigReady } from "@/integrations/supabase/client";
 import { StaffPortalGuard } from "@/components/admin/StaffPortalGuard";
@@ -29,7 +29,10 @@ let onboardingVerifiedFor: string | null = null;
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
   beforeLoad: async ({ location }) => {
-    await withTimeout(supabaseConfigReady, "Connection is taking longer than expected. Please retry.");
+    await withTimeout(
+      supabaseConfigReady,
+      "Connection is taking longer than expected. Please retry.",
+    );
     const { data, error } = await withTimeout(
       supabase.auth.getSession(),
       "Session restore is taking longer than expected. Please retry.",
@@ -68,7 +71,9 @@ export const Route = createFileRoute("/_authenticated")({
   errorComponent: ({ reset }) => (
     <div className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-background px-6 text-center text-foreground">
       <h1 className="text-xl font-semibold">We couldn't restore your account</h1>
-      <p className="text-sm text-muted-foreground">Your session may still be active. Check your connection and try again.</p>
+      <p className="text-sm text-muted-foreground">
+        Your session may still be active. Check your connection and try again.
+      </p>
       <button type="button" className="rounded-md border px-4 py-2" onClick={() => reset()}>
         Try again
       </button>
@@ -77,15 +82,19 @@ export const Route = createFileRoute("/_authenticated")({
       </button>
     </div>
   ),
-  component: () => (
+  component: SignedInLayout,
+});
+
+function SignedInLayout() {
+  const { user } = Route.useRouteContext();
+  const onboarding = useRouterState({
+    select: (state) => state.matches.at(-1)?.pathname === "/onboarding",
+  });
+  return (
     <>
       <StaffPortalGuard />
-      {/* Awards real badges (owner, verified, streaks) once per session.
-          This route only ever renders signed in, so `enabled` is always
-          true here. Without this mount syncBadges never runs and no badge
-          is ever awarded — profiles show "No badges earned yet" forever. */}
-      <BadgeUnlockWatcher enabled />
+      <BadgeUnlockWatcher key={user.id} userId={user.id} enabled={!onboarding} />
       <Outlet />
     </>
-  ),
-});
+  );
+}

@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { DocTitle, Lead, H2, P, UL, Table, Note } from "@/components/docs/doc-ui";
+import { DocsFilm } from "@/components/brand/Multiverse";
 import pipelineImage from "@/assets/docs-prompt-pipeline.jpg";
 import workflowImage from "@/assets/docs-live-workflow.jpg";
 import publishImage from "@/assets/docs-publish-flow.jpg";
@@ -34,18 +35,7 @@ export const Route = createFileRoute("/docs/")({
 function DocsOverview() {
   return (
     <article>
-      <figure className="mb-8 overflow-hidden rounded-2xl border border-border bg-black">
-        <video
-          src="/blackwhole-docs-intro.mp4"
-          className="aspect-[21/9] w-full object-cover"
-          autoPlay
-          muted
-          loop
-          playsInline
-          preload="metadata"
-          aria-label="Black Whole logo animation"
-        />
-      </figure>
+      <DocsFilm />
       <DocTitle kicker="Documentation">How Black Whole works</DocTitle>
       <Lead>
         Black Whole turns a plain-language description into a working website. You write what you want,

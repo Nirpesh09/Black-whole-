@@ -1,83 +1,79 @@
-import { useEffect, useState } from "react";
-import { useServerFn } from "@tanstack/react-start";
-import { motion, AnimatePresence } from "framer-motion";
+import { useEffect, useState, type CSSProperties } from "react";
+import { useBadgeCollection } from "@/hooks/use-badge-collection";
+import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { syncBadges, type BadgeRow } from "@/lib/rewards.functions";
+import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import type { BadgeRow } from "@/lib/rewards.functions";
 import { BadgeMedal, tierLabel } from "./BadgeMedal";
 
-/**
- * Checks the caller's real milestones once per mount and plays the unlock
- * animation for anything newly awarded. Nothing is faked: the server only
- * returns badges it actually inserted.
- */
-export function BadgeUnlockWatcher({ enabled }: { enabled: boolean }) {
-  const sync = useServerFn(syncBadges);
-  const [queue, setQueue] = useState<BadgeRow[]>([]);
-
-  useEffect(() => {
-    if (!enabled) return;
-    let cancelled = false;
-    sync()
-      .then((res) => {
-        if (!cancelled && res.awarded.length) setQueue(res.awarded as BadgeRow[]);
-      })
-      .catch(() => {
-        /* silent — badges must never block the app */
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [enabled, sync]);
-
-  const current = queue[0];
-
+export function BadgeReveal({ badge }: { badge: BadgeRow }) {
   return (
-    <AnimatePresence>
-      {current && (
-        <motion.div
-          key={current.id}
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          onClick={() => setQueue((q) => q.slice(1))}
-          className="fixed inset-0 z-[90] grid place-items-center bg-foreground/40 p-6 backdrop-blur-sm"
-        >
-          <motion.div
-            initial={{ scale: 0.7, y: 24, opacity: 0 }}
-            animate={{ scale: 1, y: 0, opacity: 1 }}
-            transition={{ type: "spring", stiffness: 260, damping: 20 }}
-            className="w-full max-w-sm rounded-3xl border border-border bg-background p-8 text-center shadow-2xl"
+    <div className="medal-burst" aria-hidden="true">
+      {Array.from({ length: 32 }, (_, i) => (
+        <i
+          key={i}
+          style={
+            {
+              "--angle": i * 11.25 + "deg",
+              "--delay": 0.16 + (i % 4) * 0.07 + "s",
+              "--reach": -(114 + (i % 5) * 15) + "px",
+            } as CSSProperties
+          }
+        />
+      ))}
+      <BadgeMedal tier={badge.tier} badgeKey={badge.key} size={162} />
+    </div>
+  );
+}
+
+export function BadgeUnlockWatcher({ userId, enabled }: { userId: string; enabled: boolean }) {
+  const client = useQueryClient();
+  const { data } = useBadgeCollection(userId, enabled);
+  const [queue, setQueue] = useState<BadgeRow[]>([]);
+  useEffect(() => {
+    if (!enabled || !data?.awarded.length) return;
+    // Consume the notification once, even if the route remounts. Leave
+    // the earned badges themselves available to the gallery.
+    client.setQueryData(["badge-state", userId], { ...data, awarded: [] });
+    setQueue((q) => [...q, ...data.awarded.filter((b) => !q.some((item) => item.id === b.id))]);
+  }, [data, client, userId, enabled]);
+  const current = queue[0];
+  if (!current || !enabled) return null;
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) setQueue([]);
+      }}
+    >
+      <DialogContent className="max-h-[92dvh] w-[min(94vw,420px)] overflow-x-hidden overflow-y-auto rounded-3xl border-white/15 bg-[#081623] px-7 pb-8 text-center text-white sm:rounded-3xl">
+        <div key={current.id} aria-live="polite">
+          <BadgeReveal badge={current} />
+          <p className="mt-3 text-xs font-semibold uppercase tracking-[.18em] text-teal-200">
+            {tierLabel(current.tier)} badge unlocked
+          </p>
+          <DialogTitle className="mt-3 text-3xl">{current.name}</DialogTitle>
+          <DialogDescription className="mt-3 text-zinc-300">
+            {current.description}
+          </DialogDescription>
+        </div>
+        <div className="mt-3 flex justify-center gap-3 text-sm">
+          <button
+            type="button"
+            className="rounded-full bg-teal-200 px-5 py-3 font-semibold text-slate-950"
+            onClick={() => setQueue((q) => q.slice(1))}
           >
-            <motion.div
-              animate={{ rotate: [0, -6, 6, 0], scale: [1, 1.08, 1] }}
-              transition={{ duration: 1.4, repeat: Infinity, repeatDelay: 0.6 }}
-              className="mx-auto mb-4 w-fit"
-            >
-              <BadgeMedal tier={current.tier} size={112} />
-            </motion.div>
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">
-              {tierLabel(current.tier)} badge unlocked
-            </p>
-            <h3 className="mt-1 text-2xl font-bold text-foreground">{current.name}</h3>
-            <p className="mt-2 text-sm text-muted-foreground">{current.description}</p>
-            <div className="mt-6 flex items-center justify-center gap-2">
-              <button
-                onClick={() => setQueue((q) => q.slice(1))}
-                className="rounded-xl bg-primary px-5 py-2 text-sm font-semibold text-primary-foreground"
-              >
-                Nice
-              </button>
-              <Link
-                to="/badges"
-                onClick={() => setQueue([])}
-                className="rounded-xl border border-border px-5 py-2 text-sm font-semibold text-foreground"
-              >
-                View badges
-              </Link>
-            </div>
-          </motion.div>
-        </motion.div>
-      )}
-    </AnimatePresence>
+            {queue.length > 1 ? "Next (" + (queue.length - 1) + ")" : "Continue"}
+          </button>
+          <Link
+            to="/badges"
+            className="rounded-full border border-white/30 px-5 py-3"
+            onClick={() => setQueue([])}
+          >
+            View badges
+          </Link>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }

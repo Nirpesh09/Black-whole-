@@ -12,7 +12,7 @@ import {
 } from "framer-motion";
 import { useEffect, useRef, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
-import { useLocation } from "@tanstack/react-router";
+import { useRouterState } from "@tanstack/react-router";
 
 const EASE_OUT: Transition = { duration: 0.7, ease: [0.21, 0.47, 0.32, 0.98] };
 
@@ -155,7 +155,9 @@ export function BeamCard({ children, className }: { children: ReactNode; classNa
 /** Page-level transition — wraps the root Outlet; keyed by pathname so every
  *  route change glides in (fade + rise), 21st.dev style. */
 export function PageTransition({ children }: { children: ReactNode }) {
-  const pathname = useLocation().pathname;
+  // Keep the outgoing page mounted while the destination guard is pending.
+  // Keying by the pending URL remounted Home with an empty auth state.
+  const pathname = useRouterState({select: s => s.matches.at(-1)?.pathname ?? "/"});
 
   // CSS-only reveal on purpose. This wrapper carries EVERY route, so it must
   // never be able to leave the app invisible: the element's own style has no

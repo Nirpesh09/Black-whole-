@@ -41,10 +41,9 @@ function GettingStarted() {
 
       <H2 id="account">1. Create your account</H2>
       <P>
-        Sign up with an email address and password, or with a Google account. After signing up you
-        are asked three short onboarding questions — what you do, what you plan to build, and how
-        you found Black Whole. The answers are used to set sensible defaults for your first build and to
-        skip questions the agent would otherwise ask you every time.
+        Sign up with email, Google or GitHub. On your first visit, enter your name and age.
+        City and street address are optional. Choose a web app, landing page or mobile app, then
+        preview a light or dark workspace. You can change the project type in the dashboard.
       </P>
       <P>
         Choose a strong password. Black Whole checks every new password against a list of passwords known

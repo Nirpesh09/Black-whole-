@@ -2,6 +2,7 @@
 -- Run once in your Supabase project: SQL Editor -> New query -> paste -> Run.
 -- Safe to run again. Adds rules only; deletes no data.
 
+BEGIN;
 CREATE SCHEMA IF NOT EXISTS private;
 GRANT USAGE ON SCHEMA private TO anon, authenticated, service_role;
 
@@ -152,9 +153,7 @@ CREATE POLICY "People read their own publish record" ON public.site_publish_log
   FOR SELECT TO authenticated
   USING (user_id = (SELECT auth.uid()));
 
--- Sites that are already live keep counting.
-INSERT INTO public.site_publish_log (project_id, user_id)
-SELECT p.id, p.user_id FROM public.projects p WHERE p.published = true
-ON CONFLICT (project_id) DO NOTHING;
-
+-- Keep existing records intact. A client-editable published flag is not
+-- independent evidence of a successful publish, even on a repeat install.
 NOTIFY pgrst, 'reload schema';
+COMMIT;

@@ -42,15 +42,19 @@ function Rewards() {
 
       <H2 id="badges">Badges</H2>
       <P>
-        The badges page tracks achievements earned from real activity in your account, not from
-        anything you can buy. Each one records a milestone you actually reached.
+        Open <Link className="underline" to="/badges">Badges</Link> in your dashboard to see
+        your collection. Select a locked badge to see the next step. Refresh after a build or
+        publish to check your progress.
       </P>
       <Table
-        head={["Badge family", "What it records"]}
+        head={["Badge", "How to unlock it"]}
         rows={[
-          ["Builds shipped", "Projects you took all the way to a published result."],
-          ["Publish streaks", "Consistency: shipping something on consecutive days."],
-          ["Founder Tier", "Overall progress across your whole history on the account."],
+          ["Calling Card","Set a username, profile photo and bio."],
+          ["Studio Trio and Tenfold", "Create 3 or 10 projects in your workspace."],
+          ["First Light and Constellation","Have 1 or 3 different published sites live at the same time."],
+          ["On a Roll and Seven Suns","Visit for 3 or 7 consecutive days. The day changes at midnight UTC."],
+          ["In Orbit","Complete your profile and have 2 sites live."],
+          ["Founder Tier", "Join the first 100 builders or create 500 projects."],
         ]}
       />
       <P>

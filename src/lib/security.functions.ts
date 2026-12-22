@@ -162,13 +162,7 @@ export const signUpSecure = createServerFn({ method: "POST" })
     } catch (err) {
       console.error("Verification code issue failed:", err);
     }
-    // Only a hard failure to even create the code (e.g. table missing)
-    // falls back to the old behaviour, so sign-up never dead-ends entirely.
-    return {
-      ok: true,
-      accessToken: result.session.access_token,
-      refreshToken: result.session.refresh_token,
-    };
+    return { ok: true, needsEmailConfirm: true };
   });
 
 
@@ -340,12 +334,13 @@ export const signInSecure = createServerFn({ method: "POST" })
 
     // The password is right, but this address was never verified with a code.
     // Email a fresh code and gate the session behind it.
-    const { data: profile } = await supabaseAdmin
+    const { data: profile, error: profileError } = await supabaseAdmin
       .from("profiles")
       .select("email_verified_at")
       .eq("id", result.user.id)
       .maybeSingle();
-    if (profile && !profile.email_verified_at) {
+    if (profileError) return { ok: false, error: "We couldn’t check your email verification. Please try again." };
+    if (!profile?.email_verified_at && result.user.app_metadata?.bw_email_verified !== true) {
       try {
         const issued = await issueEmailVerificationCode(data.email, result.user.id);
         if (!issued) {
@@ -354,6 +349,7 @@ export const signInSecure = createServerFn({ method: "POST" })
         return { ok: true, needsEmailConfirm: true };
       } catch (err) {
         console.error("Verification code issue failed:", err);
+        return { ok: true, needsEmailConfirm: true };
       }
     }
 

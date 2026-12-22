@@ -116,7 +116,7 @@ function PeoplePage() {
                     )}
                     <div className="mt-2 flex items-center gap-1">
                       {p.badges.slice(0, 5).map((b) => (
-                        <BadgeMedal key={b.key} tier={b.tier} size={22} animated={false} />
+                        <BadgeMedal badgeKey={b.key} key={b.key} tier={b.tier} size={22} animated={false} />
                       ))}
                       <span className="ml-2 inline-flex items-center gap-1 text-xs text-muted-foreground">
                         <Flame className="h-3.5 w-3.5" /> {p.activity_streak}
