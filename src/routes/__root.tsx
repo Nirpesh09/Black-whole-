@@ -12,6 +12,7 @@ import {
 import { useEffect, type ReactNode } from "react";
 
 import { Toaster } from "sonner";
+import { PaymentCheckoutProvider } from "@/components/PaymentCheckoutProvider";
 
 import appCss from "../styles.css?url";
 import { BW_THEME_EVENT, BW_THEME_KEY, applyBwTheme, getBwTheme, type BwTheme } from "../lib/theme";
@@ -478,7 +479,7 @@ function RootComponent() {
         <SiteGate>
           <PageTransition>
             {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-            <Outlet />
+            <PaymentCheckoutProvider><Outlet /></PaymentCheckoutProvider>
           </PageTransition>
         </SiteGate>
         <Toaster theme="dark" position="top-center" richColors />
