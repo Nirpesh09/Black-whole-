@@ -39,8 +39,7 @@ function paragraphs(s: string): string {
     .join("");
 }
 
-const LOGO_URL =
-  "https://base44.app/api/apps/6a6701a282ff3c2def939306/files/mp/public/6a6701a282ff3c2def939306/d5df6bdcd_bw-email-logo.png";
+const LOGO_URL = "https://blackwhole.online/brand-email.png";
 
 function banners(urls: string[]): string {
   if (!urls.length) return "";
@@ -86,7 +85,7 @@ export function emailHtml(input: {
     <tr><td align="center">
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:640px;background:#FFFFFF;border-radius:16px;overflow:hidden;border:1px solid ${HAIRLINE}">
         <tr><td style="padding:28px 32px 0 32px">
-          <img src="${LOGO_URL}" alt="Black Whole logo" width="64" height="64" style="display:block;width:64px;height:64px;margin:0 0 14px;border-radius:12px" />
+          <img src="${LOGO_URL}" alt="Black Whole logo" width="200" height="56" style="display:block;width:200px;height:56px;margin:0 0 14px;border-radius:12px" />
           <p style="margin:0 0 6px;font-size:11px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:${MUTED}">Black Whole · ${escapeHtml(tierLabel)} ${badge}</p>
           <h1 style="margin:0 0 4px 0;font-size:24px;line-height:1.25;color:${BRAND}">${escapeHtml(title)}</h1>
           <p style="margin:0;font-size:13px;color:${MUTED}">Version ${escapeHtml(version)}</p>

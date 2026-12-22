@@ -190,6 +190,7 @@ async function db() {
 
 export async function persistHealth(): Promise<void> {
   try {
+    await loadPersistedHealth();
     await (await db())
       .from("durable_settings")
       .upsert({ key: SETTINGS_KEY, value: JSON.stringify(providerHealthSnapshot()) }, {

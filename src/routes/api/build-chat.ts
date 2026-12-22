@@ -9,6 +9,8 @@ import { keepTrustedAssistantTurns } from "@/lib/trusted-history";
 // something breaks, fixes it and re-runs until it passes. Every step, command and
 // diff is streamed to the UI, and nothing is ever reported as done unless a tool
 // result confirms it.
+import { notifyAutoProviderOutage, sharedProviderCandidates } from "@/lib/shared-provider-router.server";
+import { ProviderCheckpoint } from "@/lib/provider-failover";
 import { relayAgentStream } from "@/lib/relay-agent-stream";
 import { compactAgentHistory } from "@/lib/history-compact";
 import { createFileRoute } from "@tanstack/react-router";
@@ -62,11 +64,9 @@ import {
   noteAttempt,
   recordProviderResult,
   isPoolModelId,
-  POOL_DEFS,
   providerHealthSnapshot,
-  providerCoolingDown,
 } from "@/lib/ai-router.server";
-import { getModelProvider, getModelProviderOptions, getNvidiaKey, availableCoarenaKeyIndices, NVIDIA_GAME_MODEL_ID, NVIDIA_GAME_MODEL, providerSupportsStructuredOutputs, isGatewayLastResortConfigured } from "@/lib/ai-gateway.server";
+import { getModelProvider, getModelProviderOptions, getNvidiaKey, availableCoarenaKeyIndices, NVIDIA_GAME_MODEL_ID, NVIDIA_GAME_MODEL } from "@/lib/ai-gateway.server";
 import { loadPersistedHealth, persistHealthSoon } from "@/lib/ai-health.server";
 import {
   routeNeedsToolCalls,
@@ -887,7 +887,7 @@ export const Route = createFileRoute("/api/build-chat")({
         // Fable and own-key picks are excluded: they must never silently serve
         // on another provider.
         if (!useOmniRoute && !isFableModelId(runChain[0]) && !runChain.includes(BUILTIN_FALLBACK_MODEL)) {
-          runChain = [...runChain.slice(0, 9), BUILTIN_FALLBACK_MODEL];
+          runChain = [...runChain, BUILTIN_FALLBACK_MODEL];
         }
         // Health-based best-provider selection (house runs only — game runs,
         // explicit Fable picks, own-key runs and BYOK keep their own
@@ -912,15 +912,7 @@ export const Route = createFileRoute("/api/build-chat")({
           // Seed the in-memory health table from the persisted snapshot so
           // a cold worker starts from the last known picture.
           await loadPersistedHealth().catch(() => undefined);
-          const lastResortOk = isGatewayLastResortConfigured();
-          const candidateInputs: ProviderCandidateInput[] = runChain.map((id) => ({
-            id,
-            configured: isPoolModelId(id)
-              ? (POOL_DEFS.find((p) => p.id === id)?.configured() ?? false)
-              : lastResortOk,
-            supportsStructuredOutputs: providerSupportsStructuredOutputs(id),
-            coolingDown: providerCoolingDown(id),
-          }));
+          const candidateInputs = sharedProviderCandidates(runChain);
           bestProviderCandidates = candidateInputs;
           // Provider selection via the Rust harness sidecar when it is on
           // (BH_RUST_HARNESS_URL set): the sidecar answer is used only
@@ -930,6 +922,7 @@ export const Route = createFileRoute("/api/build-chat")({
           const selection = await selectBestProviderViaSidecar({
             routeClass: routed.routeClass,
             candidates: candidateInputs,
+            maxAttempts: candidateInputs.length,
             health: providerHealthSnapshot(),
             // High/Max prefer the strongest healthy model (best AI
             // available) over the fastest one; Low/Medium keep the
@@ -939,6 +932,7 @@ export const Route = createFileRoute("/api/build-chat")({
             ).preferCapability,
           });
           if (selection.noHealthyProvider) {
+            if (routeNeedsToolCalls(routed.routeClass)) await notifyAutoProviderOutage(runChain);
             return new Response(NO_HEALTHY_PROVIDER_MESSAGE, { status: 503 });
           }
           console.error(
@@ -5126,7 +5120,7 @@ export const Route = createFileRoute("/api/build-chat")({
             // shared pools flake mid-run; a run that silently gave up after the
             // third provider is exactly how builds "worked for a while" and
             // then died with an error the user could not act on.
-            const candidates = runChain.slice(0, 10);
+            const candidates = useBestProvider ? [...runChain] : runChain.slice(0, 10);
             // Tool calls made by the current attempt. A completed stream
             // with zero tool calls on a build/edit/deep run is a failure,
             // not a success — see the check below the stream.
@@ -5645,12 +5639,18 @@ export const Route = createFileRoute("/api/build-chat")({
                 console.error("build-chat evidence summary error", e);
               }
             };
+            let unresolvedProviderAction = false;
+            const fallbackDeadline = Date.now() + 600_000;
             for (let attempt = 0; attempt < candidates.length; attempt++) {
               const attemptModelId = candidates[attempt];
               const attemptStartedAt = Date.now();
               attemptToolCalls = 0;
+              const checkpoint = new ProviderCheckpoint();
+              finalStreamFinish = null;
               capUsed = outputCap;
-              streamAbort = AbortSignal.timeout(600_000);
+              streamAbort = AbortSignal.timeout(
+                useBestProvider ? Math.max(1, fallbackDeadline - Date.now()) : 600_000,
+              );
               transientFailure = false;
               lastFailKind = "other";
               lastFailureWasStreamError = false;
@@ -5727,6 +5727,7 @@ export const Route = createFileRoute("/api/build-chat")({
                     });
                     return allowed === null ? base : { ...base, activeTools: [...allowed] };
                   },
+                  onStepFinish: ({ response }) => checkpoint.save(response.messages),
                   stopWhen: stepCountIs(150),
                   providerOptions: getModelProviderOptions(
                     attemptModelId,
@@ -5798,6 +5799,7 @@ export const Route = createFileRoute("/api/build-chat")({
                     },
                   }),
                   (chunk) => {
+                    checkpoint.observe(chunk);
                     if (chunk.type === "start") streamStarted = true;
                     // Tool calls are the run's real work (the drain counts
                     // them the same way). A stream that only ever writes
@@ -5943,7 +5945,6 @@ export const Route = createFileRoute("/api/build-chat")({
               // A failure on this isolate must be visible to the next run
               // on ANY isolate: persist the snapshot now, or the selector
               // re-picks the same dead provider on every retry.
-              void persistHealthSoon();
               if (attemptNoToolCalls) {
                 // The provider answered prose but never called a tool: it
                 // cannot build, so record that durably — the selector
@@ -5958,6 +5959,7 @@ export const Route = createFileRoute("/api/build-chat")({
                   "other",
                 );
               }
+              void persistHealthSoon();
               // Per-key exhaustion: a Fable attempt that failed on
               // payment/quota marks THAT Coarena key exhausted until its
               // next UTC-midnight reset, so the picker says so plainly
@@ -6049,6 +6051,13 @@ export const Route = createFileRoute("/api/build-chat")({
                 streamErrorMessage =
                   "No healthy provider could complete this task — the providers that answered returned no tool calls. Please try again in a few minutes.";
               }
+              const continuation = checkpoint.continuation(modelMessages);
+              if (!continuation) {
+                unresolvedProviderAction = true;
+                streamErrorMessage = "The connection stopped while an action was in progress. Verify the action before retrying.";
+                break;
+              }
+              modelMessages = continuation;
               // Coarena key failover: a Fable attempt that failed on a dead
               // key retries the SAME model on the next available key instead
               // of failing the run — each key has its own $5/day allowance.
@@ -6188,7 +6197,13 @@ export const Route = createFileRoute("/api/build-chat")({
                   continue;
                 }
               }
-              if (!retryable) break;
+              if (useBestProvider && hasNextCandidate && Date.now() < fallbackDeadline && (hardRejection || transientFailure || attemptNoToolCalls || lastFailureWasStreamError)) {
+                // Continue from the completed action results, not the beginning.
+                streamErrorMessage = null;
+                transientFailure = false;
+                continue;
+              }
+              if (!retryable || (useBestProvider && Date.now() >= fallbackDeadline)) break;
               if (transientFailure && !noDurableWork) {
                 // Work has already landed and the conversation is long: a fresh
                 // round (the drain re-enters with rebuilt history) is cleaner than
@@ -6219,9 +6234,12 @@ export const Route = createFileRoute("/api/build-chat")({
             //    into another research round (2026-12-05 Max live test).
             //  - a clean finish → the summary (and machine record) exactly as
             //    before.
-            if (streamErrorMessage && !streamAbort?.aborted) {
+            if (streamErrorMessage && (!streamAbort?.aborted || unresolvedProviderAction)) {
+              if (useBestProvider && bestProviderCandidates && routeNeedsToolCalls(routed.routeClass)) {
+                await notifyAutoProviderOutage(bestProviderCandidates.map((candidate) => candidate.id));
+              }
               if (
-                shouldRetryStreamFailure({
+                !unresolvedProviderAction && shouldRetryStreamFailure({
                   transientFailure,
                   lastFailureWasStreamError,
                   lastFailKind,

@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { WarpLogo } from "@/components/WarpLogo";
+import { WarpWordmark } from "@/components/WarpLogo";
 
 export const P = {
   bg: "#FFFFFF",
@@ -80,8 +80,7 @@ export function PageShell({
       >
         <div className="mx-auto flex h-14 max-w-7xl items-center gap-3 px-4 sm:px-6">
           <Link to="/" className="flex items-center gap-2" style={{ textDecoration: "none", color: P.text }}>
-            <WarpLogo size={26} animated={false} />
-            <span className="text-[15px] font-extrabold tracking-tight">Black Whole</span>
+            <WarpWordmark size={32} />
           </Link>
           <nav aria-label="Main navigation" className="ml-auto hidden items-center xl:flex">
             {NAV.map((n) => (

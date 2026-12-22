@@ -4,6 +4,10 @@
 // gateway: that provider may charge different amounts or renewal terms.
 
 import { useCallback, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { usePaymentChoice } from "@/components/PaymentCheckoutProvider";
+import { prepareCardCheckout } from "@/lib/payments.functions";
+import { initializePaddle, getPaddleEnvironment } from "@/lib/paddle";
 import { toast } from "sonner";
 import { loadRazorpayCheckout } from "@/hooks/useRazorpay";
 import { supabase, supabaseConfigReady } from "@/integrations/supabase/client";
@@ -25,6 +29,8 @@ type OrderResponse = {
 };
 
 export function useCheckout() {
+  const choosePayment = usePaymentChoice();
+  const prepareCard = useServerFn(prepareCardCheckout);
   const [loading, setLoading] = useState(false);
   const [pending, setPending] = useState<CheckoutTarget | null>(null);
 
@@ -115,6 +121,19 @@ export function useCheckout() {
       }
       const token = session.access_token;
 
+      const method = await choosePayment(plan);
+      if (!method) return;
+      if (method === "card") {
+        const checkout = await prepareCard({ data: { target: plan, environment: getPaddleEnvironment() } });
+        await initializePaddle();
+        window.Paddle.Checkout.open({
+          items: [{ priceId: checkout.priceId, quantity: 1 }],
+          customer: session.user.email ? { email: session.user.email } : undefined,
+          customData: { userId: checkout.userId },
+          settings: { displayMode: "overlay", successUrl: `${window.location.origin}/success`, allowLogout: false, variant: "one-page" },
+        });
+        return;
+      }
       const razorpay = await payWithRazorpay(plan, token).catch((err) => {
         throw err;
       });

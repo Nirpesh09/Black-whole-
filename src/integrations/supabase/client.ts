@@ -37,6 +37,12 @@ function createSupabaseFetch(supabaseKey: string): typeof fetch {
  * bundle), so the browser asks the server which pair it uses and adopts it.
  */
 let serverConfig: { url: string; key: string } | null = null;
+let runtimeConfigVerified = false;
+
+/** OAuth must not fall back to a stale project when runtime verification fails. */
+export function hasVerifiedRuntimeSupabaseConfig(): boolean {
+  return runtimeConfigVerified;
+}
 
 /** Resolves once the server's pair has been adopted (or the fetch failed). */
 export let supabaseConfigReady: Promise<void> = Promise.resolve();
@@ -47,6 +53,7 @@ if (typeof window !== "undefined") {
     .then((body) => {
       const data = body?.data ?? body;
       if (!data?.configured || !data.url || !data.key) return;
+      runtimeConfigVerified = data.verified === true;
       const bakedUrl = import.meta.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL;
       const bakedKey =
         import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ||
@@ -140,4 +147,5 @@ export const supabase = new Proxy({} as ReturnType<typeof createSupabaseClient>,
     return Reflect.get(_supabase, prop, receiver);
   },
 });
+
 

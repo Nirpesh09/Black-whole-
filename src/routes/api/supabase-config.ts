@@ -22,12 +22,17 @@ export const Route = createFileRoute("/api/supabase-config")({
         const methodError = assertMethod(request, "GET");
         if (methodError) return methodError;
 
-        const verdict = checkRateLimit(request, { limit: 240, windowMs: 60_000, scope: "supabase-config" });
+        const verdict = checkRateLimit(request, {
+          limit: 240,
+          windowMs: 60_000,
+          scope: "supabase-config",
+        });
         if (!verdict.ok) return rateLimited(verdict.retryAfterMs);
 
         // Verified pair: if the configured URL rejects the key (the drift that
         // broke sign-in), hand the browser the project the key really belongs to.
-        const { resolveSupabaseEndpoint } = await import("@/lib/supabase-endpoint.server");
+        const { resolveSupabaseEndpoint, resolveServiceKey, configuredServiceRoleKey } =
+          await import("@/lib/supabase-endpoint.server");
         const { url, key, verified } = await resolveSupabaseEndpoint();
 
         if (!url || !key) {
@@ -39,19 +44,42 @@ export const Route = createFileRoute("/api/supabase-config")({
         // creates users and mints links with it, so a key/URL drift there shows
         // up as "Invalid API key" on the sign-in button. Boolean only, no keys.
         let admin: boolean | undefined;
+        let modernAdminKey: boolean | undefined;
         if (new URL(request.url).searchParams.get("probe") === "admin") {
           try {
             const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-            const { error } = await supabaseAdmin.from("profiles").select("id", { head: true, count: "exact" }).limit(1);
+            const { error } = await supabaseAdmin
+              .from("profiles")
+              .select("id", { head: true, count: "exact" })
+              .limit(1);
             admin = !error;
+            // Expose only the key classification, never its value. This lets
+            // operators distinguish a verified migrated key from legacy fallback.
+            modernAdminKey = admin && (await resolveServiceKey(url)).startsWith("sb_secret_");
             if (error) console.error("[Supabase] admin probe failed:", error.message);
           } catch (err) {
             admin = false;
-            console.error("[Supabase] admin probe threw:", err instanceof Error ? err.message : err);
+            modernAdminKey = false;
+            console.error(
+              "[Supabase] admin probe threw:",
+              err instanceof Error ? err.message : err,
+            );
           }
         }
 
-        return ok({ configured: true, url, key, verified, ...(admin === undefined ? {} : { admin }) });
+        return ok({
+          configured: true,
+          url,
+          key,
+          verified,
+          ...(admin === undefined
+            ? {}
+            : {
+                admin,
+                modernAdminKey,
+                modernAdminConfigured: configuredServiceRoleKey().startsWith("sb_secret_"),
+              }),
+        });
       },
     },
   },
