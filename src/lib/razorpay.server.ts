@@ -1,3 +1,4 @@
+import { billingRpc as rpc } from "./admin-rpc.server";
 // Razorpay — UPI, cards, netbanking and wallets for India.
 //
 // Why Razorpay: UPI is the default payment rail in India and Razorpay is the
@@ -35,10 +36,7 @@ declare const process: { env: Record<string, string | undefined> };
 
 // The bw_* functions arrive with migration 20261115000001 and are not in
 // the generated Supabase types yet, so RPC calls go through this alias.
-const rpc = supabaseAdmin.rpc.bind(supabaseAdmin) as unknown as (
-  fn: string,
-  args: Record<string, unknown>,
-) => Promise<{ data: unknown; error: { message: string } | null }>;
+
 
 // Tables created by that same migration (payment_events,
 // payment_reconciliation, payment_refunds) are not in the generated

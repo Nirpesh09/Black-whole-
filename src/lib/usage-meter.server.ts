@@ -1,3 +1,4 @@
+import { billingRpc as rpc } from "./admin-rpc.server";
 // Usage meter — the step-level half of the credit system.
 //
 // The reserve step (credits.server.ts) charges for STARTING a run by route
@@ -29,10 +30,7 @@ import {
   type MeterSteps,
 } from "@/lib/usage-pricing";
 
-const rpc = supabaseAdmin.rpc.bind(supabaseAdmin) as unknown as (
-  fn: string,
-  args: Record<string, unknown>,
-) => Promise<{ data: unknown; error: { message: string } | null }>;
+
 
 async function readOwner(runId: string): Promise<string | null> {
   const { data } = await supabaseAdmin

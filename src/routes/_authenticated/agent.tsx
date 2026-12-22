@@ -34,7 +34,7 @@ function AgentLayoutRoute() {
 /** Base44-style top header: logo left, Superagent title, Upgrade + bell right. */
 function SuperagentTopBar({ onToggleSidebar }: { onToggleSidebar: () => void }) {
   return (
-    <header className="flex h-14 shrink-0 items-center gap-3 border-b border-[#E8E3D9] bg-[#F7F5F1] px-4">
+    <header className="flex h-14 shrink-0 items-center gap-3 border-b border-[#E8E3D9] bg-[#F7F5F1] px-2 sm:px-4">
       <button
         onClick={onToggleSidebar}
         className="rounded-lg p-1.5 text-[#6E6A63] hover:bg-black/5"
@@ -45,7 +45,7 @@ function SuperagentTopBar({ onToggleSidebar }: { onToggleSidebar: () => void }) 
       <Link to="/" className="flex items-center gap-2">
         <WarpWordmark size={24} />
       </Link>
-      <div className="ml-2 flex items-center gap-1.5">
+      <div className="ml-2 hidden items-center gap-1.5 sm:flex">
         <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#2F5BFF] text-sm font-bold text-white">
           ✦
         </span>
@@ -57,9 +57,10 @@ function SuperagentTopBar({ onToggleSidebar }: { onToggleSidebar: () => void }) 
           <Button
             size="sm"
             variant="outline"
+            aria-label="Connections"
             className="gap-1.5 rounded-lg border-[#E4DFD6] bg-white text-sm font-medium text-[#1A1A1A] hover:bg-[#F7F5F1]"
           >
-            <Plug className="h-3.5 w-3.5" /> Connections
+            <Plug className="h-3.5 w-3.5" /> <span className="hidden sm:inline">Connections</span>
           </Button>
         </Link>
         <Link to="/pricing">

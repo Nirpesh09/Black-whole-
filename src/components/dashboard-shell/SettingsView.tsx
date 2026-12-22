@@ -45,6 +45,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { useSubscription } from "@/hooks/useSubscription";
 import { updateProfile, getLedger, getReferralInfo, getUsageStats, deleteMyAccount } from "@/lib/user.functions";
 import { SecurityTab } from "@/components/settings/SecurityTab";
+import { CustomerMemoryPanel } from "@/components/agent/CustomerMemoryPanel";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { GithubDialog, useGithubStatus } from "@/components/github/GithubDialog";
@@ -826,6 +827,7 @@ function SkillsSection() {
   return (
     <div className="space-y-5">
       <div>
+        <div className="mb-6"><CustomerMemoryPanel /></div>
         <h2 className="text-lg font-semibold text-foreground">Skills</h2>
         <p className="text-sm text-muted-foreground">
           Capability packs the agent can use. They are switched on and off per agent, in the

@@ -49,7 +49,9 @@ import { checkRateLimit, rateLimited, sweepRateLimitBuckets } from "@/lib/rate-l
 import { checkRateLimitShared } from "@/lib/rate-limit-shared.server";
 import { err, readJsonBody } from "@/lib/api";
 import { userClientFromRequest } from "@/lib/agent-auth.server";
-import { builderMemory, detectTeachIntent, needsApproval, profileBlock, CLARIFY_THRESHOLD, type LearnedRow } from "@/lib/agent-learning";
+import { CLARIFY_THRESHOLD } from "@/lib/agent-learning";
+import { memoryCommand } from "@/lib/customer-memory";
+import { openAgentMemory, memoryTools, withReferences } from "@/lib/customer-memory.server";
 import { canUseModel, findModel, isOwnKeyModel } from "@/lib/ai-models";
 import { isOwnModelId, ownModelLabel } from "@/lib/own-model";
 import { isFableModelId, fableIdentityLine, fableFailureMessage } from "@/lib/fable-models";
@@ -773,47 +775,17 @@ export const Route = createFileRoute("/api/build-chat")({
         const {isOwner,allowed:isPro}=access;
         const isPremium = access.plan==="premium" || access.plan==="ultra";
         if(isGameProject && !isPro) return new Response("Game builds require an active Pro plan.",{status:402});
-        // ---- What the agent has learned about this user (approved rows only) ----
-        const memory=builderMemory(isGameProject);
-        async function memoryRows() {
-          const query=supabase.from("agent_user_profile").select("kind, content, source, confidence, approved")
-            .eq("user_id",userId).eq("approved",true);
-          const scoped=isGameProject ? query.like("content","[game] %") : query.not("content","like","[game] %");
-          const {data,error}=await scoped.order("created_at",{ascending:false}).limit(60);
-          if(error)throw error;
-          return (data??[]).map(row=>({...row,content:memory.read(row.content)})) as LearnedRow[];
-        }
-        let learnedBlock = "";
-        try {
-          const lastUserText = (() => {
-            const last = [...messages].reverse().find((m) => (m as { role?: string }).role === "user") as
-              | { content?: unknown; parts?: Array<{ type?: string; text?: string }> }
-              | undefined;
-            if (!last) return "";
-            if (typeof last.content === "string") return last.content;
-            return (last.parts ?? []).filter((p) => p.type === "text").map((p) => p.text ?? "").join(" ");
-          })();
-          const intent = detectTeachIntent(lastUserText);
-          if (intent?.type === "remember") {
-            await supabase.from("agent_user_profile").insert({
-              user_id: userId, kind: intent.kind, content: memory.store(intent.content), source: "user", confidence: 1, approved: true,
-            });
-          } else if (intent?.type === "forget") {
-            const pattern=memory.match(intent.content);
-            if(pattern) await supabase.from("agent_user_profile").delete().eq("user_id",userId).ilike("content",pattern);
-          }
-          learnedBlock=profileBlock(await memoryRows());
-        } catch {
-          learnedBlock = "";
-        }
-
+        const lastUser = [...messages].reverse().find((m) => m.role === "user");
+        const lastUserText = lastUser ? textOf(lastUser) : "";
+        // An explicit memory command never needs an inference provider.
+        const memoryOnly = !!memoryCommand(lastUserText);
         // BYOK is an explicit Settings opt-in (slice 6): when it is off, a
         // `connection:` id is ignored and the run is routed (and charged)
         // as a normal house run.
         const byokEnabled =
           (profileRow as { byok_enabled?: boolean } | null)?.byok_enabled === true;
         const routedBody =
-          useOmniRoute || (!byokEnabled && isOwnKeyModel(body.model))
+          memoryOnly || useOmniRoute || (!byokEnabled && isOwnKeyModel(body.model))
             ? { ...body, model: undefined }
             : body;
 
@@ -822,7 +794,7 @@ export const Route = createFileRoute("/api/build-chat")({
         // NVIDIA game brain. Pro access was already enforced when the game
         // project was created.
         let userNvidiaConn: { id: string; encrypted_key: string; base_url: string | null } | null = null;
-        if (isGameProject) {
+        if (!memoryOnly && isGameProject) {
           const { data: nvidiaConn } = await supabase
             .from("user_provider_connections")
             .select("id, encrypted_key, base_url")
@@ -926,6 +898,7 @@ export const Route = createFileRoute("/api/build-chat")({
         // failed, or cannot call tools is never picked. If nothing is
         // selectable, fail honestly instead of running a doomed chain.
         const useBestProvider =
+          !memoryOnly &&
           !useOmniRoute &&
           !isGameProject &&
           !isFableModelId(runChain[0]) &&
@@ -993,7 +966,7 @@ export const Route = createFileRoute("/api/build-chat")({
           modelId = token;
           byokRelease = () => releaseByokKey(token);
         }
-        if (!useOmniRoute && !isGameProject && byokEnabled && body.model?.startsWith("connection:")) {
+        if (!memoryOnly && !useOmniRoute && !isGameProject && byokEnabled && body.model?.startsWith("connection:")) {
           const [, connectionId, ...modelParts] = body.model.split(":");
           const wanted = modelParts.join(":");
           const { data: conn } = await supabase
@@ -1041,6 +1014,7 @@ export const Route = createFileRoute("/api/build-chat")({
           !isGameProject &&
           !isOwnKeyModel(routedBody.model) &&
           !isPoolModelId(modelId) &&
+          !memoryOnly &&
           !canUseModel(modelId, { isPro, isOwner: !!isOwner, isPremium })
         ) {
           return new Response(
@@ -1071,9 +1045,12 @@ export const Route = createFileRoute("/api/build-chat")({
             : [];
         }
 
-        const existingFiles = await loadFiles();
-        const lastUser = [...messages].reverse().find((m) => m.role === "user");
-        const lastUserText = lastUser ? textOf(lastUser) : "";
+
+        const [existingFiles, adaptive] = await Promise.all([
+          memoryOnly ? [] : loadFiles(),
+          openAgentMemory(supabase, uid, { agent: isGameProject ? "game" : "normal", project: pid }, lastUserText),
+        ]);
+        const learnedBlock = adaptive.instructions;
         // The user already has turns in this project (a brief, questions, a
         // plan) AND the Build toggle is on — a bare "go ahead / start" reply
         // is the real continuation of that thread, not idle chit-chat.
@@ -1093,7 +1070,9 @@ export const Route = createFileRoute("/api/build-chat")({
         // a real action ("check if my site is online") from chit-chat.
         const routerSaysWork = routed.routeClass !== "ask" || requestsEdit(lastUserText) || isResumeInstruction(lastUserText);
         const asksForGithub = /\bgithub\b/i.test(lastUserText) && /\b(read|inspect|check|list|open|access|repository|repo|files?)\b/i.test(lastUserText);
-        const { intent, confidence } = routerSaysWork
+        const { intent, confidence } = adaptive.command
+          ? { intent: "conversation" as IntentClass, confidence: 1 }
+          : routerSaysWork
           ? { intent: "code_generation" as IntentClass, confidence: 0.99 }
           : asksForGithub
             ? { intent: "real_action" as IntentClass, confidence: 0.99 }
@@ -1108,7 +1087,19 @@ export const Route = createFileRoute("/api/build-chat")({
         // Read the request and arm the professional methods it actually needs.
         // Armed skills are injected into the system prompt below AND streamed
         // to the UI, so the user watches the agent pick up its tools.
-        const armedSkills = armSkills(lastUserText);
+        const armedSkills = adaptive.command ? [] : armSkills(lastUserText);
+        if (adaptive.method && intent === "code_generation") {
+          // Keep the engineering core first. Prioritize a bounded selection from
+          // the existing skillbook without granting new tools or permissions.
+          for (const id of [...adaptive.method.skills].reverse()) {
+            const skill = getSkillbookSkill(id);
+            if (!skill) continue;
+            const pos = armedSkills.findIndex(s => s.id === id);
+            if (pos >= 0) armedSkills.splice(pos, 1);
+            armedSkills.splice(1, 0, skill);
+          }
+          armedSkills.splice(6);
+        }
         const armedIds = new Set(armedSkills.map((skill) => skill.id));
 
         // Slice 3 — durable user assets + permanent SEO. The upload
@@ -1146,7 +1137,7 @@ export const Route = createFileRoute("/api/build-chat")({
         // Agent awareness: what the user has actually connected. One query,
         // injected into the system prompt so the agent knows its real tools.
         const { getConnectionSnapshot } = await import("@/lib/agent-connections.server");
-        const connections = await getConnectionSnapshot(uid).catch(() => null);
+        const connections = memoryOnly ? null : await getConnectionSnapshot(uid).catch(() => null);
         // Workspace setup stores database and hosting settings on this project.
         // Keep their values out of the model context and check the owner-scoped
         // records ourselves, even if a browser reports a successful connection.
@@ -1186,7 +1177,7 @@ export const Route = createFileRoute("/api/build-chat")({
         const gameSystem =
           intent === "conversation"
             ? [
-                `You are the Black Whole Game Builder Agent — an elite game development specialist inside Black Whole. Use English only. Never output Japanese, Chinese, Korean, or mixed-language filler unless the user explicitly requests that language.`,
+                `You are the Black Whole Game Builder Agent — an elite game development specialist inside Black Whole. Default to English. Follow an approved language preference unless the current request specifies another language.`,
                 `You are dedicated exclusively to ONE game project: "${project.name}". Original brief: ${project.prompt ?? "(none)"}.`,
                 gameRow?.genre ? `Genre: ${gameRow.genre}.` : "",
                 ``,
@@ -1202,7 +1193,7 @@ export const Route = createFileRoute("/api/build-chat")({
                 `- Never claim a file was created or a tool was run.`,
               ].filter(Boolean).join("\n")
             : [
-                `You are the Black Whole Game Builder Agent — an elite game development specialist inside Black Whole. Use English only. Never output Japanese, Chinese, Korean, or mixed-language filler unless the user explicitly requests that language.`,
+                `You are the Black Whole Game Builder Agent — an elite game development specialist inside Black Whole. Default to English. Follow an approved language preference unless the current request specifies another language.`,
                 `You are dedicated exclusively to ONE game project: "${project.name}". Original game brief: ${project.prompt ?? "(none)"}.`,
                 gameRow?.genre ? `Genre: ${gameRow.genre}.` : "",
                 gameRow?.plan ? `Game Plan: ${JSON.stringify(gameRow.plan)}` : "",
@@ -1298,7 +1289,7 @@ export const Route = createFileRoute("/api/build-chat")({
         const standardSystem =
           intent === "conversation"
             ? [
-                `You are Black Whole Agent — the concise builder inside Black Whole. Use English only. Never output Japanese, Chinese, Korean, or mixed-language filler unless the user explicitly requests that language.`,
+                `You are Black Whole Agent — the concise builder inside Black Whole. Default to English. Follow an approved language preference unless the current request specifies another language.`,
                 `You are working inside ONE project: "${project.name}". Original brief: ${project.prompt ?? "(none)"}.`,
                 ``,
                 `CONVERSATION MODE: reply naturally in plain text — call no tools, create no files, show no execution steps.`,
@@ -1307,7 +1298,7 @@ export const Route = createFileRoute("/api/build-chat")({
                 `- Never claim a file was created or a tool was run.`,
               ].join("\n")
             : [
-          `You are Black Whole Agent — the concise builder inside Black Whole. Use English only. Never output Japanese, Chinese, Korean, or mixed-language filler unless the user explicitly requests that language.`,
+          `You are Black Whole Agent — the concise builder inside Black Whole. Default to English. Follow an approved language preference unless the current request specifies another language.`,
           `You are working inside ONE project: "${project.name}". Original brief: ${project.prompt ?? "(none)"}.`,
           `Current files in this project: ${
             existingFiles.length ? existingFiles.map((f) => f.path).join(", ") : "(none yet)"
@@ -1362,7 +1353,7 @@ export const Route = createFileRoute("/api/build-chat")({
           `- run_security_scan: scan the project's own files for real security problems (file:line findings with fixes). Platform protections it cannot measure come back "not tested" — never report them as passing.`,
           `- browser_open / browser_click / browser_type / browser_press_key / browser_scroll / browser_back / browser_extract: the REAL interactive browser — a cloud Chrome session (HyperBrowser) that you DRIVE. Open a URL, click elements by their index, type into inputs, scroll, go back, extract the full text. Sessions start in seconds. Use it whenever a task needs clicking, forms, menus or pagination — e.g. testing the user's own deployed site like a visitor. If the browser fails to start, fall back to browse_website and say so.`,
           `- take_screenshot: screenshot any public URL in the real browser and hand the image to the user — write the raw screenshot URL on its own line so it renders in chat. Use it whenever the user wants to SEE a page, especially their own published site.`,
-          `- remember / recall_memory: durable long-term memory shared with your Superagent. Save durable facts, preferences and decisions with remember; recall_memory when the user references earlier context.`,
+          `- remember / recall_memory: use recall_memory for approved customer and project context. Use remember to suggest a durable preference for review.`,
           `- run_skill: run one of your prebuilt skills (ready-made Python scripts on your cloud machine). Available skills:\n` +
             skillListForPrompt(),
           `- use_playbook: load a debugging / analysis playbook — the exact ordered method a senior engineer follows for that kind of problem. Call it BEFORE you start debugging anything serious. Available playbooks:\n` +
@@ -1456,15 +1447,18 @@ export const Route = createFileRoute("/api/build-chat")({
           `- If you are genuinely confused or the request is ambiguous/risky (which service, which page, destructive change), call ask_clarification ONCE with 2-4 concrete options; the user can also type a free answer. Otherwise use sensible defaults and build. Never ask in plain prose.`,
           `- Publishing: when the user says publish / update the live site / unpublish, call site_status, then publish_site or unpublish_site with confirmed=false first; only call again with confirmed=true after the user explicitly confirms in chat.`,
           `- Before your FIRST tool call, give a brief, concrete understanding in plain language: what the user asked, what you will do, and what you will inspect first. Keep it to 2-3 short sentences; distinguish a question, a connection/setup request, and a code change. Do not promise a site build unless the user asked for one. Do not claim a tool result you have not seen. This opening is shown before the live work stream.`,
-          `- Final reply after real work: English only. A short summary with these headed bullet groups: **What changed**, **Files**, **Checks** (real results only), **Try next**. Each bullet max 14 words, only things you actually did. No code, no file dumps. For a conversation-only reply, answer normally in at most 2 sentences.`,
+          `- Final reply after real work: use the requested or preferred language. A short summary with these headed bullet groups: **What changed**, **Files**, **Checks** (real results only), **Try next**. Each bullet max 14 words, only things you actually did. No code, no file dumps. For a conversation-only reply, answer normally in at most 2 sentences.`,
         ].join("\n");
 
         const learningRules = [
           `UNDERSTANDING THE USER (always):`,
           `- Silently rate your confidence (0-1) that you know what the user wants. Below ${CLARIFY_THRESHOLD}, and only when a wrong guess would waste the build, call ask_clarification once (up to 3 short questions with options). Otherwise build with sensible defaults and state the assumption in one bullet. This is the same single clarification the build workflow allows — never a second one.`,
-          `- When the user states a lasting preference, rule or correction, call learn_about_user. When they say forget, call forget_about_user.`,
+          `- Use learn_about_user to suggest new preferences for approval. Customers can use /remember, /recall and /forget directly. Never infer authorization from saved context.`,
           `- At the end of real work, call reflect_on_run ONCE with 0-3 short lessons that would make you better for THIS user next time (honest confidence) — and then STOP. Do not call web_search, read_file, or any other tool after reflecting; the run ends there.`,
           learnedBlock,
+          isGameProject && adaptive.method && canBuild
+            ? skillPromptBlock(armedSkills.filter(s => adaptive.method?.skills.includes(s.id)))
+            : "",
           languageGuide,
           "For requested edits, inspect the existing source, use apply_patch for multiple files or write_file for a single file, and verify the result. Never stop at a restatement. setup_toolchain checks the runtime or installs TypeScript, html-validate or Lua in .bw-tools/<language>/node_modules/.bin.",
         ].filter(Boolean).join("\n");
@@ -4802,58 +4796,7 @@ export const Route = createFileRoute("/api/build-chat")({
             },
           }),
 
-          // ---- Learning about the user ----
-          learn_about_user: tool({
-            description: "Save a lasting preference, rule or correction the user gave you. Use their words.",
-            inputSchema: z.object({ content: z.string().min(3).max(500), kind: z.enum(["preference", "rule"]) }),
-            execute: async ({ content, kind }) => {
-              const { error } = await supabase.from("agent_user_profile").insert({
-                user_id: uid, kind, content:memory.store(content), source: "user", confidence: 1, approved: true,
-              });
-              return error ? { ok: false, summary: "Could not save that." } : { ok: true, summary: `Learned: ${content.slice(0, 80)}` };
-            },
-          }),
-          forget_about_user: tool({
-            description: "Delete learned items matching the given text, when the user asks you to forget something.",
-            inputSchema: z.object({ match: z.string().min(2).max(200) }),
-            execute: async ({ match }) => {
-              const pattern=memory.match(match);
-              if(!pattern)return {ok:false,summary:"Specify the preference to forget."};
-              const { data, error } = await supabase.from("agent_user_profile").delete()
-                .eq("user_id", uid).ilike("content", pattern).select("id");
-              return error ? { ok: false, summary: "Could not forget that." } : { ok: true, summary: `Forgot ${data?.length ?? 0} item(s).` };
-            },
-          }),
-          reflect_on_run: tool({
-            description: "After real work, record 0-3 lessons for serving this user better. Weak lessons wait for the user's approval.",
-            inputSchema: z.object({ lessons: z.array(z.object({ content: z.string().min(5).max(300), confidence: z.number().min(0).max(1) })).max(3) }),
-            execute: async ({ lessons }) => {
-              reflectCalled = true;
-              if (lessons.length === 0) return { ok: true, summary: "Nothing new to learn." };
-              const rows = lessons.map((l) => ({
-                user_id: uid, kind: "lesson", content: memory.store(l.content), source: "agent", confidence: l.confidence,
-                approved: !needsApproval("agent", l.confidence),
-              }));
-              const { error } = await supabase.from("agent_user_profile").insert(rows);
-              const pending = rows.filter((r) => !r.approved).length;
-              return error ? { ok: false, summary: "Could not save lessons." }
-                : { ok: true, summary: `Learned ${rows.length} lesson(s)${pending ? `, ${pending} waiting for your approval` : ""}.` };
-            },
-          }),
-
-          remember: tool({
-            description:"Save a lasting preference explicitly requested by the user for this agent only. Never save credentials.",
-            inputSchema:z.object({content:z.string().trim().min(3).max(500),kind:z.enum(["fact","preference","instruction","note"]).optional()}),
-            execute:async({content,kind})=>{
-              const {error}=await supabase.from("agent_user_profile").insert({user_id:uid,kind:kind==="instruction"?"rule":"preference",content:memory.store(content),source:"user",confidence:1,approved:true});
-              return error ? {ok:false,summary:"Could not save memory."}:{ok:true,summary:"Preference saved."};
-            },
-          }),
-          recall_memory:tool({
-            description:"Recall approved preferences and lessons for this agent and user.",
-            inputSchema:z.object({}),
-            execute:async()=>{try{return {memories:(await memoryRows()).slice(0,20)}}catch{return {error:"Could not load memory."}}},
-          }),
+          ...memoryTools(adaptive, () => { reflectCalled = true; }),
           // ---- Skills ----
           run_skill: tool({
             description:
@@ -5009,6 +4952,8 @@ export const Route = createFileRoute("/api/build-chat")({
         // Set when the underlying stream fails; onFinish persists it so history
         // never shows a prompt with no outcome.
         let streamErrorMessage: string | null = null;
+        // The final attempt's timeout also gates saving checked project lessons.
+        let streamAbort: AbortSignal | null = null;
         // Diagnostics: the last provider HTTP status (a number only — never a
         // provider name, model id or response body). Read by the run summary so
         // a failure can be diagnosed without server logs.
@@ -5024,6 +4969,18 @@ export const Route = createFileRoute("/api/build-chat")({
           originalMessages: messages,
           execute: async ({ writer }) => {
             streamWriter = writer as unknown as { write: (part: unknown) => void };
+            if (adaptive.receipt) {
+              emitStep({ id: "agent-memory", label: adaptive.receipt.summary,
+                status: adaptive.receipt.ok ? "done" : "error", phase: "plan" });
+            }
+            if (adaptive.reply) {
+              writer.write({ type: "data-classify", data: { intent, confidence, path: intentLabel[intent] } });
+              writer.write({ type: "text-start", id: "memory" });
+              writer.write({ type: "text-delta", id: "memory", delta: adaptive.reply });
+              writer.write({ type: "text-end", id: "memory" });
+              writer.write({ type: "data-memory-reply", data: { handled: true } });
+              return;
+            }
             // Owner-only own model (slice 1): when the owner picked one of
             // his trained models in the prompt bar, answer with that model
             // directly — a single-shot completion from its live Gradio page,
@@ -5062,6 +5019,10 @@ export const Route = createFileRoute("/api/build-chat")({
             // The skillbook: publish every armed skill so the UI can show the
             // shelf the agent just picked up, and one compact step so the
             // timeline stays inside its limits.
+            if (adaptive.method && intent === "code_generation") {
+              emitStep({ id: "memory-method", label: "Applied a lesson from project checks",
+                detail: adaptive.method.reason, status: "done", phase: "plan" });
+            }
             for (const skill of armedSkills) {
               try {
                 writer.write({
@@ -5154,29 +5115,12 @@ export const Route = createFileRoute("/api/build-chat")({
                 modelMessages = [{ role: "user", content: lastUserText || "Continue." }];
               }
             }
-            // Preview errors come from the browser, so they ride in the user
-            // turn (user-level trust) and never in the system prompt.
-            if (previewErrorBlock) {
-              for (let i = modelMessages.length - 1; i >= 0; i--) {
-                const m = modelMessages[i];
-                if (!m || m.role !== "user") continue;
-                modelMessages[i] =
-                  typeof m.content === "string"
-                    ? { ...m, content: `${m.content}\n\n${previewErrorBlock}` }
-                    : { ...m, content: [...m.content, { type: "text", text: previewErrorBlock }] };
-                break;
-              }
-            }
+            modelMessages = withReferences(modelMessages, adaptive.prompt, previewErrorBlock);
             // Try the WHOLE routed chain, not only its first three heads. The
             // shared pools flake mid-run; a run that silently gave up after the
             // third provider is exactly how builds "worked for a while" and
             // then died with an error the user could not act on.
             const candidates = useBestProvider ? [...runChain] : runChain.slice(0, 10);
-            // The FINAL attempt's abort signal: the end-of-run block reads
-            // it to tell our own 600s timeout (the drain auto-continues
-            // the run) apart from a real provider error (the drain settles
-            // the run failed and refunds).
-            let streamAbort: AbortSignal | null = null;
             // Tool calls made by the current attempt. A completed stream
             // with zero tool calls on a build/edit/deep run is a failure,
             // not a success — see the check below the stream.
@@ -6567,6 +6511,11 @@ export const Route = createFileRoute("/api/build-chat")({
             finishReason?: string;
           }) => {
             clearInterval(heartbeat);
+            if (canBuild && !request.signal.aborted && !streamAbort?.aborted &&
+                !streamErrorMessage && finishReason !== "error" && finishReason !== "abort") {
+              await adaptive.outcome(lastChecksOk, armedSkills.map(s => s.id), [...runDiffs.keys()],
+                project?.prompt || lastUserText).catch(() => undefined);
+            }
             try {
               if (lastUser) {
                 // The user turn is persisted at most once. The old code
