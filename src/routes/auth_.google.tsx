@@ -6,7 +6,8 @@ import { CheckCircle2, Chrome, XCircle } from "lucide-react";
 import { Spinner } from "@/components/ui/spinner";
 import { toast } from "sonner";
 import { WarpLogo } from "@/components/WarpLogo";
-import { supabase } from "@/integrations/supabase/client";
+import { hasVerifiedRuntimeSupabaseConfig, supabase, supabaseConfigReady } from "@/integrations/supabase/client";
+import { completeRuntimeOAuthSession } from "@/lib/google-oauth-recovery";
 import { redirectToAppSubdomain, safeAppPath } from "@/lib/app-subdomain";
 import { completeGoogleLogin, isGoogleLoginState } from "@/lib/google-login.functions";
 
@@ -55,10 +56,18 @@ function GoogleCallbackPage() {
     // (guarded: if the subdomain is not ready yet we stay here).
     completeLogin({ data: { code, state } })
       .then(async (res) => {
-        const { error: sessionError } = await supabase.auth.setSession({
-          access_token: res.accessToken,
-          refresh_token: res.refreshToken,
-        });
+        const { error: sessionError } = await completeRuntimeOAuthSession(
+          supabaseConfigReady,
+          () => {
+            if (!hasVerifiedRuntimeSupabaseConfig()) {
+              throw new Error("Could not verify the sign-in database. Please try again.");
+            }
+            return supabase.auth.setSession({
+              access_token: res.accessToken,
+              refresh_token: res.refreshToken,
+            });
+          },
+        );
         if (sessionError) throw sessionError;
         setStatus("done");
         setMessage(res.name ? `Signed in as ${res.name}` : "Signed in with Google");
@@ -124,3 +133,4 @@ function GoogleCallbackPage() {
     </main>
   );
 }
+
