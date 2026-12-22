@@ -139,6 +139,15 @@ export const Route = createFileRoute("/api/razorpay-verify")({
           amountPaise: verified.amount,
           outcome: result.granted ? "granted" : result.reason,
         });
+        if (!result.granted && result.reason !== "already-fulfilled")
+          return json(
+            {
+              ok: false,
+              error:
+                "Payment activation is pending. Do not pay again; contact support with your payment reference.",
+            },
+            503,
+          );
         return json({ ok: true, ...result, target: verified.target });
       },
     },

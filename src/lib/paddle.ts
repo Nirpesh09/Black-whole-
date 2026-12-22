@@ -18,6 +18,10 @@ export function getPaddleEnvironment(): "sandbox" | "live" {
 let paddleReady: Promise<void> | null = null;
 
 export function initializePaddle(): Promise<void> {
+  // Live checkout stays disabled in the application until authoritative
+  // transaction binding and an atomic cross-rail reservation are verified.
+  if (getPaddleEnvironment() !== "sandbox")
+    return Promise.reject(new Error("Live card checkout is temporarily unavailable."));
   if (paddleReady) return paddleReady;
   if (!clientToken) {
     return Promise.reject(new Error("VITE_PAYMENTS_CLIENT_TOKEN is not set"));

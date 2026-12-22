@@ -23,10 +23,7 @@ import {
   verifyWebhookSignature,
   type CheckoutTarget,
 } from "@/lib/razorpay.server";
-import {
-  verifyRazorpayCapturedPayment,
-  verifyRazorpayRefund,
-} from "@/lib/payment-webhook-verify";
+import { verifyRazorpayCapturedPayment, verifyRazorpayRefund } from "@/lib/payment-webhook-verify";
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -218,13 +215,14 @@ export const Route = createFileRoute("/api/razorpay-webhook")({
             amountPaise: fetched.amount,
             outcome: result.granted ? "granted" : result.reason,
           });
+          if (!result.granted && result.reason === "fulfilment-failed")
+            return json({ ok: false, error: "fulfilment-pending" }, 503);
           return json({ ok: true, event: eventType, ...result });
         }
 
         // ── Refund: revoke what the payment bought (audit 7.3) ────────
         if (eventType === "payment.refunded") {
-          const paymentId =
-            entity?.id ?? event.payload?.refund?.entity?.payment_id ?? "";
+          const paymentId = entity?.id ?? event.payload?.refund?.entity?.payment_id ?? "";
           if (!paymentId) {
             await logPaymentEvent({ event: eventType, outcome: "ignored-no-payment" });
             return json({ ok: true, ignored: "no-payment" });

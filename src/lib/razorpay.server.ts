@@ -184,14 +184,14 @@ export function razorpayKeyMode(): "live" | "test" | "unknown" {
 }
 
 /**
- * True when this deployment must refuse to fulfil. Test keys in production
- * are refused, and so is an unrecognised ("unknown") key mode in production:
+ * True when this deployment must refuse to fulfil. Test keys in every environment
+ * are refused, and so is an unrecognised ("unknown") key mode:
  * a key that is neither live nor test must never grant real access (audit
  * 7.4). Unconfigured deployments are refused earlier by razorpayConfigured.
  */
 export function razorpayRefusesTestKeys(): boolean {
   const mode = razorpayKeyMode();
-  return (mode === "test" || mode === "unknown") && process.env.NODE_ENV === "production";
+  return mode !== "live";
 }
 
 export function razorpayKeyId(): string | null {
@@ -209,7 +209,14 @@ export async function createRazorpayOrder(args: {
   target: CheckoutTarget;
   userId: string;
   receipt: string;
+  environment: "sandbox" | "live";
 }): Promise<{ orderId: string; amount: number; currency: string; keyId: string }> {
+  const { requirePurchaseReady, requireNoExistingPaidPlan } =
+    await import("./payment-readiness.server");
+  await requirePurchaseReady("upi", args.environment, args.userId);
+  if (razorpayRefusesTestKeys()) throw new Error("Razorpay live credentials are unavailable.");
+  if (args.target === "pro" || args.target === "premium")
+    await requireNoExistingPaidPlan(args.userId, args.environment);
   const entry = RAZORPAY_CATALOGUE[args.target];
   if (!entry) throw new Error("Unknown checkout target");
   const res = await fetch("https://api.razorpay.com/v1/orders", {
@@ -330,7 +337,8 @@ export async function fetchRazorpayPayment(
 }
 
 export type VerifiedPayment =
-  { ok: true; target: CheckoutTarget; amount: number } | { ok: false; reason: string };
+  | { ok: true; target: CheckoutTarget; amount: number }
+  | { ok: false; reason: string };
 
 /**
  * Confirm a checkout callback against Razorpay itself: the order must
@@ -525,6 +533,7 @@ export async function fulfilRazorpayPayment(args: {
   paymentId: string;
   amount: number | null;
 }): Promise<{ granted: boolean; reason: string }> {
+  if (razorpayRefusesTestKeys()) return { granted: false, reason: "non-live-credentials" };
   const entry = RAZORPAY_CATALOGUE[args.target];
   if (!entry) return { granted: false, reason: "unknown-target" };
   if (args.amount !== null && args.amount !== entry.amount) {
@@ -632,6 +641,27 @@ export async function retryFailedRazorpayFulfilments(): Promise<{
         result.stillPending += 1;
         continue;
       }
+      // Old reconciliation rows may predate strict environment isolation.
+      // Require the payment and order to exist under the current LIVE key before
+      // considering them for a real grant; never trust a stored test-mode row.
+      if (razorpayRefusesTestKeys()) {
+        result.stillPending += 1;
+        continue;
+      }
+      const livePayment = await fetchRazorpayPayment(row.payment_id);
+      if (!livePayment?.order_id) {
+        result.stillPending += 1;
+        continue;
+      }
+      const verified = await verifyPaidOrder({
+        orderId: livePayment.order_id,
+        paymentId: row.payment_id,
+        userId: row.user_id,
+      });
+      if (!verified.ok || verified.target !== row.target || verified.amount !== row.amount_paise) {
+        result.stillPending += 1;
+        continue;
+      }
       const fulfil = await fulfilRazorpayPayment({
         userId: row.user_id,
         target: row.target as CheckoutTarget,
@@ -673,6 +703,7 @@ export async function revokeRazorpayPayment(args: {
   target: CheckoutTarget;
   paymentId: string;
 }): Promise<{ revoked: boolean; reason: string }> {
+  if (razorpayRefusesTestKeys()) return { revoked: false, reason: "non-live-credentials" };
   const entry = RAZORPAY_CATALOGUE[args.target];
   if (!entry) return { revoked: false, reason: "unknown-target" };
   const kind = entry.kind ?? "plan";

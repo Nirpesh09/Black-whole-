@@ -38,7 +38,7 @@ export function useCheckout() {
     const res = await fetch("/api/razorpay-order", {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ target: plan }),
+      body: JSON.stringify({ target: plan, environment: getPaddleEnvironment() }),
     });
     if (res.status === 503) return "unconfigured" as const;
     const order = (await res.json()) as OrderResponse;
@@ -124,16 +124,24 @@ export function useCheckout() {
       const method = await choosePayment(plan);
       if (!method) return;
       if (method === "card") {
-        const checkout = await prepareCard({ data: { target: plan, environment: getPaddleEnvironment() } });
+        const environment = getPaddleEnvironment();
+        const checkout = await prepareCard({ data: { target: plan, environment } });
         await initializePaddle();
         window.Paddle.Checkout.open({
           items: [{ priceId: checkout.priceId, quantity: 1 }],
           customer: session.user.email ? { email: session.user.email } : undefined,
           customData: { userId: checkout.userId },
-          settings: { displayMode: "overlay", successUrl: `${window.location.origin}/success`, allowLogout: false, variant: "one-page" },
+          settings: {
+            displayMode: "overlay",
+            successUrl: `${window.location.origin}/success${environment === "sandbox" ? "?test=1" : ""}`,
+            allowLogout: false,
+            variant: "one-page",
+          },
         });
         return;
       }
+      if (getPaddleEnvironment() === "sandbox")
+        throw new Error("UPI is disabled in test mode. No payment was started.");
       const razorpay = await payWithRazorpay(plan, token).catch((err) => {
         throw err;
       });
@@ -141,7 +149,9 @@ export function useCheckout() {
         const isCredit =
           plan === "credit_pack" || plan.startsWith("normal_") || plan.startsWith("fable_");
         toast.success(
-          isCredit ? "Payment received. Your credits are added." : "Payment received. Your plan is active.",
+          isCredit
+            ? "Payment received. Your credits are added."
+            : "Payment received. Your plan is active.",
         );
         window.location.href = "/success";
         return;
@@ -149,7 +159,6 @@ export function useCheckout() {
 
       if (razorpay === "dismissed") return;
       throw new Error("Checkout is temporarily unavailable. No payment was collected.");
-
     } catch (err) {
       const message =
         err instanceof Error && err.message ? err.message : "Payment failed to start.";

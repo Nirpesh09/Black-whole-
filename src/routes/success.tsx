@@ -6,10 +6,7 @@ import { WarpLogo } from "@/components/WarpLogo";
 
 export const Route = createFileRoute("/success")({
   head: () => ({
-    meta: [
-      { title: "Welcome to Black Whole Pro 🎉" },
-      { name: "robots", content: "noindex" },
-    ],
+    meta: [{ title: "Black Whole payment status" }, { name: "robots", content: "noindex" }],
   }),
   component: SuccessPage,
 });
@@ -53,7 +50,7 @@ function Confetti() {
 
 function SuccessPage() {
   useEffect(() => {
-    document.title = "Welcome to Black Whole Pro 🎉";
+    document.title = "Black Whole payment status";
   }, []);
 
   return (
@@ -76,7 +73,7 @@ function SuccessPage() {
         transition={{ delay: 0.2 }}
         className="mt-6 text-3xl font-bold"
       >
-        Welcome to Black Whole Pro!
+        Checkout returned
       </motion.h1>
       <motion.p
         initial={{ opacity: 0, y: 12 }}
@@ -84,8 +81,10 @@ function SuccessPage() {
         transition={{ delay: 0.3 }}
         className="mt-3 max-w-md opacity-70"
       >
-        Your subscription is active. You now have unlimited builds, custom domains, and
-        the full Black Whole Agent. Let's build something incredible.
+        This page does not confirm an active subscription or credit grant. Test payments never grant
+        real paid access. Check your current plan or credit balance in the dashboard before
+        purchasing again. If you were charged but access is missing, contact support with your
+        payment reference.
       </motion.p>
       <motion.div
         initial={{ opacity: 0, y: 12 }}

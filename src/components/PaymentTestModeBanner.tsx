@@ -5,7 +5,8 @@ export function PaymentTestModeBanner() {
 
   return (
     <div className="w-full bg-orange-100 border-b border-orange-300 px-4 py-2 text-center text-sm text-orange-800">
-      All payments made in the preview are in test mode.{" "}
+      Card checkout uses the sandbox in this preview. Test purchases are owner-only, never grant
+      real paid access, and UPI is disabled.{" "}
       <a
         href="https://docs.lovable.dev/features/payments#test-and-live-environments"
         target="_blank"

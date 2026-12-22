@@ -11,9 +11,10 @@ import {
   createRazorpayOrder,
   razorpayConfigured,
   razorpayRefusesTestKeys,
+  isCheckoutTarget,
   type CheckoutTarget,
 } from "@/lib/razorpay.server";
-import { isCreditPackId } from "@/lib/credit-packs";
+import { purchaseReadiness, requireNoExistingPaidPlan } from "@/lib/payment-readiness.server";
 import { checkRateLimitShared } from "@/lib/rate-limit-shared.server";
 import { readJsonBody } from "@/lib/api";
 
@@ -68,22 +69,39 @@ export const Route = createFileRoute("/api/razorpay-order")({
         }
 
         // Audit 5.1: byte-capped body read instead of unbounded request.json().
-        const parsed = await readJsonBody<{ target?: string }>(request, 8192);
+        const parsed = await readJsonBody<{ target?: string; environment?: string }>(request, 8192);
         if (!parsed.ok) return parsed.response;
         const body = parsed.body;
-        let target: CheckoutTarget = "pro";
-        if (
-          body.target === "premium" ||
-          body.target === "credit_pack" ||
-          isCreditPackId(body.target)
-        ) {
-          target = body.target as CheckoutTarget;
+        if (body.environment !== "live" && body.environment !== "sandbox") {
+          return json({ error: "Specify a valid payment environment." }, 400);
+        }
+        if (!isCheckoutTarget(body.target))
+          return json({ error: "Unknown checkout product." }, 400);
+        const target: CheckoutTarget = body.target;
+        if (!(await purchaseReadiness(body.environment, userId)).upi) {
+          return json(
+            {
+              error: "UPI checkout is unavailable in this environment. No new payment was started.",
+            },
+            503,
+          );
+        }
+        if (target === "pro" || target === "premium") {
+          try {
+            await requireNoExistingPaidPlan(userId, body.environment);
+          } catch {
+            return json(
+              { error: "Could not start another paid plan. Check your billing first." },
+              409,
+            );
+          }
         }
 
         try {
           const order = await createRazorpayOrder({
             target,
             userId,
+            environment: body.environment,
             receipt: `${userId.slice(0, 8)}-${target}-${Date.now()}`,
           });
           return json({

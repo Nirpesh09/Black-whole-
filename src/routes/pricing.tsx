@@ -55,6 +55,10 @@ export default function PricingSection() {
     >
       <Section title="Compare the plans">
         <PaymentTestModeBanner />
+        <p role="status">
+          New live paid checkout and plan changes are paused while payment fulfillment is verified.
+          Free remains available, and existing card subscriptions can still be managed below.
+        </p>
         <PricingShowcase />
         <CardBillingPanel />
       </Section>

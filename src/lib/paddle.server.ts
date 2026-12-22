@@ -62,6 +62,18 @@ export async function verifyWebhook(req: Request, env: PaddleEnv) {
   const signature = req.headers.get("paddle-signature");
   const body = await req.text();
   const secret = getWebhookSecret(env);
+  const otherSecret =
+    process.env[
+      env === "sandbox" ? "PAYMENTS_LIVE_WEBHOOK_SECRET" : "PAYMENTS_SANDBOX_WEBHOOK_SECRET"
+    ];
+  const otherKey =
+    process.env[env === "sandbox" ? "PADDLE_LIVE_API_KEY" : "PADDLE_SANDBOX_API_KEY"];
+  if (
+    (otherSecret && otherSecret === secret) ||
+    (otherKey && otherKey === getConnectionApiKey(env))
+  ) {
+    throw new Error("Payment environments must use distinct credentials");
+  }
 
   if (!signature || !body) {
     throw new Error("Missing signature or body");

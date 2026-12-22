@@ -27,7 +27,13 @@ type Row = {
 };
 
 const PRO = planById("pro");
-const OURS: Row = { key: "blackwhole", name: "Black Whole", tier: PRO.name, inr: PRO.inr, ours: true };
+const OURS: Row = {
+  key: "blackwhole",
+  name: "Black Whole",
+  tier: PRO.name,
+  inr: PRO.inr,
+  ours: true,
+};
 
 const ROWS: Row[] = [
   OURS,
@@ -51,7 +57,7 @@ const LINES = ROWS.filter((r) => r.key in LINE_COLORS);
 
 const BENEFITS = [
   `${PLAN_BUILD_ALLOTMENTS["pro"] ?? 0} build credits every month`,
-  "Pay once in rupees — it never renews on its own",
+  "Card: monthly renewal; UPI: one month once",
   "Unlimited websites, published for you",
   "Your own custom domain",
   "Black Whole Agent and Superagent",
@@ -240,8 +246,8 @@ export function PriceComparisonCharts() {
     <div className="mt-6">
       <p className="text-stone-600">
         One month of the entry paid plan, in rupees. Black Whole Pro is {rupees(OURS.inr)}; the
-        tools below run from {rupees(ROWS.find((r) => !r.ours)?.inr ?? 0)} to{" "}
-        {rupees(priciest.inr)}.
+        tools below run from {rupees(ROWS.find((r) => !r.ours)?.inr ?? 0)} to {rupees(priciest.inr)}
+        .
       </p>
 
       <div className="mt-6 space-y-4">
@@ -251,14 +257,14 @@ export function PriceComparisonCharts() {
 
         <Panel
           title="What a full year adds up to"
-          subtitle="Twelve months in a row at the same list price"
+          subtitle="Illustrative twelve months at the same list price, not a required annual commitment"
         >
           <YearLines />
         </Panel>
 
         <Panel
           title={`What ${rupees(OURS.inr)} gets you on Black Whole`}
-          subtitle="Included with Pro — nothing extra to add at checkout"
+          subtitle="Pro plan features at listed price; applicable taxes shown before payment"
         >
           <ul className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
             {BENEFITS.map((b) => (
@@ -307,7 +313,7 @@ export function PriceComparisonCharts() {
                     <td className="py-3 pr-4 tabular-nums text-stone-900">{rupees(r.inr)}</td>
                     <td className="py-3 pr-2 text-stone-700">
                       {r.ours
-                        ? "Once, in rupees. No auto-renewal."
+                        ? "Card: monthly renewal. UPI: no renewal."
                         : "Subscription listed in US dollars"}
                     </td>
                   </tr>
@@ -321,8 +327,8 @@ export function PriceComparisonCharts() {
       <p className="mt-5 text-xs leading-5 text-stone-500">
         Other tools' prices are each vendor's own published list price for its entry paid monthly
         plan, read on {PRICES_CHECKED_ON} and converted at ₹{USD_INR} per US dollar; your bank's
-        rate and taxes will differ. Prices change often, so check the vendor before relying on
-        them. Plans differ in what they include — this compares price, not features.
+        rate and taxes will differ. Prices change often, so check the vendor before relying on them.
+        Plans differ in what they include — this compares price, not features.
       </p>
     </div>
   );
