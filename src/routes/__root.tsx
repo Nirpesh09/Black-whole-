@@ -12,6 +12,7 @@ import {
 import { useEffect, type ReactNode } from "react";
 
 import { Toaster } from "sonner";
+import { PaymentCheckoutProvider } from "@/components/PaymentCheckoutProvider";
 
 import appCss from "../styles.css?url";
 import { BW_THEME_KEY, renderBwTheme, getBwTheme } from "../lib/theme";
@@ -192,6 +193,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       { rel: "preconnect", href: "https://challenges.cloudflare.com" },
+      { rel: "icon", type: "image/svg+xml", href: "/brand-icon.svg" },
       { rel: "icon", type: "image/png", href: "/favicon.png" },
       { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
       { rel: "manifest", href: "/manifest.json" },
@@ -432,7 +434,7 @@ function RootComponent() {
         <SiteGate>
           <PageTransition>
             {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-            <Outlet />
+            <PaymentCheckoutProvider><Outlet /></PaymentCheckoutProvider>
           </PageTransition>
         </SiteGate>
         <Toaster theme="dark" position="top-center" richColors />

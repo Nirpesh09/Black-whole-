@@ -17,12 +17,18 @@ import {
   createUIMessageStreamResponse,
   type ToolSet,
   type UIMessage,
+  type UIMessageChunk,
 } from "ai";
 import { z } from "zod";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { enqueueAgentJob, holdAgentWorker, readWorkerJob, type BackgroundJob } from "@/lib/background-agent-jobs.server";
 import { getSuperagentJob, runSuperagentJob, stopSuperagentJob, watchSuperagentJob } from "@/lib/superagent-background.server";
-import { describeAiError } from "@/lib/ai-errors";
+import { notifyAutoProviderOutage, sharedProviderCandidates } from "@/lib/shared-provider-router.server";
+import { ProviderCheckpoint, PreToolStreamBuffer } from "@/lib/provider-failover";
+import { selectBestProvider, routeNeedsToolCalls, NO_HEALTHY_PROVIDER_MESSAGE } from "@/lib/best-provider.server";
+import { hydratePoolKeys } from "@/lib/ai-pool-keys.server";
+import { loadPersistedHealth, persistHealthSoon } from "@/lib/ai-health.server";
+import { describeAiError, toFailKind } from "@/lib/ai-errors";
 import { checkSiteOnline } from "@/lib/agent-ai.server";
 import { browsePage, safeWebsiteUrl } from "@/lib/web-browse.server";
 import { validateImageBytes } from "@/lib/upload-validation.server";
@@ -35,8 +41,9 @@ import {
   resolveRoutedModelId,
   lastUserText,
   countUserTurns,
-  noteProviderFailure,
-  noteProviderSuccess,
+  noteAttempt,
+  providerHealthSnapshot,
+  recordProviderResult,
   ROUTE_PRICES,
 } from "@/lib/ai-router.server";
 import {
@@ -330,6 +337,8 @@ async function superagentChat(
         // normal-credit price of an Auto send, and an Auto send the user
         // cannot afford is refused BEFORE the question is saved — a
         // refused send must not leave an orphaned question in the thread.
+        await hydratePoolKeys().catch(() => null);
+        await loadPersistedHealth().catch(() => null);
         const routed = resolveRoutedModelId(
           body.model?.startsWith("connection:")
             ? { ...body, model: undefined }
@@ -342,8 +351,25 @@ async function superagentChat(
           access: { isPro, isOwner: !!isOwner, isUltra: fableEligible },
           fableAllowed,
         });
-        const modelId = routed.modelId;
-        const chain = routed.chain;
+        let modelId = routed.modelId;
+        let chain = routed.chain;
+        const useBestProvider = !isFableModelId(modelId);
+        if (useBestProvider) {
+          const candidates = sharedProviderCandidates(chain.length ? chain : [modelId]);
+          const selection = selectBestProvider({
+            candidates,
+            health: providerHealthSnapshot(),
+            routeClass: routed.routeClass,
+            maxAttempts: candidates.length,
+            preferCapability: body.reasoning === "expert" || body.reasoning === "deep",
+          });
+          if (selection.noHealthyProvider) {
+            if (routeNeedsToolCalls(routed.routeClass)) await notifyAutoProviderOutage(chain.length ? chain : [modelId]);
+            return new Response(NO_HEALTHY_PROVIDER_MESSAGE, { status: 503 });
+          }
+          chain = selection.attempts;
+          modelId = selection.best as string;
+        }
         // Selected-model-only: when the router approved the Fable pick,
         // the chain is that model alone. This is the served model, so the
         // identity line below names it — and only it. Auto sends (modelId
@@ -1378,7 +1404,7 @@ async function superagentChat(
             // the real failure instead (same as build-chat) and keep the
             // raw error in the server log so the next failure is
             // diagnosable from Lovable logs.
-            noteProviderFailure(modelId);
+            // Attempt-specific health is recorded in the fallback loop.
             console.error("[superagent-chat] stream error", error);
             // Our own named Fable errors (the pre-flight gate, or a
             // picked Fable model with no provider behind it) reach the
@@ -1401,7 +1427,9 @@ async function superagentChat(
             // fails after 120s of output is rethrown (no duplicate long runs).
             // Capped at 10 candidates, mirroring build-chat: one send can no
             // longer walk ~30 pools at up to 10 minutes each.
-            const candidates = (chain.length > 0 ? chain : [modelId]).slice(0, 10);
+            const candidates = chain.length > 0 ? chain : [modelId];
+            const deadline = Date.now() + 600_000;
+            let modelMessages = await convertToModelMessages(sanitize(messages).slice(-30));
             let lastError: unknown = null;
             // Coarena key cursor for a Fable pick (see the candidate loop
             // below): which pool key the current attempt is on, and which
@@ -1424,6 +1452,8 @@ async function superagentChat(
               writer.write({ type: "text-end", id });
             };
             let sentStart = false;
+            let hasVisibleText = false;
+            let completedTools = false;
             for (let ci = 0; ci < candidates.length; ci++) {
               if (job && request.signal.aborted) throw request.signal.reason;
               const candidate = candidates[ci];
@@ -1437,6 +1467,13 @@ async function superagentChat(
               // reply is already in the stream). A Fable pick NEVER
               // falls back to Auto.
               const keyAttemptStartedAt = Date.now();
+              const checkpoint = new ProviderCheckpoint();
+              let toolCalls = 0;
+              const streamGate = new PreToolStreamBuffer<UIMessageChunk>(
+                !useBestProvider || !routeNeedsToolCalls(routed.routeClass) || completedTools,
+              );
+              lastRawStreamError = null;
+              lastStreamErrorMessage = null;
               if (isFableModelId(candidate) && fableKeyIndex === null) {
                 const available = availableCoarenaKeyIndices();
                 if (available.length === 0) {
@@ -1455,6 +1492,7 @@ async function superagentChat(
                 fableKeyIndex = available[0];
                 fableKeysTried.add(fableKeyIndex);
               }
+              try {
               const provider = getModelProvider(candidate, fableKeyIndex ?? undefined);
               if (!provider) {
                 // A picked Fable model with no provider behind it is a
@@ -1466,11 +1504,11 @@ async function superagentChat(
                 }
                 continue; // unconfigured pool → try next candidate
               }
-              try {
                 const result = streamText({
                   model: provider,
                   system,
-                  messages: await convertToModelMessages(sanitize(messages).slice(-30)),
+                  messages: modelMessages,
+                  onStepFinish: ({ response }) => checkpoint.save(response.messages),
                   tools,
                   stopWhen: stepCountIs(40),
                   // Output cap (8.1): the Superagent stream previously had no
@@ -1478,8 +1516,8 @@ async function superagentChat(
                   maxOutputTokens: 12000,
                   providerOptions: getModelProviderOptions(candidate, body.reasoning) as never,
                   abortSignal: job
-                    ? AbortSignal.any([request.signal, AbortSignal.timeout(600_000)])
-                    : AbortSignal.timeout(600_000),
+                    ? AbortSignal.any([request.signal, AbortSignal.timeout(Math.max(1, deadline - Date.now()))])
+                    : AbortSignal.timeout(Math.max(1, deadline - Date.now())),
                 });
                 let sawText = false;
                 let streamError: unknown = null;
@@ -1503,8 +1541,12 @@ async function superagentChat(
                       return lastStreamErrorMessage ?? "The agent run failed.";
                     },
                   })) {
+                    checkpoint.observe(chunk);
                     const type = (chunk as { type?: string }).type;
-                    if (type === "text-delta" || type === "text") sawText = true;
+                    if (type === "tool-input-available") toolCalls += 1;
+                    if (type === "text-delta" || type === "text") {
+                      sawText = true;
+                    }
                     if (type === "error") {
                       streamError = new Error(
                         (chunk as { errorText?: string }).errorText ?? "provider stream error",
@@ -1519,8 +1561,17 @@ async function superagentChat(
                     if (type === "start") {
                       if (sentStart) continue;
                       sentStart = true;
+                      writer.write(chunk);
+                      continue;
                     }
-                    writer.write(chunk);
+                    // Only the outer message stream may finish the turn.
+                    // A failed candidate must never finalize the reply.
+                    if (type !== "finish" && type !== "abort") {
+                      for (const outgoing of streamGate.accept(chunk)) {
+                        if (outgoing.type === "text-delta") hasVisibleText = true;
+                        writer.write(outgoing);
+                      }
+                    }
                   }
                 } catch (e) {
                   streamError = e;
@@ -1539,7 +1590,7 @@ async function superagentChat(
                       markCoarenaExhausted(fableKeyIndex ?? 0);
                     }
                   }
-                  if (!sawText) throw streamError; // failed fast → next candidate
+                  if (useBestProvider || !sawText) throw lastRawStreamError ?? streamError; // failed fast → next candidate
                   console.error("superagent-chat: stream error after partial output", streamError);
                   // Failed AFTER partial text: the partial reply stays, but
                   // the turn must not end silently — append the honest
@@ -1583,11 +1634,33 @@ async function superagentChat(
                     /* metering never breaks a run */
                   }
                 }
-                noteProviderSuccess(candidate);
+                if (useBestProvider && routeNeedsToolCalls(routed.routeClass) && toolCalls === 0 && !completedTools) {
+                  recordProviderResult(candidate, false, Date.now() - keyAttemptStartedAt, "No tool calls", false, "other");
+                  persistHealthSoon();
+                  throw new Error("No tool calls");
+                }
+                noteAttempt(candidate, true, Date.now() - keyAttemptStartedAt);
+                if (toolCalls > 0) recordProviderResult(candidate, true, Date.now() - keyAttemptStartedAt, undefined, true);
+                persistHealthSoon();
                 return;
               } catch (e) {
                 lastError = e;
-                noteProviderFailure(candidate);
+                if (job && request.signal.aborted) throw request.signal.reason;
+                const failure = describeAiError(e, candidate);
+                noteAttempt(candidate, false, Date.now() - keyAttemptStartedAt, failure.message, toFailKind(failure.kind, e));
+                persistHealthSoon();
+                // A tool-required attempt that never made a call produced
+                // provisional prose, not progress. Retry the same original
+                // context rather than appending repeated answers.
+                const savedContinuation = checkpoint.continuation(modelMessages);
+                const continuation = savedContinuation === null
+                  ? null
+                  : streamGate.released ? savedContinuation : modelMessages;
+                if (!continuation) {
+                  superagentOutcome = "failed";
+                  writeFailureAnswer("\n\nThe connection stopped while an action was in progress. Verify the action before retrying.");
+                  return;
+                }
                 // Per-key exhaustion: a Fable attempt that failed on
                 // payment/quota marks THAT Coarena key exhausted until its
                 // next UTC-midnight reset, so the picker says so plainly
@@ -1624,15 +1697,27 @@ async function superagentChat(
                     continue;
                   }
                 }
-                if (failedFast && hasNext) continue;
+                if (useBestProvider && hasNext && Date.now() < deadline) {
+                  modelMessages = continuation;
+                  completedTools ||= toolCalls > 0;
+                  continue;
+                }
+                if (!useBestProvider && failedFast && hasNext) continue;
                 // Final failure of the run. A Fable pick answers honestly
                 // IN the stream instead of throwing: a throw leaves the
                 // thread with an empty assistant bubble and only a toast.
                 // A Fable pick NEVER falls back to Auto.
                 superagentOutcome = "failed";
+                if (useBestProvider && routeNeedsToolCalls(routed.routeClass)) {
+                  await notifyAutoProviderOutage(routed.chain.length ? routed.chain : [routed.modelId]);
+                }
                 if (fablePicked && isFableModelId(candidate)) {
                   const text = await fableFailureAnswer(e);
                   writeFailureAnswer(text);
+                  return;
+                }
+                if (hasVisibleText) {
+                  writeFailureAnswer("\n\nThis reply was interrupted and may be incomplete. Please retry when you're ready.");
                   return;
                 }
                 throw e;

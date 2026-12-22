@@ -205,7 +205,7 @@ export function PricingShowcase() {
                   {view === "price"
                     ? plan.inr === 0
                       ? "forever · 25 build credits a month"
-                      : "one-time · 1 month · does not auto-renew"
+                      : "Card: monthly renewal · UPI: one month once"
                     : plan.inr === 0
                       ? "no cost, 25 credits a month"
                       : `${credits} build credits included`}

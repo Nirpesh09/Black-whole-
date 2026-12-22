@@ -2,7 +2,7 @@ import { useState, useRef } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { motion, useReducedMotion, useScroll, useTransform, AnimatePresence } from "framer-motion";
 import { Gauge, FolderOpen, Github, Zap } from "lucide-react";
-import { WarpLogo } from "@/components/WarpLogo";
+import { WarpWordmark } from "@/components/WarpLogo";
 import { UserMenu } from "@/components/cosmic/user-menu";
 import { GithubDialog, useGithubStatus } from "@/components/github/GithubDialog";
 import { AnimatedButton } from "./AnimatedButton";
@@ -48,7 +48,7 @@ function MagneticLogo({ reduceMotion }: { reduceMotion: boolean | null }) {
         transition={{ duration: 0.6, ease: STUDIO_EASE }}
         className="relative z-10"
       >
-        <WarpLogo size={30} animated={false} />
+        <WarpWordmark size={36} />
       </motion.div>
 
       {/* Glow */}
@@ -145,9 +145,7 @@ export function StudioTopbar({ ultraRuns, showUltra, loading }: StudioTopbarProp
               <motion.div style={{ scale: logoScale, originX: 0.5, originY: 0.5 }}>
               <MagneticLogo reduceMotion={reduceMotion} />
             </motion.div>
-              <span className="font-display text-[19px] font-extrabold tracking-tight text-slate-900 transition-colors group-hover:text-indigo-600">
-                BLACK WHOLE
-              </span>
+              
               <span className="hidden sm:inline-flex items-center rounded-md bg-slate-100 px-1.5 py-0.5 text-[10.5px] font-semibold uppercase tracking-wider text-slate-600 border border-slate-200/60">
                 Studio OS
               </span>

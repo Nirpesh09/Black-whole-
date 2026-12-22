@@ -52,6 +52,7 @@ function renderUsage(u: UsageJson): string {
 
 function ApiUsageAdminPage() {
   const [isAdmin, setIsAdmin] = useState<boolean | null>(null);
+  const [outage, setOutage] = useState(false);
   const [pools, setPools] = useState<PoolApiRow[]>([]);
   const [conns, setConns] = useState<ConnectionRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -66,6 +67,7 @@ function ApiUsageAdminPage() {
       if (!admin.isAdmin) return;
       const [u, c] = await Promise.all([getAdminApiUsage(), listProviderConnections()]);
       setPools(u.pools);
+      setOutage(u.outage);
       setConns((c ?? []) as ConnectionRow[]);
     } catch (err) {
       setMsg(`Load failed: ${err instanceof Error ? err.message : "unknown"}`);
@@ -149,6 +151,12 @@ function ApiUsageAdminPage() {
         </span>
       </div>
 
+      {outage && (
+        <div role="alert" style={{ ...noteStyle, marginBottom: 16, color: "#ff8888" }}>
+          No eligible Auto build provider is currently available. Check provider health and
+          key configuration below. This does not prove every account is out of quota.
+        </div>
+      )}
       <h2 style={h2Style}>House provider pools</h2>
       <div style={cardStyle}>
         <table style={tableStyle}>
@@ -175,17 +183,11 @@ function ApiUsageAdminPage() {
                   </span>
                 </td>
                 <td style={tdStyle}>
-                  {!p.configured ? (
-                    <span style={{ color: "#888" }}>—</span>
-                  ) : p.coolingDown ? (
-                    <span style={{ ...badgeStyle, marginLeft: 0, background: "#3a2f15", color: "#ffcc66" }}>
-                      ⏳ Cooling down
-                    </span>
-                  ) : (
-                    <span style={{ ...badgeStyle, marginLeft: 0, background: "#152a1a", color: "#66dd99" }}>
-                      ● Ready
-                    </span>
-                  )}
+                  <span style={{ ...badgeStyle, marginLeft: 0, background: p.health === "healthy" ? "#152a1a" : "#3a2f15", color: p.health === "healthy" ? "#66dd99" : "#ffcc66" }}>
+                    {p.health.replaceAll("-", " ")}
+                  </span>
+                  {p.toolCapable !== undefined && <div style={{ fontSize: 11, color: "#aaa" }}>{p.toolCapable ? "Tools verified" : "No tools observed"}</div>}
+                  {p.checkedAt && <div style={{ fontSize: 11, color: "#aaa" }}>{new Date(p.checkedAt).toLocaleString()}</div>}
                 </td>
                 <td style={{ ...tdStyle, fontSize: 12, color: "#aaa", maxWidth: 280 }}>
                   {p.remainingNote}

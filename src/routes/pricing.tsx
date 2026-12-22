@@ -3,11 +3,13 @@ import { createServerFn } from "@tanstack/react-start";
 import { PageShell, Section } from "@/components/site/PageShell";
 import { PricingShowcase } from "@/components/pricing/PricingShowcase";
 import { PriceComparisonCharts } from "@/components/pricing/PriceComparisonCharts";
+import { CardBillingPanel } from "@/components/premium/CardBillingPanel";
+import { PaymentTestModeBanner } from "@/components/PaymentTestModeBanner";
 import { WARP_PLANS } from "@/lib/plans";
 
 const PAGE_URL = "https://blackwhole.online/pricing";
 const summary =
-  "Compare Black Whole Free, Pro and Premium. See included build credits, publishing options and the one-time INR prices for paid plans.";
+  "Compare Black Whole Free, Pro and Premium. See included build credits, publishing options and monthly INR prices. Card subscriptions renew monthly; UPI purchases buy one month.";
 
 const getPublicPrices = createServerFn({ method: "GET" }).handler(async () => {
   try {
@@ -49,10 +51,12 @@ export default function PricingSection() {
     <PageShell
       eyebrow="Pricing"
       title="Black Whole plans and build credits"
-      intro="Start on Free or choose more build capacity. Paid plans are a one-time INR payment for one month, not an auto-renewing subscription."
+      intro="Start on Free or choose more build capacity. Card plans renew monthly until cancelled. UPI buys one month once, without automatic renewal."
     >
       <Section title="Compare the plans">
+        <PaymentTestModeBanner />
         <PricingShowcase />
+        <CardBillingPanel />
       </Section>
       <Section title="What to try before you pay">
         <p>

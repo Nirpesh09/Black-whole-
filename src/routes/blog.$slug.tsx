@@ -4,7 +4,7 @@ import { ArrowLeft, ArrowRight, Clock } from "lucide-react";
 import { PageShell, Section, P } from "@/components/site/PageShell";
 import { getPost, getAdjacent, isIndexablePost, type BlogPost } from "@/lib/blog-posts";
 import { AdUnit } from "@/components/ads/AdUnit";
-
+import { ArticleWorksheet } from "@/components/site/ArticleWorksheet";
 
 export const Route = createFileRoute("/blog/$slug")({
   loader: ({ params }) => {
@@ -35,11 +35,17 @@ export const Route = createFileRoute("/blog/$slug")({
         { property: "og:description", content: clip(loaderData.description) },
         { property: "og:type", content: "article" },
         { property: "og:url", content: url },
-        { property: "article:published_time", content: loaderData.datePublished },
+        {
+          property: "article:published_time",
+          content: loaderData.datePublished,
+        },
         { name: "twitter:card", content: "summary_large_image" },
         { name: "twitter:title", content: loaderData.title },
         { name: "twitter:description", content: loaderData.description },
-        { name: "robots", content: isIndexablePost(loaderData) ? "index, follow" : "noindex, follow" },
+        {
+          name: "robots",
+          content: isIndexablePost(loaderData) ? "index, follow" : "noindex, follow",
+        },
       ],
       links: [{ rel: "canonical", href: url }],
     };
@@ -96,7 +102,12 @@ function BlogPostPage() {
   };
 
   return (
-    <PageShell eyebrow="Blog" title={post.title} intro={post.description} updated={post.dateModified ?? post.date}>
+    <PageShell
+      eyebrow="Blog"
+      title={post.title}
+      intro={post.description}
+      updated={post.dateModified ?? post.date}
+    >
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: safeJsonLd(structuredData) }}
@@ -138,6 +149,8 @@ function BlogPostPage() {
         ))}
       </div>
 
+      <ArticleWorksheet key={`worksheet:${post.slug}`} slug={post.slug} />
+
       {(post.sections ?? []).map((s) => (
         <Section key={s.heading} title={s.heading}>
           {(s.paragraphs ?? []).map((para, i) => (
@@ -156,9 +169,14 @@ function BlogPostPage() {
       {post.slug === "how-to-write-a-website-brief-ai-understands" && (
         <Section title="Run the café test">
           <p>
-            <a className="underline" href="/#watch-build">Open the free café editor</a> to try
-            the price changes. Then <a className="underline" href="/examples#cafe">check the
-            exported files</a> without an internet connection.
+            <a className="underline" href="/#watch-build">
+              Open the free café editor
+            </a>{" "}
+            to try the price changes. Then{" "}
+            <a className="underline" href="/examples#cafe">
+              check the exported files
+            </a>{" "}
+            without an internet connection.
           </p>
         </Section>
       )}
@@ -182,7 +200,15 @@ function BlogPostPage() {
           </div>
         </Section>
       )}
-      {isIndexablePost(post) && <AdUnit key={post.slug} articleSlug={post.slug} slot="7391204865" format="auto" className="my-6" />}
+      {isIndexablePost(post) && (
+        <AdUnit
+          key={post.slug}
+          articleSlug={post.slug}
+          slot="7391204865"
+          format="auto"
+          className="my-6"
+        />
+      )}
 
       <nav
         className="grid gap-3 border-t pt-8 sm:grid-cols-2"

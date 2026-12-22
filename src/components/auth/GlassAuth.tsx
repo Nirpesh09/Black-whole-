@@ -10,14 +10,15 @@ import { AnimatePresence, motion, useInView, Variants, Transition } from "framer
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
+import { hasVerifiedRuntimeSupabaseConfig, supabase, supabaseConfigReady } from "@/integrations/supabase/client";
 import { signInSecure, signUpSecure, verifyEmailSecure, resendEmailCode } from "@/lib/security.functions";
 import { beginGithubLogin } from "@/lib/github-login.functions";
 import { beginGoogleLogin } from "@/lib/google-login.functions";
+import { startGoogleOAuth } from "@/lib/google-oauth-recovery";
 import { assessBotRiskFn } from "@/lib/bot-gate.functions";
 import { startBotTelemetry, type BotTelemetryCollector } from "@/lib/bot-telemetry";
 import { validatePasswordPolicy } from "@/lib/password-policy";
-import { WarpLogo } from "@/components/WarpLogo";
+import { WarpWordmark } from "@/components/WarpLogo";
 import { WEBSITE_COUNT, WEBSITE_TEMPLATES } from "@/lib/website-templates/catalog";
 
 // --- Google Identity Services (ID-token sign-in) ---------------------------
@@ -358,11 +359,24 @@ export function GlassAuth({ redirectTo = "/dashboard", mfaFactorId }: { redirect
         googleBusyRef.current = false;
         return;
       }
-      const { error } = await supabase.auth.signInWithIdToken({
-        provider: "google",
-        token: credential,
-        nonce: gisNonceRef.current,
-      });
+      await supabaseConfigReady;
+      if (!hasVerifiedRuntimeSupabaseConfig()) {
+        googleBusyRef.current = false;
+        setOauthLoading(null);
+        toast.error("Could not verify the sign-in database. Please try again.");
+        return;
+      }
+      let error: unknown;
+      try {
+        const result = await supabase.auth.signInWithIdToken({
+          provider: "google",
+          token: credential,
+          nonce: gisNonceRef.current,
+        });
+        error = result.error;
+      } catch (cause) {
+        error = cause;
+      }
       googleBusyRef.current = false;
       if (error) {
         // The popup credential did not sign the user in (e.g. the Google
@@ -696,25 +710,31 @@ export function GlassAuth({ redirectTo = "/dashboard", mfaFactorId }: { redirect
     }
   };
 
-  // Fallback for the styled button's own click — reachable only when the
-  // official Google button has not rendered over it (e.g. Google's script
-  // is still loading). Black Whole's own Google bridge keeps the flow on
-  // blackwhole.online; if it is not configured there is NO hosted-OAuth
-  // detour — the user gets a clear message instead of a provider page.
+  // The Google bridge remains the preferred route. If it cannot start, use
+  // the runtime-selected, owned Supabase project's configured Google provider.
   const googleBridgeFallback = async () => {
     try {
-      const begin = await beginGoogle();
-      if (begin && begin.configured && begin.url) {
-        window.location.href = begin.url;
-        return;
-      }
+      sessionStorage.setItem("warp_auth_redirect", redirectTo);
     } catch {
-      // fall through to the message below
+      // Storage can be unavailable in private browsing; /auth has a safe default.
     }
-    toast.error(
-      "Google sign-in isn't available right now. Please continue with email.",
-    );
-    setOauthLoading(null);
+    const started = await startGoogleOAuth({
+      beginBridge: () => beginGoogle(),
+      redirect: (url) => { window.location.href = url; },
+      startOwnedOAuth: async () => {
+        await supabaseConfigReady;
+        if (!hasVerifiedRuntimeSupabaseConfig()) return false;
+        const { error, data } = await supabase.auth.signInWithOAuth({
+          provider: "google",
+          options: { redirectTo: `${window.location.origin}/auth` },
+        });
+        return !error && !!data.url;
+      },
+    });
+    if (!started) {
+      toast.error("Google sign-in isn't available right now. Please continue with email.");
+      setOauthLoading(null);
+    }
   };
 
   const handleGoogle = async () => {
@@ -723,7 +743,6 @@ export function GlassAuth({ redirectTo = "/dashboard", mfaFactorId }: { redirect
       toast.error("One quick security check is needed before you continue.");
       return;
     }
-    try { sessionStorage.setItem("warp_auth_redirect", redirectTo); } catch { /* optional */ }
     setOauthLoading("google");
     // One-time verification at login: validate the checkbox token once and
     // set the bh_verified cookie before Google opens.
@@ -894,7 +913,7 @@ export function GlassAuth({ redirectTo = "/dashboard", mfaFactorId }: { redirect
         {modal}
 
         <div className={cn( "fixed top-4 left-4 z-20 flex items-center gap-2", "md:left-1/2 md:-translate-x-1/2" )}>
-            <WarpLogo size={30} animated={false} />
+            <WarpWordmark size={36} />
         </div>
 
         <div className={cn("flex w-full min-h-screen items-center justify-center bg-card", "relative overflow-hidden")}>
@@ -1041,3 +1060,4 @@ export function GlassAuth({ redirectTo = "/dashboard", mfaFactorId }: { redirect
     </div>
   );
 };
+

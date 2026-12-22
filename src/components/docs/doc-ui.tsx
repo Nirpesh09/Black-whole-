@@ -230,6 +230,11 @@ export function DocVideo({
   );
 }
 
+/** Inline code is phrasing content and can safely appear inside a paragraph. */
+export function InlineCode({ children }: { children: ReactNode }) {
+  return <code className="break-words rounded bg-muted px-1 py-0.5 text-[0.9em] text-foreground">{children}</code>;
+}
+
 export function Code({ children }: { children: ReactNode }) {
   return (
     <pre className="my-5 overflow-x-auto rounded-xl border border-border bg-[#080b0d] p-4 text-[13px] leading-relaxed text-foreground">

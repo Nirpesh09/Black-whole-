@@ -3,15 +3,20 @@
 // Use this for admin operations in server functions and server routes only.
 // For user-authenticated queries (with RLS), use the auth middleware instead.
 import { createClient } from '@supabase/supabase-js';
-import { configuredServiceRoleKey, configuredSupabasePair, resolveSupabaseEndpointSync, resolveServiceKeySync, warmServiceKey } from '@/lib/supabase-endpoint.server';
+import { configuredServiceRoleKey, configuredSupabasePair, resolveSupabaseEndpointSync, resolveServiceKeySync, resolveServiceKey } from '@/lib/supabase-endpoint.server';
 import type { Database } from './types';
 
 function isNewSupabaseApiKey(value: string): boolean {
   return value.startsWith('sb_publishable_') || value.startsWith('sb_secret_');
 }
 
-function createSupabaseFetch(supabaseKey: string): typeof fetch {
-  return (input, init) => {
+function createSupabaseFetch(url: string, initialKey: string): typeof fetch {
+  return async (input, init) => {
+    // The SDK is cached, but either owned service-key alias may have changed
+    // or been rejected. Await the server-only verified key before each request
+    // (cached in the resolver), not merely a fire-and-forget warm-up.
+    const supabaseKey = await resolveServiceKey(url);
+    if (!supabaseKey) throw new Error("Supabase server key is not configured for this project.");
     const headers = new Headers(
       typeof Request !== 'undefined' && input instanceof Request ? input.headers : undefined,
     );
@@ -21,8 +26,9 @@ function createSupabaseFetch(supabaseKey: string): typeof fetch {
     }
 
     // New Supabase API keys are opaque strings, not bearer JWTs.
-    if (isNewSupabaseApiKey(supabaseKey) && headers.get('Authorization') === `Bearer ${supabaseKey}`) {
-      headers.delete('Authorization');
+    if (headers.get('Authorization') === `Bearer ${initialKey}` || headers.get('Authorization') === `Bearer ${supabaseKey}`) {
+      if (isNewSupabaseApiKey(supabaseKey)) headers.delete('Authorization');
+      else headers.set('Authorization', `Bearer ${supabaseKey}`);
     }
 
     headers.set('apikey', supabaseKey);
@@ -38,8 +44,8 @@ function createSupabaseAdminClient() {
   // with "unrecognized JWT kid".
   // Verified pair — see supabase-endpoint.server.ts. The URL must be the one
   // the service key belongs to, or every admin call 401s. This client is built
-  // behind a synchronous Proxy, so it reads the cached resolution and the
-  // module warms that cache below.
+  // behind a synchronous Proxy; its fetch resolves the service-key alias
+  // before issuing any requests.
   const SUPABASE_URL = resolveSupabaseEndpointSync().url || configuredSupabasePair().url;
   // The key that belongs to this URL wins; the other one 401s. With the own
   // project configured, only BW_ service keys are candidates — the
@@ -47,7 +53,6 @@ function createSupabaseAdminClient() {
   const SUPABASE_SERVICE_ROLE_KEY =
     (SUPABASE_URL ? resolveServiceKeySync(SUPABASE_URL) : "") ||
     configuredServiceRoleKey();
-  if (SUPABASE_URL) warmServiceKey(SUPABASE_URL);
 
   if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {
     const missing = [
@@ -61,7 +66,7 @@ function createSupabaseAdminClient() {
 
   return createClient<Database>(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
     global: {
-      fetch: createSupabaseFetch(SUPABASE_SERVICE_ROLE_KEY),
+      fetch: createSupabaseFetch(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY),
     },
     auth: {
       storage: undefined,

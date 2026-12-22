@@ -1,6 +1,5 @@
 import * as React from 'react'
 import { Body, Container, Head, Heading, Html, Img, Link, Preview, Section, Text, Hr } from '@react-email/components'
-import logo from '@/assets/email-brand-logo.gif.asset.json'
 
 export const emailBrand = {
   ink: '#101820', muted: '#52616b', accent: '#057a8d', border: '#e4eaee', surface: '#f4f8fa',
@@ -18,7 +17,7 @@ export function BrandEmailLayout({ preview, title, siteName = 'Black Whole', chi
     <Body style={{ backgroundColor: '#ffffff', fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif', margin: '0', padding: '0' }}>
       <Container style={{ width: '100%', maxWidth: '560px', padding: '36px 24px' }}>
         <Section style={{ backgroundColor: emailBrand.ink, borderRadius: '8px', textAlign: 'center', padding: '24px 16px' }}>
-          <Img src={`https://blackwhole.online${logo.url}`} width="88" height="88" alt={`${siteName} logo`} style={{ margin: '0 auto 12px', borderRadius: '8px' }} />
+          <Img src="https://blackwhole.online/brand-email.png" width="200" height="56" alt={`${siteName} logo`} style={{ margin: '0 auto 12px', borderRadius: '8px' }} />
           <Text style={{ color: '#ffffff', fontSize: '22px', fontWeight: '700', margin: '0', lineHeight: '1.4' }}>{siteName}</Text>
           <Text style={{ color: '#94dae4', fontSize: '11px', margin: '8px 0 0' }}>YOUR IDEAS. REAL WEBSITES.</Text>
         </Section>

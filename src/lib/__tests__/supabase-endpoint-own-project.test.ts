@@ -10,6 +10,7 @@ const ENV_KEYS = [
   "BW_SUPABASE_URL",
   "BW_SUPABASE_PUBLISHABLE_KEY",
   "BW_SUPABASE_ANON_KEY",
+  "BW_SUPABASE_SECRET_KEY",
   "BW_SUPABASE_SERVICE_ROLE_KEY",
   "BW_SERVICE_ROLE_KEY",
   "SUPABASE_URL",
@@ -189,6 +190,54 @@ describe("resolveSupabaseEndpointSync", () => {
 });
 
 describe("service-role key", () => {
+  it("prefers a verified dedicated modern key and preserves the existing aliases", async () => {
+    setLegacyEnv();
+    setOwnEnv();
+    process.env.BW_SUPABASE_SECRET_KEY = "sb_secret_new";
+    const { configuredServiceRoleKey, resolveServiceKey } = await load();
+    expect(configuredServiceRoleKey()).toBe("sb_secret_new");
+    await expect(resolveServiceKey(OWN_URL)).resolves.toBe("sb_secret_new");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("reprobes when the dedicated key is added after caching the legacy credential", async () => {
+    setOwnEnv();
+    const { resolveServiceKey } = await load();
+    await expect(resolveServiceKey(OWN_URL)).resolves.toBe("own-service");
+    process.env.BW_SUPABASE_SECRET_KEY = "sb_secret_new";
+    await expect(resolveServiceKey(OWN_URL)).resolves.toBe("sb_secret_new");
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("uses the existing own-project service key when the modern key is rejected", async () => {
+    setLegacyEnv();
+    setOwnEnv();
+    process.env.BW_SUPABASE_SECRET_KEY = "sb_secret_new";
+    fetchMock.mockImplementation(
+      async (_url: unknown, init: RequestInit) =>
+        new Response(null, {
+          status: new Headers(init.headers).get("apikey") === "own-service" ? 200 : 401,
+        }),
+    );
+    const { resolveServiceKey } = await load();
+    await expect(resolveServiceKey(OWN_URL)).resolves.toBe("own-service");
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not accept a nonmodern credential in the dedicated slot", async () => {
+    setOwnEnv();
+    process.env.BW_SUPABASE_SECRET_KEY = "sb_publishable_wrong";
+    const { configuredServiceRoleKey } = await load();
+    expect(configuredServiceRoleKey()).toBe("own-service");
+  });
+
+  it("does not use the dedicated owner key without the own-project URL", async () => {
+    setLegacyEnv();
+    process.env.BW_SUPABASE_SECRET_KEY = "sb_secret_new";
+    const { configuredServiceRoleKey } = await load();
+    expect(configuredServiceRoleKey()).toBe("managed-service");
+  });
+
   it("prefers BW_SUPABASE_SERVICE_ROLE_KEY, then the BW_ legacy alias, never Lovable's", async () => {
     setLegacyEnv();
     setOwnEnv();
@@ -206,6 +255,45 @@ describe("service-role key", () => {
     process.env.BW_SERVICE_ROLE_KEY = "own-legacy-alias";
     const { configuredServiceRoleKey } = await load();
     expect(configuredServiceRoleKey()).toBe("managed-service");
+  });
+
+  it("uses a verified opaque alias without a Bearer header and never tries the managed key", async () => {
+    setLegacyEnv();
+    setOwnEnv();
+    process.env.BW_SUPABASE_SERVICE_ROLE_KEY = "sb_secret_stale";
+    process.env.BW_SERVICE_ROLE_KEY = "sb_secret_active";
+    fetchMock.mockImplementation(async (url: unknown, init: RequestInit) => {
+      const headers = new Headers(init.headers);
+      expect(String(url)).toContain(OWN_URL);
+      expect(init.method).toBe("HEAD");
+      expect(headers.has("authorization")).toBe(false);
+      return new Response(null, {
+        status: headers.get("apikey") === "sb_secret_active" ? 200 : 401,
+      });
+    });
+    const { resolveServiceKey, resolveServiceKeySync } = await load();
+    await expect(resolveServiceKey(OWN_URL)).resolves.toBe("sb_secret_active");
+    expect(resolveServiceKeySync(OWN_URL)).toBe("sb_secret_active");
+    await expect(resolveServiceKey(OWN_URL)).resolves.toBe("sb_secret_active");
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not probe an old client URL after an owned project cutover", async () => {
+    setLegacyEnv();
+    setOwnEnv();
+    const { resolveServiceKey } = await load();
+    await expect(resolveServiceKey(MANAGED_URL)).resolves.toBe("");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("does not treat a browser publishable key as an admin credential", async () => {
+    setLegacyEnv();
+    setOwnEnv();
+    process.env.BW_SUPABASE_SERVICE_ROLE_KEY = "sb_publishable_wrong";
+    const { configuredServiceRoleKey, resolveServiceKey } = await load();
+    expect(configuredServiceRoleKey()).toBe("");
+    await expect(resolveServiceKey(OWN_URL)).resolves.toBe("");
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("probes only BW_ candidates when the own project is configured", async () => {
