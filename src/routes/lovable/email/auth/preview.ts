@@ -68,8 +68,8 @@ export const Route = createFileRoute("/lovable/email/auth/preview")({
 
         if (!apiKey) {
           return Response.json(
-            { error: 'Server configuration error' },
-            { status: 500 }
+            { error: 'Email previews are temporarily unavailable.' },
+            { status: 503 }
           )
         }
 

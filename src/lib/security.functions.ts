@@ -290,8 +290,8 @@ export const signInSecure = createServerFn({ method: "POST" })
         };
       }
     }
-    if (await ipRateLimited(ip)) return { ok: false, error: TOO_MANY };
-    const locked = await lockoutMinutesRemaining(data.email);
+    const [limited, locked] = await Promise.all([ipRateLimited(ip), lockoutMinutesRemaining(data.email)]);
+    if (limited) return { ok: false, error: TOO_MANY };
     if (locked > 0) {
       return {
         ok: false,
@@ -317,14 +317,18 @@ export const signInSecure = createServerFn({ method: "POST" })
       };
     }
 
-    await recordLoginAttempt(data.email, ip, true);
-
     // Administrators may not sign in through the normal form. The check runs
     // server-side against the real role table, after the password is verified.
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: staffRole } = await supabaseAdmin.rpc("staff_role", {
-      _user_id: result.user.id,
-    });
+    const [roleResult, profileResult] = await Promise.all([
+      supabaseAdmin.rpc("staff_role", { _user_id: result.user.id }),
+      supabaseAdmin.from("profiles").select("email_verified_at").eq("id", result.user.id).maybeSingle(),
+      recordLoginAttempt(data.email, ip, true),
+    ]);
+    if (roleResult.error || profileResult.error) {
+      return { ok: false, error: "Could not check your account. Try signing in again." };
+    }
+    const staffRole = roleResult.data;
     const isAdmin = !!staffRole;
     if (!isAdmin && data.adminPortal) {
       return { ok: false, error: "This sign-in is for Black Whole staff only." };
@@ -340,12 +344,7 @@ export const signInSecure = createServerFn({ method: "POST" })
 
     // The password is right, but this address was never verified with a code.
     // Email a fresh code and gate the session behind it.
-    const { data: profile } = await supabaseAdmin
-      .from("profiles")
-      .select("email_verified_at")
-      .eq("id", result.user.id)
-      .maybeSingle();
-    if (profile && !profile.email_verified_at) {
+    if (!profileResult.data?.email_verified_at) {
       try {
         const issued = await issueEmailVerificationCode(data.email, result.user.id);
         if (!issued) {
@@ -354,6 +353,7 @@ export const signInSecure = createServerFn({ method: "POST" })
         return { ok: true, needsEmailConfirm: true };
       } catch (err) {
         console.error("Verification code issue failed:", err);
+        return { ok: false, error: "Could not send a verification code. Please try again." };
       }
     }
 

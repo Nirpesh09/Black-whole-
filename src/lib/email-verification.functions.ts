@@ -79,10 +79,10 @@ async function markVerifiedAndWelcome(userId: string, email: string) {
     .maybeSingle();
   if (profile && profile.email_verified_at) return;
 
-  await supabaseAdmin
+  const { error } = await supabaseAdmin
     .from("profiles")
-    .update({ email_verified_at: new Date().toISOString() })
-    .eq("id", userId);
+    .upsert({ id: userId, email_verified_at: new Date().toISOString() }, { onConflict: "id" });
+  if (error) throw new Error("Could not save email verification. Please request a new code.");
 
   // Server-only proof of mailbox ownership (users cannot edit app metadata).
   try {

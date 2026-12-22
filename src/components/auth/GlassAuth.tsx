@@ -7,11 +7,10 @@ import { ArrowRight, Mail, Lock, Eye, EyeOff, ArrowLeft, X, AlertCircle, PartyPo
 // Importing animation components from framer-motion
 import { AnimatePresence, motion, useInView, Variants, Transition } from "framer-motion";
 // Real auth wiring
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { hasVerifiedRuntimeSupabaseConfig, supabase, supabaseConfigReady } from "@/integrations/supabase/client";
-import { redirectToAppSubdomain } from "@/lib/app-subdomain";
 import { signInSecure, signUpSecure, verifyEmailSecure, resendEmailCode } from "@/lib/security.functions";
 import { beginGithubLogin } from "@/lib/github-login.functions";
 import { beginGoogleLogin } from "@/lib/google-login.functions";
@@ -249,8 +248,8 @@ function WebsiteTeaser({ id }: { id: string }) {
 type Mode = "signup" | "signin";
 type ModalStatus = 'closed' | 'loading' | 'error' | 'success' | 'emailconfirm' | 'mfa';
 
-export function GlassAuth({ redirectTo = "/dashboard" }: { redirectTo?: string }) {
-  const navigate = useNavigate();
+export function GlassAuth({ redirectTo = "/dashboard", mfaFactorId }: { redirectTo?: string; mfaFactorId: string | null }) {
+  const submitting = useRef(false);
   // Invisible bot gate: no checkbox on this page for normal people. The
   // backend scores interaction telemetry + request signals; only flagged
   // (cheap-bot-like) traffic is sent to the dedicated /verify page where
@@ -273,12 +272,24 @@ export function GlassAuth({ redirectTo = "/dashboard" }: { redirectTo?: string }
     () => telemetryRef.current?.snapshot(honeypot.length > 0) ?? null,
     [honeypot],
   );
+  const [mode, setMode] = useState<Mode>(() => {
+    try { return sessionStorage.getItem("bw.auth.mode") === "signin" ? "signin" : "signup"; }
+    catch { return "signup"; }
+  });
+  useEffect(() => {
+    try {
+      sessionStorage.removeItem("bw.auth.mode");
+      sessionStorage.removeItem("bw.auth.email");
+    } catch { /* optional */ }
+  }, []);
   const goVerify = useCallback((emailValue?: string) => {
     try {
+      sessionStorage.setItem("bw.auth.mode", mode);
       if (emailValue) sessionStorage.setItem("bw.auth.email", emailValue.trim());
     } catch { /* ignore */ }
-    window.location.assign("/verify?return=/auth");
-  }, []);
+    const back = "/auth?redirect=" + encodeURIComponent(redirectTo);
+    window.location.assign("/verify?return=" + encodeURIComponent(back));
+  }, [mode, redirectTo]);
   // The backend decides; the form itself never blocks on a checkbox.
   const humanOk = true;
 
@@ -375,13 +386,9 @@ export function GlassAuth({ redirectTo = "/dashboard" }: { redirectTo?: string }
         await googleBridgeFallback();
         return;
       }
-      // Signed in via Google one-tap: hop to the app subdomain when we
-      // are on the main host; stay here if the subdomain is not ready.
-      if (!redirectToAppSubdomain(redirectTo)) {
-        navigate({ to: redirectTo, replace: true });
-      }
+      // AuthPage owns post-login navigation for every method.
     },
-    [ensureHumanVerified, navigate, redirectTo],
+    [ensureHumanVerified],
   );
   const googleCredentialRef = useRef(handleGoogleCredential);
   googleCredentialRef.current = handleGoogleCredential;
@@ -430,7 +437,7 @@ export function GlassAuth({ redirectTo = "/dashboard" }: { redirectTo?: string }
     };
   }, []);
 
-  const [mode, setMode] = useState<Mode>("signup");
+
   const [email, setEmail] = useState(() => {
     // Restore the email typed before a /verify detour (never the password).
     try { return sessionStorage.getItem("bw.auth.email") ?? ""; } catch { return ""; }
@@ -440,9 +447,10 @@ export function GlassAuth({ redirectTo = "/dashboard" }: { redirectTo?: string }
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [authStep, setAuthStep] = useState("email");
-  const [modalStatus, setModalStatus] = useState<ModalStatus>('closed');
+  const [status, setModalStatus] = useState<ModalStatus>('closed');
+  const [checkingFactor, setCheckingFactor] = useState(false);
+  const modalStatus = mfaFactorId ? (checkingFactor ? "loading" : "mfa") : status;
   const [modalErrorMessage, setModalErrorMessage] = useState('');
-  const [mfaFactorId, setMfaFactorId] = useState<string | null>(null);
   const [mfaCode, setMfaCode] = useState("");
   const [confirmCode, setConfirmCode] = useState("");
   const [confirmBusy, setConfirmBusy] = useState(false);
@@ -546,12 +554,11 @@ export function GlassAuth({ redirectTo = "/dashboard" }: { redirectTo?: string }
     setModalStatus("closed");
     setModalErrorMessage("");
     setMfaCode("");
-    setMfaFactorId(null);
   };
 
   /** Core auth — called by the form submit and by the step arrow in sign-in mode. */
   const submitAuth = async () => {
-    if (modalStatus !== 'closed') return;
+    if (modalStatus !== 'closed' || submitting.current) return;
     if (mode === "signup") {
       if (authStep !== 'confirmPassword') return;
       if (password !== confirmPassword) {
@@ -567,17 +574,20 @@ export function GlassAuth({ redirectTo = "/dashboard" }: { redirectTo?: string }
       setModalStatus('error');
       return;
     }
+    submitting.current = true;
     setModalStatus('loading');
     try {
+      const signal = AbortSignal.timeout(30000);
       const result = mode === "signup"
         ? await runSignUp({
+            signal,
             data: {
               email: email.trim(),
               password,
               botTelemetry: botTelemetry() ?? undefined,
             },
           })
-        : await runSignIn({ data: { email: email.trim(), password, botTelemetry: botTelemetry() ?? undefined } });
+        : await runSignIn({ signal, data: { email: email.trim(), password, botTelemetry: botTelemetry() ?? undefined } });
       if (!result.ok) {
         if ((result as { needsVerify?: boolean }).needsVerify) {
           // Backend flagged this attempt: dedicated checkbox page, then back.
@@ -594,23 +604,14 @@ export function GlassAuth({ redirectTo = "/dashboard" }: { redirectTo?: string }
         return;
       }
       const { accessToken, refreshToken } = result as { accessToken: string; refreshToken: string };
-      await supabaseConfigReady;
       const { error: sessionError } = await supabase.auth.setSession({ access_token: accessToken, refresh_token: refreshToken });
       if (sessionError) throw sessionError;
-      // If the account has an authenticator app, ask for the code first.
-      const { data: factors, error: factorError } = await supabase.auth.mfa.listFactors();
-      if (factorError) throw factorError;
-      const factor = (factors?.totp ?? []).find((f) => f.status === "verified");
-      if (factor) {
-        setMfaFactorId(factor.id);
-        setMfaCode("");
-        setModalStatus('mfa');
-        return;
-      }
       setModalStatus('success');
     } catch (err) {
       setModalErrorMessage(err instanceof Error && err.message && err.message !== "{}" ? err.message : "Authentication failed. Please try again.");
       setModalStatus('error');
+    } finally {
+      submitting.current = false;
     }
   };
 
@@ -625,7 +626,7 @@ export function GlassAuth({ redirectTo = "/dashboard" }: { redirectTo?: string }
     if (confirmCode.length !== 6 || confirmBusy) return;
     setConfirmBusy(true);
     try {
-      const res = await runVerifyEmail({ data: { email, code: confirmCode } });
+      const res = await runVerifyEmail({ signal: AbortSignal.timeout(30000), data: { email, code: confirmCode } });
       if (res && typeof res === "object" && "ok" in res && res.ok) {
         setConfirmCode("");
         // The server mints a session for the just-verified address: log the
@@ -635,22 +636,12 @@ export function GlassAuth({ redirectTo = "/dashboard" }: { redirectTo?: string }
         // failed), fall back to the old manual sign-in.
         const tokens = res as { accessToken?: string; refreshToken?: string };
         if (tokens.accessToken && tokens.refreshToken) {
-          await supabaseConfigReady;
           const { error: sessionError } = await supabase.auth.setSession({
             access_token: tokens.accessToken,
             refresh_token: tokens.refreshToken,
           });
           if (sessionError) throw sessionError;
-          const { data: factors, error: factorError } = await supabase.auth.mfa.listFactors();
-          if (factorError) throw factorError;
-          const factor = (factors?.totp ?? []).find((f) => f.status === "verified");
-          if (factor) {
-            setMfaFactorId(factor.id);
-            setMfaCode("");
-            setModalStatus("mfa");
-          } else {
-            setModalStatus("success");
-          }
+          setModalStatus("success");
         } else {
           toast.success("Email verified! Sign in to continue.");
           setModalStatus("closed");
@@ -671,9 +662,9 @@ export function GlassAuth({ redirectTo = "/dashboard" }: { redirectTo?: string }
     if (confirmBusy) return;
     setConfirmBusy(true);
     try {
-      const result = await runResendCode({ data: { email } });
+      const result = await runResendCode({ signal: AbortSignal.timeout(20000), data: { email } });
       if (!result.ok) throw new Error("Email delivery failed.");
-      toast.success("A new code is on its way to your inbox.");
+      toast.success("Check your inbox for a code. Delivery may take a few minutes.");
     } catch {
       toast.error("Couldn't resend the code. Try again in a moment.");
     } finally {
@@ -681,21 +672,41 @@ export function GlassAuth({ redirectTo = "/dashboard" }: { redirectTo?: string }
     }
   };
 
+  const leaveMfa = async () => {
+    if (submitting.current) return;
+    submitting.current = true;
+    setCheckingFactor(true);
+    try {
+      const { error } = await supabase.auth.signOut({ scope: "local" });
+      if (error) throw error;
+      switchMode("signin");
+    } catch {
+      toast.error("Couldn’t sign out. Check your connection and try again.");
+    } finally {
+      submitting.current = false;
+      setCheckingFactor(false);
+    }
+  };
+
   const handleMfaSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!mfaFactorId || !mfaCode.trim()) return;
-    setModalStatus('loading');
+    if (!mfaFactorId || mfaCode.length !== 6 || submitting.current) return;
+    submitting.current = true;
+    setCheckingFactor(true);
     try {
       const { data: challenge, error: challengeError } = await supabase.auth.mfa.challenge({ factorId: mfaFactorId });
       if (challengeError || !challenge) throw new Error("Could not verify the code. Try again.");
       const { error } = await supabase.auth.mfa.verify({ factorId: mfaFactorId, challengeId: challenge.id, code: mfaCode.trim() });
-      if (error) throw new Error("That code didn't match.");
-      setMfaFactorId(null);
+      if (error) throw new Error("That code didn’t match.");
       setMfaCode("");
-      setModalStatus('success');
+      setModalStatus("success");
     } catch (err) {
-      setModalErrorMessage(err instanceof Error && err.message ? err.message : "Verification failed.");
-      setModalStatus('error');
+      setMfaCode("");
+
+      toast.error(err instanceof Error ? err.message : "Verification failed.");
+    } finally {
+      setCheckingFactor(false);
+      submitting.current = false;
     }
   };
 
@@ -760,7 +771,7 @@ export function GlassAuth({ redirectTo = "/dashboard" }: { redirectTo?: string }
       // blackwhole.online/auth/github and the session is redeemed
       // server-side, so the browser never routes through the auth
       // provider's domain.
-      sessionStorage.setItem("warp_auth_redirect", redirectTo);
+      try { sessionStorage.setItem("warp_auth_redirect", redirectTo); } catch { /* optional */ }
       const result = await beginGitHubLogin();
       window.location.href = result.url;
     } catch {
@@ -802,24 +813,18 @@ export function GlassAuth({ redirectTo = "/dashboard" }: { redirectTo?: string }
   };
 
   useEffect(() => {
-      if (authStep === 'password') setTimeout(() => passwordInputRef.current?.focus(), 500);
-      else if (authStep === 'confirmPassword') setTimeout(() => confirmPasswordInputRef.current?.focus(), 500);
+    const input = authStep === "password" ? passwordInputRef : authStep === "confirmPassword" ? confirmPasswordInputRef : null;
+    if (!input) return;
+    const timer = setTimeout(() => input.current?.focus(), 350);
+    return () => clearTimeout(timer);
   }, [authStep]);
 
-  // Celebration, then into the app (app subdomain when on the main host).
   useEffect(() => {
-      if (modalStatus === 'success') {
-          fireSideCanons();
-          const t = setTimeout(() => {
-            if (!redirectToAppSubdomain(redirectTo)) {
-              navigate({ to: redirectTo, replace: true });
-            }
-          }, 1600);
-          return () => clearTimeout(t);
-      }
-  }, [modalStatus, navigate, redirectTo]);
+    if (modalStatus === "success") fireSideCanons();
+  }, [modalStatus]);
 
-  const Modal = () => (
+  // A nested component type remounted the code input on every keystroke.
+  const modal = (
     <AnimatePresence>
         {modalStatus !== 'closed' && (
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
@@ -855,7 +860,7 @@ export function GlassAuth({ redirectTo = "/dashboard" }: { redirectTo?: string }
                             <input
                                 value={confirmCode}
                                 onChange={(e) => setConfirmCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
-                                placeholder="123456"
+                                autoComplete="one-time-code" aria-label="Verification code" placeholder="123456"
                                 inputMode="numeric"
                                 autoFocus
                                 className="w-40 rounded-xl border border-border bg-background px-4 py-3 text-center text-2xl tracking-[0.3em] text-foreground placeholder:text-foreground/30 focus:outline-none focus:ring-2 focus:ring-primary/50"
@@ -873,12 +878,13 @@ export function GlassAuth({ redirectTo = "/dashboard" }: { redirectTo?: string }
                             <input
                                 value={mfaCode}
                                 onChange={(e) => setMfaCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
-                                placeholder="123456"
+                                autoComplete="one-time-code" aria-label="Verification code" placeholder="123456"
                                 inputMode="numeric"
                                 autoFocus
                                 className="w-40 rounded-xl border border-border bg-background px-4 py-3 text-center text-2xl tracking-[0.3em] text-foreground placeholder:text-foreground/30 focus:outline-none focus:ring-2 focus:ring-primary/50"
                             />
-                            <GlassButton type="submit" size="sm">Verify</GlassButton>
+                            <GlassButton type="submit" size="sm" disabled={mfaCode.length !== 6}>Verify</GlassButton>
+                            <button type="button" onClick={leaveMfa} className="text-sm underline">Back to sign in</button>
                         </form>
                     </>}
                 </motion.div>
@@ -904,7 +910,7 @@ export function GlassAuth({ redirectTo = "/dashboard" }: { redirectTo?: string }
         `}</style>
 
         <Confetti ref={confettiRef} manualstart className="fixed top-0 left-0 w-full h-full pointer-events-none z-[999]" />
-        <Modal />
+        {modal}
 
         <div className={cn( "fixed top-4 left-4 z-20 flex items-center gap-2", "md:left-1/2 md:-translate-x-1/2" )}>
             <WarpWordmark size={36} />
@@ -961,7 +967,7 @@ export function GlassAuth({ redirectTo = "/dashboard" }: { redirectTo?: string }
                                     <div className="glass-input-wrap w-full"><div className="glass-input">
                                         <span className="glass-input-text-area"></span>
                                         <div className={cn( "relative z-10 flex-shrink-0 flex items-center justify-center overflow-hidden transition-all duration-300 ease-in-out", email.length > 20 && authStep === 'email' ? "w-0 px-0" : "w-10 pl-2" )}><Mail className="h-5 w-5 text-foreground/80 flex-shrink-0" /></div>
-                                        <input type="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} onKeyDown={handleKeyDown} className={cn("relative z-10 h-full w-0 flex-grow bg-transparent text-foreground placeholder:text-foreground/60 focus:outline-none transition-[padding-right] duration-300 ease-in-out delay-300", isEmailValid && authStep === 'email' ? "pr-2" : "pr-0")} />
+                                        <input type="email" autoComplete="email" aria-label="Email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} onKeyDown={handleKeyDown} className={cn("relative z-10 h-full w-0 flex-grow bg-transparent text-foreground placeholder:text-foreground/60 focus:outline-none transition-[padding-right] duration-300 ease-in-out delay-300", isEmailValid && authStep === 'email' ? "pr-2" : "pr-0")} />
                                         <div className={cn( "relative z-10 flex-shrink-0 overflow-hidden transition-all duration-300 ease-in-out", isEmailValid && authStep === 'email' ? "w-10 pr-1" : "w-0" )}><GlassButton type="button" onClick={handleProgressStep} size="icon" aria-label="Continue with email" contentClassName="text-foreground/80 hover:text-foreground"><ArrowRight className="w-5 h-5" /></GlassButton></div>
                                     </div></div>
                                 </div>
@@ -977,7 +983,7 @@ export function GlassAuth({ redirectTo = "/dashboard" }: { redirectTo?: string }
                                             <div className="relative z-10 flex-shrink-0 flex items-center justify-center w-10 pl-2">
                                                 {isPasswordValid ? <button type="button" aria-label="Toggle password visibility" onClick={() => setShowPassword(!showPassword)} className="text-foreground/80 hover:text-foreground transition-colors p-2 rounded-full">{showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}</button> : <Lock className="h-5 w-5 text-foreground/80 flex-shrink-0" />}
                                             </div>
-                                            <input ref={passwordInputRef} type={showPassword ? "text" : "password"} placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} onKeyDown={handleKeyDown} className="relative z-10 h-full w-0 flex-grow bg-transparent text-foreground placeholder:text-foreground/60 focus:outline-none" />
+                                            <input ref={passwordInputRef} type={showPassword ? "text" : "password"} autoComplete={mode === "signin" ? "current-password" : "new-password"} aria-label="Password" placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} onKeyDown={handleKeyDown} className="relative z-10 h-full w-0 flex-grow bg-transparent text-foreground placeholder:text-foreground/60 focus:outline-none" />
                                             <div className={cn( "relative z-10 flex-shrink-0 overflow-hidden transition-all duration-300 ease-in-out", isPasswordValid ? "w-10 pr-1" : "w-0" )}><GlassButton type="button" onClick={handleProgressStep} size="icon" aria-label={mode === "signin" ? "Sign in" : "Continue"} contentClassName="text-foreground/80 hover:text-foreground"><ArrowRight className="w-5 h-5" /></GlassButton></div>
                                         </div></div>
                                     </div>
@@ -997,7 +1003,7 @@ export function GlassAuth({ redirectTo = "/dashboard" }: { redirectTo?: string }
                                     <div className="relative z-10 flex-shrink-0 flex items-center justify-center w-10 pl-2">
                                         {isConfirmPasswordValid ? <button type="button" aria-label="Toggle confirm password visibility" onClick={() => setShowConfirmPassword(!showConfirmPassword)} className="text-foreground/80 hover:text-foreground transition-colors p-2 rounded-full">{showConfirmPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}</button> : <Lock className="h-5 w-5 text-foreground/80 flex-shrink-0" />}
                                     </div>
-                                    <input ref={confirmPasswordInputRef} type={showConfirmPassword ? "text" : "password"} placeholder="Confirm Password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} className="relative z-10 h-full w-0 flex-grow bg-transparent text-foreground placeholder:text-foreground/60 focus:outline-none" />
+                                    <input ref={confirmPasswordInputRef} type={showConfirmPassword ? "text" : "password"} autoComplete="new-password" aria-label="Confirm password" placeholder="Confirm Password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} className="relative z-10 h-full w-0 flex-grow bg-transparent text-foreground placeholder:text-foreground/60 focus:outline-none" />
                                     <div className={cn( "relative z-10 flex-shrink-0 overflow-hidden transition-all duration-300 ease-in-out", isConfirmPasswordValid ? "w-10 pr-1" : "w-0" )}><GlassButton type="submit" size="icon" aria-label="Finish sign-up" contentClassName="text-foreground/80 hover:text-foreground"><ArrowRight className="w-5 h-5" /></GlassButton></div>
                                 </div></div>
                             </div>

@@ -21,9 +21,10 @@ vi.mock("@/components/home/Hero", () => ({
 vi.mock("@/components/home/LiveStudio", () => ({ LiveStudio: () => null }));
 vi.mock("@/components/home/CafeBuilder", () => ({ CafeBuilder: () => null }));
 vi.mock("@/hooks/use-auth", () => ({ useAuth: () => state.auth }));
-vi.mock("@/lib/app-host", () => ({ isAppHost: () => false }));
+vi.mock("@/lib/app-host", () => ({ APP_HOST: "app.blackwhole.online", isAppHost: () => false }));
 vi.mock("@/lib/diag-flag", () => ({ diagCarryValue: () => false }));
 
+import { sessionPaintScript } from "@/lib/session-host";
 import { Route } from "../../routes/index";
 const Home = (Route.options as { component: ComponentType }).component;
 const display = (id: string) => getComputedStyle(document.getElementById(id)!).display;
@@ -33,7 +34,7 @@ let host: HTMLDivElement | undefined;
 beforeEach(() => {
   state.auth = { user: null, loading: true };
   state.navigate.mockClear();
-  delete document.documentElement.dataset.bwReturning;
+  delete document.documentElement.dataset.bwRestoring;
 });
 afterEach(() => {
   if (root) act(() => root?.unmount());
@@ -41,7 +42,7 @@ afterEach(() => {
   host?.remove();
   host = undefined;
   cleanup();
-  delete document.documentElement.dataset.bwReturning;
+  delete document.documentElement.dataset.bwRestoring;
 });
 
 describe("returning workspace entry", () => {
@@ -61,7 +62,16 @@ describe("returning workspace entry", () => {
     host = document.createElement("div");
     host.innerHTML = html;
     document.body.appendChild(host);
-    document.documentElement.dataset.bwReturning = "1";
+    // Exercise the same pre-paint script the server injects on a real reload.
+    localStorage.setItem("sb-fixture-auth-token", "fixture");
+    try {
+      const scheduleReset = vi.fn();
+      new Function("setTimeout", sessionPaintScript)(scheduleReset);
+      expect(scheduleReset).toHaveBeenCalledOnce();
+      expect(document.documentElement.dataset.bwRestoring).toBe("1");
+    } finally {
+      localStorage.removeItem("sb-fixture-auth-token");
+    }
     expect(display("bw-returning-splash")).toBe("flex");
     expect(display("main-content")).toBe("none");
     const errors: unknown[] = [];
@@ -75,7 +85,7 @@ describe("returning workspace entry", () => {
   });
 
   it("keeps home hidden once auth confirms the user even if the old hint expires during navigation", () => {
-    document.documentElement.dataset.bwReturning = "1";
+    document.documentElement.dataset.bwRestoring = "1";
     const { rerender } = render(<Home />);
     expect(display("main-content")).toBe("none");
     state.auth = { user: { id: "mock-user" }, loading: false };
@@ -85,18 +95,18 @@ describe("returning workspace entry", () => {
       replace: true,
       search: { diag: false },
     });
-    delete document.documentElement.dataset.bwReturning;
+    delete document.documentElement.dataset.bwRestoring;
     expect(display("bw-returning-splash")).toBe("flex");
     expect(display("main-content")).toBe("none");
   });
 
   it("clears stale hint and restores public content when session restoration settles signed out", () => {
-    document.documentElement.dataset.bwReturning = "1";
+    document.documentElement.dataset.bwRestoring = "1";
     const { rerender } = render(<Home />);
     expect(display("main-content")).toBe("none");
     state.auth = { user: null, loading: false };
     rerender(<Home />);
-    expect(document.documentElement.dataset.bwReturning).toBeUndefined();
+    expect(document.documentElement.dataset.bwRestoring).toBeUndefined();
     expect(display("bw-returning-splash")).toBe("none");
     expect(display("main-content")).not.toBe("none");
     expect(state.navigate).not.toHaveBeenCalled();

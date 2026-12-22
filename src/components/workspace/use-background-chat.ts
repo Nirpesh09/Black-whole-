@@ -5,7 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { reportWatcherError } from "@/lib/watcher.functions";
 import { sanitizeUserText } from "@/lib/ai-errors";
-import { authFetch, rememberToken } from "@/lib/auth-fetch";
+import { authFetch } from "@/lib/auth-fetch";
 import { filesVersionChanged, newlyTouchedFiles } from "@/lib/agent-message-parts";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -88,9 +88,6 @@ export type BgRunView = {
 
 export type BgStatus = "submitted" | "streaming" | "ready" | "error";
 
-// Token holder lives outside React state so the poll loop always has it.
-const tokenRef = { current: "" };
-
 const POLL_MS = 2000;
 const BG_MSG_ID = "__bg_run_progress__";
 
@@ -118,7 +115,6 @@ async function uploadProjectAsset(file: File, projectId: string): Promise<string
     form.append("projectId", projectId);
     const res = await authFetch("/api/project-assets", {
       method: "POST",
-      headers: { Authorization: `Bearer ${tokenRef.current}` },
       body: form,
       signal: AbortSignal.timeout(30_000),
     });
@@ -271,34 +267,7 @@ export function useBackgroundChat(opts: {
   const status: BgStatus = error ? "error" : run ? "streaming" : "ready";
   const busy = run !== null;
 
-  const authHeaders = useCallback(
-    () => ({
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${tokenRef.current}`,
-    }),
-    [],
-  );
-
-  // The access token expires (about an hour). A chat left open, or a phone
-  // tab that was backgrounded, would keep sending the dead token and every
-  // request came back 401 "Unauthorized" — and retrying re-sent the same dead
-  // token. Re-read the live session (the SDK refreshes it when needed) right
-  // before each request, so a send never goes out with a stale credential.
-  const freshAuthHeaders = useCallback(async () => {
-    try {
-      const { data } = await supabase.auth.getSession();
-      const live = data.session?.access_token;
-      if (live) tokenRef.current = live;
-    } catch {
-      /* fall back to the last known token */
-    }
-    return {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${tokenRef.current}`,
-    };
-  }, []);
-
-  const finishingRef=useRef<string|null>(null);
+  const finishingRef = useRef<string | null>(null);
   const loadHistory = useCallback(async (expectedRun?:string) => {
     const { data: rows,error } = await supabase
       .from("messages")
@@ -444,9 +413,7 @@ export function useBackgroundChat(opts: {
     if (!r) return;
     let json: { run?: AnyPart };
     try {
-      const res = await authFetch(`/api/agent-background?runId=${r.runId}`, {
-        headers: { Authorization: `Bearer ${tokenRef.current}` },
-      });
+      const res = await authFetch(`/api/agent-background?runId=${r.runId}`, { method: "GET" });
       if (!res.ok) return; // transient; try again next tick
       json = await res.json();
     } catch {
@@ -553,7 +520,7 @@ export function useBackgroundChat(opts: {
       try {
         const res = await authFetch("/api/agent-background", {
           method: "POST",
-          headers: await freshAuthHeaders(),
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify(getBodyRef.current(withoutDanglingToolCalls(next.slice(-60)))),
         });
         if (!res.ok) {
@@ -607,7 +574,7 @@ export function useBackgroundChat(opts: {
         return;
       }
     },
-    [startPolling, freshAuthHeaders, projectId, setQueued],
+    [startPolling, projectId, setQueued],
   );
 
   const sendMessage = useCallback(
@@ -682,7 +649,7 @@ export function useBackgroundChat(opts: {
       try {
         const res = await authFetch(`/api/agent-background?runId=${r.runId}`, {
           method: "PATCH",
-          headers: await freshAuthHeaders(),
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ status: "stopped" }),
         });
         const j = (await res.json().catch(() => null)) as { summary?: string } | null;
@@ -696,7 +663,7 @@ export function useBackgroundChat(opts: {
       void stoppedSummary;
       await loadHistory();
     }
-  }, [authHeaders, loadHistory, stopPolling, clearProgressMessage]);
+  }, [loadHistory, stopPolling, clearProgressMessage]);
 
   const regenerate = useCallback(() => {
     if (runRef.current || startingRef.current) return;
@@ -721,29 +688,14 @@ export function useBackgroundChat(opts: {
     void startRun(msgs.slice(0,msgs.indexOf(lastUser)+1).filter(m=>m.id!==BG_MSG_ID), text).finally(()=>{if(startingRef.current===starting)startingRef.current=null});
   }, [startRun]);
 
-  // Keep the module-level token in step with Supabase's own refresh, so the
-  // poll loop uses the refreshed credential.
-  useEffect(() => {
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (session?.access_token) { tokenRef.current = session.access_token; rememberToken(session.access_token); }
-    });
-    return () => sub.subscription.unsubscribe();
-  }, []);
-
   // On return, load history and observe the same run.
   useEffect(() => {
     let alive = true;
     (async () => {
-      const { data } = await supabase.auth.getSession();
-      if (!alive) return;
-      tokenRef.current = data.session?.access_token ?? "";
-      rememberToken(tokenRef.current);
       await loadHistory();
       if (!alive) return;
       try {
-        const res = await authFetch(`/api/agent-background?projectId=${projectId}`, {
-          headers: { Authorization: `Bearer ${tokenRef.current}` },
-        });
+        const res = await authFetch(`/api/agent-background?projectId=${projectId}`, { method: "GET" });
         if(!res.ok)throw new Error("Could not check for active builds.");
         const data2 = (await res.json()) as { runs?: AnyPart[] };
         const runs = (data2.runs ?? []) as AnyPart[];

@@ -1,29 +1,7 @@
-/**
- * Pure session helpers for the login flow.
- *
- * No imports, no Supabase client, no network: everything here is a pure
- * function over a token string or a storage snapshot, so it is unit-tested
- * in src/lib/__tests__/login-fixes.test.ts and safe to import from both
- * client components and server functions.
- *
- * Why this exists (2026-12-06, login broken on the phone):
- * - Every server-function call awaited supabase.auth.getSession() first
- *   (auth-attacher.ts), and every agent API call did the same
- *   (auth-fetch.ts currentToken). On a slow connection that serialises
- *   every call behind an auth round-trip, and a transiently slow token
- *   refresh makes getSession() return null — so calls went out with NO
- *   Authorization header ("Unauthorized: No authorization header provided")
- *   even though the user was signed in. The fix is a cached token: read
- *   it from memory while it is still fresh, and only hit getSession()
- *   when it is missing or about to expire.
- * - The _authenticated route guard failed closed on a slow getSession()
- *   (6s timeout, then redirect to /auth), while the /auth page bounces a
- *   signed-in user straight back to /dashboard — a redirect loop that a
- *   hard refresh "fixed" by re-reading the session from storage. The fix
- *   is readStoredSession(): a non-expired token in storage proves the
- *   sign-in without any network, so the guard lets the navigation through
- *   and the client hydrates the session a moment later.
- */
+import type { Session } from "@supabase/supabase-js";
+
+// Token freshness and MFA are UI hints. The server validates credentials.
+// Never use an arbitrary localStorage row as a session or a route identity.
 
 // A token this close to expiring is treated as stale: the refresh (or the
 // next getSession) must run before it is used.
@@ -31,16 +9,28 @@ export const TOKEN_FRESHNESS_MARGIN_MS = 60_000;
 
 function base64UrlDecode(input: string): string {
   const b64 =
-    input.replace(/-/g, "+").replace(/_/g, "/") +
-    "=".repeat((4 - (input.length % 4)) % 4);
+    input.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - (input.length % 4)) % 4);
   // atob exists in browsers and in Node 16+ (vitest). The percent-encoding
   // round-trip keeps non-ASCII payloads (names, emails) intact.
   const bin = atob(b64);
   return decodeURIComponent(
-    [...bin]
-      .map((c) => `%${c.charCodeAt(0).toString(16).padStart(2, "0")}`)
-      .join(""),
+    [...bin].map((c) => `%${c.charCodeAt(0).toString(16).padStart(2, "0")}`).join(""),
   );
+}
+
+/** Keep the authenticator form open until the SDK issues an elevated session. */
+export function pendingTotp(session: Session | null): string | null {
+  const factor = session?.user.factors?.find(
+    (f) => f.factor_type === "totp" && f.status === "verified",
+  );
+  if (!session || !factor) return null;
+  try {
+    const claims = JSON.parse(base64UrlDecode(session.access_token.split(".")[1]));
+    if (claims?.aal === "aal2") return null;
+  } catch {
+    // An unreadable token cannot show that verification has completed.
+  }
+  return factor.id;
 }
 
 /** Expiry of a JWT in ms since epoch, or null when it cannot be read. */
@@ -71,14 +61,7 @@ export function isTokenFresh(
 }
 
 // ---------------------------------------------------------------------------
-// In-memory access-token cache. The single writer is rememberToken(), called
-// from the auth state listener (use-background-chat) and from currentToken()
-// after a getSession()/refresh; the readers are getCachedToken() (used by the
-// server-function attacher and the agent API client). A token is only ever
-// served while it is provably fresh, so a stale cache can never send a dead
-// credential — the worst case is one extra getSession() call.
-// ---------------------------------------------------------------------------
-
+// Only the shared browser-session listener writes here. Clear on sign-out.
 let cachedToken: string | null = null;
 
 export function rememberToken(token: string | null | undefined): void {
@@ -153,8 +136,7 @@ export function readStoredSession(
     const row = parsed as Record<string, unknown>;
     const accessToken = row.access_token;
     if (typeof accessToken !== "string" || !accessToken) continue;
-    const refreshToken =
-      typeof row.refresh_token === "string" ? row.refresh_token : "";
+    const refreshToken = typeof row.refresh_token === "string" ? row.refresh_token : "";
     // Supabase stores expires_at in seconds; fall back to the JWT exp.
     const expiresAtMs =
       typeof row.expires_at === "number" && Number.isFinite(row.expires_at)

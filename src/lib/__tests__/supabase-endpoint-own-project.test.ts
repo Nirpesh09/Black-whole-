@@ -308,3 +308,20 @@ describe("service-role key", () => {
     }
   });
 });
+
+it("coalesces a burst of cold endpoint checks and reuses the verified pair", async () => {
+  setOwnEnv();
+  const { resolveSupabaseEndpoint } = await load();
+  const results = await Promise.all(Array.from({ length: 12 }, () => resolveSupabaseEndpoint()));
+  expect(results.every((r) => r.verified && r.url === OWN_URL)).toBe(true);
+  expect((await resolveSupabaseEndpoint()).url).toBe(OWN_URL);
+  expect(fetchMock).toHaveBeenCalledOnce();
+});
+
+it("shares one service check across concurrent clients on the same project", async () => {
+  setOwnEnv();
+  const { resolveServiceKey } = await load();
+  const keys = await Promise.all(Array.from({ length: 12 }, () => resolveServiceKey(OWN_URL)));
+  expect(new Set(keys)).toEqual(new Set(["own-service"]));
+  expect(fetchMock).toHaveBeenCalledOnce();
+});

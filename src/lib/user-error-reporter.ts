@@ -1,3 +1,5 @@
+import { browserSnapshot } from "./browser-session";
+
 // Real-user error reporter. Runs in every visitor's browser and silently sends
 // any JS error, unhandled rejection, or server (5xx) failure to /api/report-error,
 // which emails the owner (de-duplicated) so problems real users hit get fixed fast.
@@ -19,23 +21,6 @@ function remember(line: string) {
   if (recent.length > RECENT_MAX) recent.shift();
 }
 
-function currentUserEmail(): string | undefined {
-  try {
-    // Supabase stores the session in localStorage under sb-<ref>-auth-token.
-    for (let i = 0; i < localStorage.length; i++) {
-      const k = localStorage.key(i);
-      if (k && /^sb-.*-auth-token$/.test(k)) {
-        const v = JSON.parse(localStorage.getItem(k) || "null");
-        const email = v?.user?.email ?? v?.currentSession?.user?.email;
-        if (typeof email === "string") return email;
-      }
-    }
-  } catch {
-    /* ignore */
-  }
-  return undefined;
-}
-
 function report(kind: string, message: string, stack?: string) {
   try {
     if (sent >= MAX_PER_PAGE_LOAD) return;
@@ -48,10 +33,11 @@ function report(kind: string, message: string, stack?: string) {
       kind,
       message: message.slice(0, 500),
       stack: stack?.slice(0, 2000),
-      pageUrl: location.href.slice(0, 500),
+      // Verification codes and recovery links belong only to the auth page.
+      pageUrl: (location.origin + location.pathname).slice(0, 500),
       userAgent: navigator.userAgent.slice(0, 220),
       viewport: `${window.innerWidth}x${window.innerHeight}`,
-      userEmail: currentUserEmail(),
+      userEmail: browserSnapshot().session?.user.email,
       recent: recent.slice(),
     });
 
@@ -81,7 +67,7 @@ export function installUserErrorReporter(): void {
     // Resource load failures (img/script) arrive here without an Error object.
     const target = ev.target as (HTMLElement & { src?: string; href?: string }) | null;
     if (target && target !== (window as unknown) && (target.src || target.href)) {
-      const url = target.src || target.href || "";
+      const url = (target.src || target.href || "").split(/[?#]/)[0];
       // Only our own assets matter; third-party (ads, fonts) are not ours to fix.
       if (url.startsWith(location.origin)) {
         remember(`asset failed: ${url}`);

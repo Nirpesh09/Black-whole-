@@ -1,3 +1,4 @@
+import { cleanSignOut } from "@/lib/sign-out";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQueryClient } from "@tanstack/react-query";
@@ -317,12 +318,7 @@ function AccountSection({ mock }: { mock?: SettingsMock }) {
   async function signOut() {
     if (signingOut) return;
     setSigningOut(true);
-    try {
-      await supabase.auth.signOut();
-    } catch {
-      /* ignore */
-    }
-    navigate({ to: "/auth" });
+    if (!(await cleanSignOut(qc, navigate, "/auth"))) setSigningOut(false);
   }
 
   return (
@@ -889,7 +885,8 @@ function ShortcutsSection() {
 function ArchivedSection({ mock }: { mock?: SettingsMock }) {
   const listFn = useServerFn(listProjects);
   const { data, isLoading } = useQuery({
-    queryKey: ["projects-page"],
+    queryKey: ["projects"],
+    staleTime: 15000,
     queryFn: () => listFn(),
   });
   const archived: NonNullable<SettingsMock["archived"]> =

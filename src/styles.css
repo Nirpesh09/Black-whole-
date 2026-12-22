@@ -5428,3 +5428,23 @@ html[data-bw-theme="white"] .bw-hero-sub { text-shadow: none; }
     animation: none !important;
   }
 }
+
+/* Only suppress the public entry screen while a returning session resolves. */
+html[data-bw-restoring] [data-bw-entry] {
+  visibility: hidden;
+}
+
+/* The homepage renders its own branded splash. Reserve the spinner for auth. */
+html[data-bw-restoring] body:not(:has(#bw-returning-splash))::after {
+  content: "";
+  position: fixed;
+  top: calc(50% - 12px);
+  left: calc(50% - 12px);
+  width: 24px;
+  height: 24px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+  pointer-events: none;
+}

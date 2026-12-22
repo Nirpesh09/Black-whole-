@@ -1,3 +1,4 @@
+import { authFetch } from "@/lib/auth-fetch";
 import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -5,7 +6,6 @@ import { useServerFn } from "@tanstack/react-start";
 import { FlaskConical, Sparkles, ExternalLink } from "lucide-react";
 import { Spinner } from "@/components/ui/spinner";
 import { getModelRuns, type ModelRun } from "@/lib/model-lab.functions";
-import { supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/_authenticated/lab/model")({
   head: () => ({
@@ -126,12 +126,9 @@ function ModelLab() {
     setError(null);
     setAnswer("");
     try {
-      const { data: session } = await supabase.auth.getSession();
-      const token = session.session?.access_token;
-      if (!token) throw new Error("No session — sign in again.");
-      const res = await fetch("/api/bw-model/v1/chat/completions", {
+      const res = await authFetch("/api/bw-model/v1/chat/completions", {
         method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           model: "blackwhole-1",
           messages: [{ role: "user", content: prompt }],

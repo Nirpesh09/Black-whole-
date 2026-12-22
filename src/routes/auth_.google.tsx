@@ -8,7 +8,7 @@ import { toast } from "sonner";
 import { WarpLogo } from "@/components/WarpLogo";
 import { hasVerifiedRuntimeSupabaseConfig, supabase, supabaseConfigReady } from "@/integrations/supabase/client";
 import { completeRuntimeOAuthSession } from "@/lib/google-oauth-recovery";
-import { redirectToAppSubdomain, safeAppPath } from "@/lib/app-subdomain";
+import { takeLoginDestination } from "@/lib/app-subdomain";
 import { completeGoogleLogin, isGoogleLoginState } from "@/lib/google-login.functions";
 
 export const Route = createFileRoute("/auth_/google")({
@@ -50,11 +50,8 @@ function GoogleCallbackPage() {
       return;
     }
 
-    // The server exchanges the code and redeems the session link itself;
-    // here we only store the session. The provider handshake stays on
-    // blackwhole.online; the final landing hops to the app subdomain
-    // (guarded: if the subdomain is not ready yet we stay here).
-    completeLogin({ data: { code, state } })
+    // Store the session on the callback origin using the runtime project.
+    completeLogin({ data: { code, state }, signal: AbortSignal.timeout(30000) })
       .then(async (res) => {
         const { error: sessionError } = await completeRuntimeOAuthSession(
           supabaseConfigReady,
@@ -72,16 +69,7 @@ function GoogleCallbackPage() {
         setStatus("done");
         setMessage(res.name ? `Signed in as ${res.name}` : "Signed in with Google");
         toast.success("Signed in with Google");
-        // Re-sanitize the stored landing path: the sole writer sanitizes
-        // today, but this page must not trust that — a future unsanitized
-        // writer would otherwise turn this into an open redirect.
-        const target = safeAppPath(sessionStorage.getItem("warp_auth_redirect"));
-        sessionStorage.removeItem("warp_auth_redirect");
-        window.setTimeout(() => {
-          if (!redirectToAppSubdomain(target)) {
-            navigate({ to: target, replace: true });
-          }
-        }, 400);
+        void navigate({ href: takeLoginDestination(), replace: true });
       })
       .catch((e) => {
         setStatus("failed");

@@ -1,91 +1,79 @@
-import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
+import { createFileRoute, Outlet, redirect, useRouter } from "@tanstack/react-router";
+import { useEffect } from "react";
 import { BadgeUnlockWatcher } from "@/components/rewards/BadgeUnlockWatcher";
-import { supabase, supabaseConfigReady } from "@/integrations/supabase/client";
 import { StaffPortalGuard } from "@/components/admin/StaffPortalGuard";
+import { useAuth } from "@/hooks/use-auth";
+import { safeAppPath } from "@/lib/app-subdomain";
+import { pendingTotp } from "@/lib/auth-session";
+import { browserSnapshot, getBrowserSession } from "@/lib/browser-session";
+import { onboardingComplete } from "@/lib/onboarding";
 
-// A timeout is not a signed-out result. Surface a retryable route error
-// instead of bouncing between /auth and /dashboard on a slow connection.
-async function withTimeout<T>(operation: PromiseLike<T>, message: string): Promise<T> {
-  let timeout: ReturnType<typeof setTimeout> | undefined;
-  try {
-    return await Promise.race([
-      Promise.resolve(operation),
-      new Promise<never>((_, reject) => {
-        timeout = setTimeout(() => reject(new Error(message)), 12000);
-      }),
-    ]);
-  } finally {
-    clearTimeout(timeout);
-  }
+class AccountCheckError extends Error {}
+
+function checkFailed(): never {
+  throw new AccountCheckError("Could not check your account.");
 }
-
-/**
- * Onboarding is asked once per signed-in user, not once per navigation. The
- * check below still runs the first time we see a user (and any time we could
- * not confirm completion), so new accounts are never skipped.
- */
-let onboardingVerifiedFor: string | null = null;
 
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
-  beforeLoad: async ({ location }) => {
-    await withTimeout(supabaseConfigReady, "Connection is taking longer than expected. Please retry.");
-    const { data, error } = await withTimeout(
-      supabase.auth.getSession(),
-      "Session restore is taking longer than expected. Please retry.",
+  beforeLoad: async ({ location, context }) => {
+    const session = await getBrowserSession().catch(checkFailed);
+    const setup = location.pathname.replace(/\/$/, "") === "/onboarding";
+    const destination = safeAppPath(
+      setup ? new URLSearchParams(location.searchStr).get("redirect") : location.href,
     );
-    if (error) throw new Error("Could not restore your session. Please retry.");
-    const user = data.session?.user;
-    if (!user) {
-      throw redirect({
-        to: "/auth",
-        search: {
-          redirect: location.pathname === "/" ? "/dashboard" : location.pathname,
-        },
-      });
+    if (!session || pendingTotp(session)) {
+      throw redirect({ to: "/auth", search: { redirect: destination }, replace: true });
     }
 
-    // New accounts answer the onboarding questions exactly once.
-    if (!location.pathname.startsWith("/onboarding") && onboardingVerifiedFor !== user.id) {
-      const { data: profile, error: profileError } = await withTimeout(
-        supabase.from("profiles").select("onboarding_completed_at").eq("id", user.id).maybeSingle(),
-        "Could not load your profile. Please retry.",
-      );
-      if (profileError) throw new Error("Could not check your profile. Please retry.");
-      // A missing profile row must not sail through to the dashboard:
-      // without a row there is nothing to mark complete, so the gate
-      // sends the user to onboarding instead of failing open.
-      if (!profile || !profile.onboarding_completed_at) {
-        throw redirect({ to: "/onboarding" });
-      }
-      if (profile?.onboarding_completed_at) {
-        onboardingVerifiedFor = user.id;
-      }
+    const complete = await onboardingComplete(context.queryClient, session.user.id).catch(
+      checkFailed,
+    );
+    if (browserSnapshot().session?.user.id !== session.user.id) {
+      throw redirect({ to: "/auth", search: { redirect: destination }, replace: true });
     }
-
-    return { user };
+    if (!complete && !setup) {
+      throw redirect({ to: "/onboarding", search: { redirect: destination }, replace: true });
+    }
+    if (complete && setup) {
+      throw redirect({ href: destination, replace: true });
+    }
+    return { user: session.user };
   },
-  errorComponent: ({ reset }) => (
-    <div className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-background px-6 text-center text-foreground">
-      <h1 className="text-xl font-semibold">We couldn't restore your account</h1>
-      <p className="text-sm text-muted-foreground">Your session may still be active. Check your connection and try again.</p>
-      <button type="button" className="rounded-md border px-4 py-2" onClick={() => reset()}>
+  errorComponent: ({ error }) => {
+    if (!(error instanceof AccountCheckError)) throw error;
+    return <AccountRetry />;
+  },
+  component: AuthenticatedLayout,
+});
+
+function AccountRetry() {
+  return (
+    <main className="grid min-h-dvh place-content-center gap-4 p-6 text-center">
+      <h1 className="text-xl font-semibold">We couldn’t load your account</h1>
+      <p>Check your connection and try again.</p>
+      <button type="button" className="underline" onClick={() => window.location.reload()}>
         Try again
       </button>
-      <button type="button" className="text-sm underline" onClick={() => window.location.reload()}>
-        Reload page
-      </button>
-    </div>
-  ),
-  component: () => (
+    </main>
+  );
+}
+
+function AuthenticatedLayout() {
+  const router = useRouter();
+  const { user } = Route.useRouteContext();
+  const auth = useAuth();
+  const changed = !auth.loading && !auth.unavailable && auth.user?.id !== user.id;
+  useEffect(() => {
+    if (changed) void router.invalidate();
+  }, [changed, router]);
+  if (auth.unavailable) return <AccountRetry />;
+  if (changed || auth.loading) return null;
+  return (
     <>
       <StaffPortalGuard />
-      {/* Awards real badges (owner, verified, streaks) once per session.
-          This route only ever renders signed in, so `enabled` is always
-          true here. Without this mount syncBadges never runs and no badge
-          is ever awarded — profiles show "No badges earned yet" forever. */}
       <BadgeUnlockWatcher enabled />
       <Outlet />
     </>
-  ),
-});
+  );
+}

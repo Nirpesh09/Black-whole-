@@ -1,3 +1,4 @@
+import { toast } from "sonner";
 import type { QueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -19,21 +20,21 @@ export async function cleanSignOut(
   } catch {
     /* cancellation is best-effort */
   }
+
+  try {
+    const { error } = await supabase.auth.signOut({ scope: "global" });
+    if (error) throw error;
+  } catch {
+    toast.error("Couldn’t sign out. Check your connection and try again.");
+    return false;
+  }
   queryClient.clear();
 
   try {
-    // Global scope (audit 2.5): the old "local" scope left a stolen
-    // refresh token usable after an ordinary logout until expiry —
-    // logging out did not end a hijacked session. Global revokes every
-    // refresh token for the account; "sign out everywhere" in Settings
-    // is now the same action, kept as the explicit button.
-    await supabase.auth.signOut({ scope: "global" });
-  } catch {
-    /* the session is being discarded regardless */
-  }
-
-  try {
     sessionStorage.removeItem("warp_auth_redirect");
+    sessionStorage.removeItem("bw.auth.email");
+    sessionStorage.removeItem("bw.auth.mode");
+    sessionStorage.removeItem("bw_war_room_invite");
     for (const key of Object.keys(localStorage)) {
       if (key.startsWith("warp_") || key.startsWith("cosmic_")) localStorage.removeItem(key);
     }
@@ -42,4 +43,5 @@ export async function cleanSignOut(
   }
 
   navigate({ to, replace: true });
+  return true;
 }

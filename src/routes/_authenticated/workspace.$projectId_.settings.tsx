@@ -1,3 +1,5 @@
+import { probeProjectSupabase } from "@/lib/project-supabase";
+import { authFetch } from "@/lib/auth-fetch";
 import "@/components/workspace/studio-workspace.css";
 import { setupChannel } from "@/components/workspace/workspace-connections";
 import { isOsBuild } from "@/lib/os-mode";
@@ -27,7 +29,6 @@ import {
 } from "@/lib/integration-keys.functions";
 import { INTEGRATIONS, type IntegrationDef } from "@/lib/integration-catalog";
 import { getProject, renameProject } from "@/lib/projects.functions";
-import { supabase } from "@/integrations/supabase/client";
 import { HistoryPanel } from "@/components/workspace/HistoryPanel";
 import { CustomDomainPanel } from "@/components/workspace/CustomDomainPanel";
 
@@ -186,13 +187,10 @@ function ProjectSettingsPage() {
 /** Ask the normal agent to do something for this project (background run). */
 async function askAgent(projectId: string, prompt: string): Promise<boolean> {
   try {
-    const { data: { session } } = await supabase.auth.getSession();
-    if (!session) return false;
-    const res = await fetch("/api/agent-background", {
+    const res = await authFetch("/api/agent-background", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        Authorization: `Bearer ${session.access_token}`,
       },
       body: JSON.stringify({
         projectId,
@@ -433,9 +431,7 @@ function DatabaseSection({ projectId }: { projectId: string }) {
     if (!url || !sbAnon.trim()) return toast.error("Enter the Supabase URL and anon key");
     setBusy(true);
     try {
-      const res = await fetch(`${url}/rest/v1/`, {
-        headers: { apikey: sbAnon.trim(), Authorization: `Bearer ${sbAnon.trim()}` },
-      });
+      const res = await probeProjectSupabase(url, sbAnon.trim());
       if (res.status !== 200) {
         toast.error("Connection failed — check the URL and anon key");
         return;

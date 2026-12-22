@@ -13,8 +13,8 @@ export const Route = createFileRoute("/lovable/email/transactional/preview")({
         const apiKey = process.env['LOVABLE_API_KEY']
         if (!apiKey) {
           return Response.json(
-            { error: 'Server configuration error' },
-            { status: 500 }
+            { error: 'Email previews are temporarily unavailable.' },
+            { status: 503 }
           )
         }
 

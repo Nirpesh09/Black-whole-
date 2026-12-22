@@ -27,7 +27,19 @@ const KNOWN_PROJECT_URLS = [
 
 const TTL_MS = 5 * 60_000;
 
-type Resolved = { url: string; key: string; at: number; verified: boolean };
+type Pair = ReturnType<typeof configuredSupabasePair>;
+type Endpoint = { url: string; key: string; verified: boolean };
+type Resolved = Endpoint & { source: Pair; at: number };
+let inFlight: { source: Pair; result: Promise<Endpoint> } | undefined;
+
+function samePair(a: Pair, b: Pair) {
+  return a.url === b.url && a.key === b.key && a.own === b.own;
+}
+
+function validCache(pair: Pair) {
+  if (!cached || !samePair(cached.source, pair)) return null;
+  return Date.now() - cached.at < (cached.verified ? TTL_MS : 15000) ? cached : null;
+}
 let cached: Resolved | null = null;
 
 async function keyWorks(url: string, key: string): Promise<boolean> {
@@ -53,10 +65,13 @@ async function keyWorks(url: string, key: string): Promise<boolean> {
  * same three sources the client does, in the same order.
  */
 function legacyEnvPair(): { url: string; key: string } {
-  const url = process.env["SUPABASE_URL"] || import.meta.env.VITE_SUPABASE_URL || "";
+  // Vite replaces direct process.env.SUPABASE_* references (even bracket
+  // literals) at build time. Read the deployed server environment first.
+  const env = process.env;
+  const url = env.SUPABASE_URL || import.meta.env.VITE_SUPABASE_URL || "";
   const key =
-    process.env["SUPABASE_PUBLISHABLE_KEY"] ||
-    process.env["SUPABASE_ANON_KEY"] ||
+    env.SUPABASE_PUBLISHABLE_KEY ||
+    env.SUPABASE_ANON_KEY ||
     import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ||
     import.meta.env.VITE_SUPABASE_ANON_KEY ||
     "";
@@ -99,23 +114,15 @@ export function configuredSupabasePair(): {
   return { ...legacyEnvPair(), own: false };
 }
 
-function envPair(): { url: string; key: string } {
-  const { url, key } = configuredSupabasePair();
-  return { url, key };
-}
-
 /**
  * Cached pair, for callers that cannot await (the admin client is built behind a
  * synchronous Proxy). Call `warmSupabaseEndpoint()` once at startup so this is
  * populated before the first request.
  */
 export function resolveSupabaseEndpointSync(): { url: string; key: string } {
-  const own = ownPair();
-  // Own project: never hand out a cached fallback project.
-  if (own) return own;
-  const { url: envUrl, key: envKey } = envPair();
-  if (cached && Date.now() - cached.at < TTL_MS) return { url: cached.url, key: cached.key };
-  return { url: envUrl, key: envKey };
+  const pair = configuredSupabasePair();
+  const { url, key } = validCache(pair) ?? pair;
+  return { url, key };
 }
 
 /** Fire-and-forget: fill the cache without blocking the caller. */
@@ -129,49 +136,36 @@ export function warmSupabaseEndpoint(): void {
  * Lovable-managed project. Without it, the legacy drift fallback applies:
  * the project the key belongs to wins over a misconfigured URL.
  */
-export async function resolveSupabaseEndpoint(): Promise<{
-  url: string;
-  key: string;
-  verified: boolean;
-}> {
-  const own = ownPair();
-  if (own) {
-    const { url, key } = own;
-    if (!key) return { url, key, verified: false };
-    if (cached && cached.url === url && cached.key === key && Date.now() - cached.at < TTL_MS) {
-      return { url, key, verified: cached.verified };
-    }
-    const verified = await keyWorks(url, key);
-    cached = { url, key, at: Date.now(), verified };
-    return { url, key, verified };
-  }
-
-  const { url, key } = envPair();
-
+export async function resolveSupabaseEndpoint(): Promise<Endpoint> {
+  const source = configuredSupabasePair();
+  const { url, key } = source;
   if (!url || !key) return { url, key, verified: false };
+  const hit = validCache(source);
+  if (hit) return { url: hit.url, key: hit.key, verified: hit.verified };
+  if (inFlight && samePair(source, inFlight.source)) return inFlight.result;
 
-  if (cached && cached.url === url && cached.key === key && Date.now() - cached.at < TTL_MS) {
-    return { url: cached.url, key: cached.key, verified: cached.verified };
+  // A cold page issues several server functions together. Probe once per
+  // configured pair, including when a legacy URL had to be corrected.
+  const result = probe(source);
+  inFlight = { source, result };
+  try {
+    const resolved = await result;
+    if (inFlight?.result === result) cached = { ...resolved, at: Date.now(), source };
+    return resolved;
+  } finally {
+    if (inFlight?.result === result) inFlight = undefined;
   }
+}
 
-  if (await keyWorks(url, key)) {
-    cached = { url, key, at: Date.now(), verified: true };
-    return { url, key, verified: true };
-  }
-
-  for (const candidate of KNOWN_PROJECT_URLS) {
-    if (candidate === url) continue;
-    if (await keyWorks(candidate, key)) {
-      console.warn(
-        `[Supabase] configured URL ${url} rejects the publishable key; using ${candidate} instead.`,
-      );
-      cached = { url: candidate, key, at: Date.now(), verified: true };
-      return { url: candidate, key, verified: true };
+async function probe({ url, key, own }: Pair): Promise<Endpoint> {
+  if (await keyWorks(url, key)) return { url, key, verified: true };
+  if (!own) {
+    for (const candidate of KNOWN_PROJECT_URLS) {
+      if (candidate !== url && (await keyWorks(candidate, key))) {
+        return { url: candidate, key, verified: true };
+      }
     }
   }
-
-  // Nothing validated: keep the configured pair and let the caller report it.
-  cached = { url, key, at: Date.now(), verified: false };
   return { url, key, verified: false };
 }
 
@@ -198,6 +192,7 @@ type ResolvedService = {
   candidates: string[];
 };
 let cachedService: ResolvedService | null = null;
+let pendingService: { url: string; candidates: string[]; result: Promise<string> } | null = null;
 
 function sameServiceCandidates(cached: string[], current: string[]): boolean {
   return cached.length === current.length && cached.every((key, index) => key === current[index]);
@@ -260,6 +255,20 @@ export async function resolveServiceKey(url: string): Promise<string> {
   ) {
     return cachedService.key;
   }
+  if (pendingService?.url === url && sameServiceCandidates(pendingService.candidates, candidates)) {
+    return pendingService.result;
+  }
+
+  const result = probeServiceKeys(url, candidates);
+  pendingService = { url, candidates, result };
+  try {
+    return await result;
+  } finally {
+    if (pendingService?.result === result) pendingService = null;
+  }
+}
+
+async function probeServiceKeys(url: string, candidates: string[]) {
   for (const key of candidates) {
     if (await serviceKeyWorks(url, key)) {
       cachedService = { url, key, at: Date.now(), verified: true, candidates };

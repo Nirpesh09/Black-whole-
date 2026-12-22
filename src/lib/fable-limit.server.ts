@@ -1,3 +1,5 @@
+import { billingRpc as rpc } from "./admin-rpc.server";
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
 // Fable (Ultra) monthly spend limit — server-only.
 //
 // Each Ultra user (the Ultra plan, plus staff: owner / super_admin /
@@ -43,7 +45,6 @@
 // 20261115000002_profile_plan_freeze.sql): concurrent sends can neither
 // lose charges nor jointly overshoot the cap, and the cap itself is
 // enforced inside the same statement.
-import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import {
   getCoarenaKey,
   getCoarenaKeyCount,
@@ -58,10 +59,7 @@ export const FABLE_MONTHLY_LIMIT_MICROCENTS = FABLE_MONTHLY_LIMIT_USD * 1_000_00
 // The bw_fable_* functions arrive with migration
 // 20261115000002_profile_plan_freeze.sql and are not in the generated
 // Supabase types yet, so RPC calls go through this alias.
-const rpc = supabaseAdmin.rpc.bind(supabaseAdmin) as unknown as (
-  fn: string,
-  args: Record<string, unknown>,
-) => Promise<{ data: unknown; error: { message: string } | null }>;
+
 
 /** Estimated blended Coarena cost, USD per 1k tokens (see header). */
 export const FABLE_USD_PER_1K_TOKENS = 0.015;

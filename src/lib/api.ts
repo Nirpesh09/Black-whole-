@@ -98,3 +98,12 @@ export async function readJsonBody<T>(req: Request, maxBytes = 1_048_576): Promi
 export function internalError(errorCode = "internal_error"): Response {
   return err(errorCode, "Something went wrong on our end. Please try again.", 500);
 }
+
+/** Ensure API clients receive a stable parseable error on unexpected failures. */
+export function apiFailure(request: Request, cause?: unknown): Response | null {
+  if (!new URL(request.url).pathname.startsWith("/api/")) return null;
+  if (cause instanceof Error && cause.message.startsWith("Missing Supabase environment variable")) {
+    return err("service_unavailable", "Account services are temporarily unavailable.", 503);
+  }
+  return err("internal_error", "The request could not be completed.", 500);
+}

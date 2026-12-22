@@ -1,7 +1,9 @@
+import { authFetch } from "@/lib/auth-fetch";
+import { getBrowserSession } from "@/lib/browser-session";
 // One checkout entry point for every paid surface.
 //
 // Never start a second provider's checkout after dismissal or an unavailable
-// gateway: that provider may charge different amounts or renewal terms.
+// gateway. That provider may charge different amounts or renewal terms.
 
 import { useCallback, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
@@ -10,7 +12,6 @@ import { prepareCardCheckout } from "@/lib/payments.functions";
 import { initializePaddle, getPaddleEnvironment } from "@/lib/paddle";
 import { toast } from "sonner";
 import { loadRazorpayCheckout } from "@/hooks/useRazorpay";
-import { supabase, supabaseConfigReady } from "@/integrations/supabase/client";
 
 import type { CreditPackId } from "@/lib/credit-packs";
 
@@ -34,10 +35,10 @@ export function useCheckout() {
   const [loading, setLoading] = useState(false);
   const [pending, setPending] = useState<CheckoutTarget | null>(null);
 
-  const payWithRazorpay = useCallback(async (plan: CheckoutTarget, token: string) => {
-    const res = await fetch("/api/razorpay-order", {
+  const payWithRazorpay = useCallback(async (plan: CheckoutTarget) => {
+    const res = await authFetch("/api/razorpay-order", {
       method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ target: plan }),
     });
     if (res.status === 503) return "unconfigured" as const;
@@ -74,11 +75,10 @@ export function useCheckout() {
         },
         handler: async (response: Record<string, string>) => {
           try {
-            const verify = await fetch("/api/razorpay-verify", {
+            const verify = await authFetch("/api/razorpay-verify", {
               method: "POST",
               headers: {
                 "Content-Type": "application/json",
-                Authorization: `Bearer ${token}`,
               },
               // The server derives the target from the Razorpay order itself
               // (audit 7.1) — the browser never tells it what was bought.
@@ -111,15 +111,11 @@ export function useCheckout() {
     setLoading(true);
     setPending(plan);
     try {
-      await supabaseConfigReady;
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
+      const session = await getBrowserSession();
       if (!session) {
         window.location.href = "/auth";
         return;
       }
-      const token = session.access_token;
 
       const method = await choosePayment(plan);
       if (!method) return;
@@ -134,9 +130,8 @@ export function useCheckout() {
         });
         return;
       }
-      const razorpay = await payWithRazorpay(plan, token).catch((err) => {
-        throw err;
-      });
+      const razorpay = await payWithRazorpay(plan);
+      if (razorpay === "dismissed") return;
       if (razorpay === "paid") {
         const isCredit =
           plan === "credit_pack" || plan.startsWith("normal_") || plan.startsWith("fable_");
@@ -147,9 +142,7 @@ export function useCheckout() {
         return;
       }
 
-      if (razorpay === "dismissed") return;
       throw new Error("Checkout is temporarily unavailable. No payment was collected.");
-
     } catch (err) {
       const message =
         err instanceof Error && err.message ? err.message : "Payment failed to start.";

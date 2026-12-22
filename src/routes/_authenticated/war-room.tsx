@@ -1,3 +1,4 @@
+import { authFetch } from "@/lib/auth-fetch";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -22,7 +23,6 @@ import {
   Users,
   X,
 } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
 import { safeHttpUrl } from "@/lib/html-sanitize";
 
 export const Route = createFileRoute("/_authenticated/war-room")({
@@ -75,14 +75,8 @@ const TOKEN_KEY = "bw_war_room_invite";
 const POLL_MS = 2000;
 const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
 
-async function authHeaders(): Promise<Record<string, string>> {
-  const { data } = await supabase.auth.getSession();
-  const token = data.session?.access_token;
-  return token ? { Authorization: `Bearer ${token}` } : {};
-}
-
 async function getJson<T>(url: string): Promise<T> {
-  const res = await fetch(url, { headers: await authHeaders() });
+  const res = await authFetch(url);
   if (res.status === 401) throw new Error("unauthorized");
   if (!res.ok) throw new Error("unavailable");
   const json = (await res.json()) as { data: T };
@@ -99,9 +93,9 @@ async function postMessage(input: {
   content: string;
   attachment?: { url: string; type: string; name: string } | null;
 }): Promise<void> {
-  const res = await fetch("/api/war-room/messages", {
+  const res = await authFetch("/api/war-room/messages", {
     method: "POST",
-    headers: { "Content-Type": "application/json", ...(await authHeaders()) },
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ room: ROOM, ...input }),
   });
   if (!res.ok) throw new Error("send_failed");
@@ -379,9 +373,9 @@ function WarRoomPage() {
     if (!token) return;
     (async () => {
       try {
-        const res = await fetch("/api/war-room/join", {
+        const res = await authFetch("/api/war-room/join", {
           method: "POST",
-          headers: { "Content-Type": "application/json", ...(await authHeaders()) },
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ token }),
         });
         if (res.ok) {
@@ -536,9 +530,8 @@ function WarRoomPage() {
     form.append("file", file);
     form.append("name", name ?? file.name);
     if (kind) form.append("kind", kind);
-    const res = await fetch("/api/war-room-attachment", {
+    const res = await authFetch("/api/war-room-attachment", {
       method: "POST",
-      headers: await authHeaders(),
       body: form,
     });
     if (!res.ok) throw new Error("upload_failed");
@@ -666,9 +659,9 @@ function WarRoomPage() {
       setConfirmKick(null);
       setManageNote(null);
       try {
-        const res = await fetch("/api/war-room/kick", {
+        const res = await authFetch("/api/war-room/kick", {
           method: "POST",
-          headers: { "Content-Type": "application/json", ...(await authHeaders()) },
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify(
             m.kind === "agent" ? { kind: "agent", name: m.name } : { kind: "person", email: m.email },
           ),
@@ -688,9 +681,9 @@ function WarRoomPage() {
       if (!m.email) return;
       setManageNote(null);
       try {
-        const res = await fetch("/api/war-room/role", {
+        const res = await authFetch("/api/war-room/role", {
           method: "POST",
-          headers: { "Content-Type": "application/json", ...(await authHeaders()) },
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ email: m.email, role }),
         });
         if (!res.ok) throw new Error("role_failed");
@@ -714,9 +707,9 @@ function WarRoomPage() {
       setManageNote(null);
       try {
         const attachment = await uploadAttachment(file);
-        const res = await fetch("/api/war-room/avatar", {
+        const res = await authFetch("/api/war-room/avatar", {
           method: "POST",
-          headers: { "Content-Type": "application/json", ...(await authHeaders()) },
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ url: attachment.url }),
         });
         if (res.status === 503) {
@@ -737,9 +730,9 @@ function WarRoomPage() {
 
   const onClearAvatar = useCallback(async () => {
     try {
-      const res = await fetch("/api/war-room/avatar", {
+      const res = await authFetch("/api/war-room/avatar", {
         method: "POST",
-        headers: { "Content-Type": "application/json", ...(await authHeaders()) },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ url: "" }),
       });
       if (!res.ok) throw new Error("avatar_failed");
@@ -754,9 +747,9 @@ function WarRoomPage() {
     setInviteBusy(true);
     setCopied(false);
     try {
-      const res = await fetch("/api/war-room/invite", {
+      const res = await authFetch("/api/war-room/invite", {
         method: "POST",
-        headers: { "Content-Type": "application/json", ...(await authHeaders()) },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ role: "member", ttlDays: 30 }),
       });
       if (!res.ok) throw new Error("failed");

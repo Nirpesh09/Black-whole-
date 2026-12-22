@@ -97,25 +97,22 @@ export const getMe = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { supabase, userId, claims } = context;
-    const { syncProviderIdentity } = await import("@/lib/identity.server");
-    await syncProviderIdentity(userId, claims as never);
-    const { data: planRow } = await supabase
-      .from("profiles")
-      .select("plan")
-      .eq("id", userId)
-      .maybeSingle();
-    // Reconcile first so the row (and its Ultra-run balance) is current.
-    await reconcileCredits(userId);
-    const { welcomeAfterSignIn } = await import('./welcome-email.server');
-    await welcomeAfterSignIn(userId);
-    const [{ data: profile }, { data: credits }, { data: isAdmin }] = await Promise.all([
-      supabase.from("profiles").select("*").eq("id", userId).maybeSingle(),
-      supabase.from("credits").select("*").eq("user_id", userId).maybeSingle(),
-      supabase.rpc("has_role", { _user_id: userId, _role: "admin" }),
+    const [{ syncProviderIdentity, resolveIdentity }, { welcomeAfterSignIn }] = await Promise.all([
+      import("@/lib/identity.server"),
+      import("./welcome-email.server"),
     ]);
-    const identity = await (await import("@/lib/identity.server"))
-      .resolveIdentity(userId)
-      .catch(() => null);
+    // Keep each read behind its own prerequisite. Profile sync, credit
+    // reconciliation, role lookup and the idempotent welcome are independent.
+    const synced = syncProviderIdentity(userId, claims as never);
+    const [{ data: profile }, { data: credits }, { data: isAdmin }, identity] = await Promise.all([
+      synced.then(() => supabase.from("profiles").select("*").eq("id", userId).maybeSingle()),
+      reconcileCredits(userId).then(() =>
+        supabase.from("credits").select("*").eq("user_id", userId).maybeSingle(),
+      ),
+      supabase.rpc("has_role", { _user_id: userId, _role: "admin" }),
+      synced.then(() => resolveIdentity(userId)).catch(() => null),
+      welcomeAfterSignIn(userId),
+    ]);
     // The profile row's plan is stale for paid users (subscriptions is the
     // billing source of truth): return the effective plan so every surface
     // reading me.profile.plan — workspace menu, Billing, Usage — agrees.
