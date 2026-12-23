@@ -289,7 +289,7 @@ export const signInSecure = createServerFn({ method: "POST" })
     if (locked > 0) {
       return {
         ok: false,
-        error: `Too many failed attempts. This account is locked for ${locked} more minute${locked === 1 ? "" : "s"}.`,
+        error: "Invalid email or password. If you have made repeated attempts, wait before trying again.",
       };
     }
 
@@ -301,13 +301,9 @@ export const signInSecure = createServerFn({ method: "POST" })
 
     if (error || !result.session) {
       await recordLoginAttempt(data.email, ip, false);
-      const remaining = await lockoutMinutesRemaining(data.email);
       return {
         ok: false,
-        error:
-          remaining > 0
-            ? `Too many failed attempts. This account is locked for ${remaining} minutes.`
-            : (readableAuthError(error) ?? "Invalid email or password."),
+        error: "Invalid email or password. If you have made repeated attempts, wait before trying again.",
       };
     }
 

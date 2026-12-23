@@ -308,6 +308,15 @@ export async function getInvite(token: string): Promise<Invite | null> {
   const invite = data as Invite;
   if (new Date(invite.expires_at).getTime() < Date.now()) return null;
   if (invite.used_count >= invite.max_uses) return null;
+  // Legacy invites stored a mutable display name rather than an identity.
+  // They cannot be safely attributed; the owner can issue a fresh link.
+  if (!/^[0-9a-f-]{36}$/i.test(invite.created_by)) return null;
+  const email = await verifiedMembershipEmail(invite.created_by);
+  if (!email) return null;
+  const { isAccountBlocked } = await import("./moderation.server");
+  if (await isAccountBlocked(invite.created_by)) return null;
+  const issuer = await resolvePerson(invite.created_by, email);
+  if (!issuer || (issuer.role !== "admin" && issuer.role !== "owner")) return null;
   return invite;
 }
 

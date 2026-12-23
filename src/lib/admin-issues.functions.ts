@@ -75,7 +75,7 @@ export const setIssueAdminStatus = createServerFn({ method: "POST" })
       .single();
     if (fetchErr || !report) throw new Error("Report not found.");
 
-    const { error: updErr } = await supabaseAdmin
+    const { data: updated, error: updErr } = await supabaseAdmin
       .from("issue_reports")
       .update({
         admin_status: data.status,
@@ -83,8 +83,11 @@ export const setIssueAdminStatus = createServerFn({ method: "POST" })
         admin_action_at: new Date().toISOString(),
         admin_action_by: adminId,
       })
-      .eq("id", data.reportId);
-    if (updErr) throw new Error("Could not update the report.");
+      .eq("id", data.reportId)
+      .eq("admin_status", "pending")
+      .select("id")
+      .maybeSingle();
+    if (updErr || !updated) throw new Error("Could not update the report.");
 
     // Notify the reporter by email.
     let emailed = false;

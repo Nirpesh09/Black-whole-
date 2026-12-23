@@ -105,7 +105,7 @@ export const Route = createFileRoute("/api/report-error")({
         const stack = clip(b.stack, 2000);
         const userAgent = clip(b.userAgent, 220);
         const viewport = clip(b.viewport, 20);
-        const userEmail = clip(b.userEmail, 200) || null;
+        const userEmail = null; // Public client telemetry is untrusted; never attribute an email supplied by the caller.
         const recent = Array.isArray(b.recent) ? b.recent.slice(0, 8).map((r) => clip(r, 300)) : [];
 
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -180,7 +180,7 @@ export const Route = createFileRoute("/api/report-error")({
           console.error("[report-error] DB write failed:", e);
         }
 
-        return json({ ok: true, emailed });
+        return json({ ok: true });
       },
     },
   },

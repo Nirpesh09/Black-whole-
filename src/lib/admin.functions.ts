@@ -255,6 +255,7 @@ export const adjustCredits = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase, context.userId);
+    if (data.userId === context.userId) throw new Error("Self-grants are not allowed.");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: row } = await supabaseAdmin
       .from("credits")
@@ -337,15 +338,15 @@ export const reviewFraudFlag = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase, context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: flag } = await supabaseAdmin
-      .from("fraud_flags")
-      .select("user_id")
-      .eq("id", data.flagId)
-      .maybeSingle();
-    await supabaseAdmin
+    // Atomically claim a pending review. Replays or already decided flags cannot trigger side effects.
+    const { data: flag, error: reviewErr } = await supabaseAdmin
       .from("fraud_flags")
       .update({ status: data.verdict, reviewed_by: context.userId, reviewed_at: new Date().toISOString() })
-      .eq("id", data.flagId);
+      .eq("id", data.flagId)
+      .eq("status", "pending")
+      .select("user_id")
+      .maybeSingle();
+    if (reviewErr || !flag) throw new Error("Fraud flag is unavailable or already reviewed.");
     if (data.verdict === "banned" && flag?.user_id) {
       await supabaseAdmin.from("account_moderation").upsert(
         { user_id: flag.user_id, status: "banned", reason: "Fraud review", updated_by: context.userId },
@@ -517,6 +518,7 @@ export const setUserPlan = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase, context.userId);
+    if (data.userId === context.userId) throw new Error("Self-grants are not allowed.");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { error } = await supabaseAdmin
       .from("profiles")

@@ -26,7 +26,7 @@ export const Route = createFileRoute("/api/war-room/invite")({
         if (methodError) return methodError;
         const who = await roomCaller(request);
         if (!who) return err("unauthorized", "Sign in to the room first.", 401);
-        if (!canInvite(who)) return err("forbidden", "Only the owner or an admin can invite.", 403);
+        if (!canInvite(who) || !who.userId || !who.email) return err("forbidden", "Only verified owners or admins can invite.", 403);
         try {
           const invites = await listInvites();
           return ok({ invites: invites.map((i) => ({ ...i, link: joinLink(i.token) })) });
@@ -45,7 +45,7 @@ export const Route = createFileRoute("/api/war-room/invite")({
 
         const who = await roomCaller(request);
         if (!who) return err("unauthorized", "Sign in to the room first.", 401);
-        if (!canInvite(who)) return err("forbidden", "Only the owner or an admin can invite.", 403);
+        if (!canInvite(who) || !who.userId || !who.email) return err("forbidden", "Only verified owners or admins can invite.", 403);
 
         const parsed = await readJsonBody<Body>(request, 4 * 1024);
         if (!parsed.ok) return parsed.response;
@@ -64,7 +64,7 @@ export const Route = createFileRoute("/api/war-room/invite")({
 
         try {
           const invite = await createInvite({
-            createdBy: who.name,
+            createdBy: who.userId,
             role,
             maxUses,
             ttlDays,

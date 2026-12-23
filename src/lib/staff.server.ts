@@ -4,17 +4,24 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 
 export type StaffRole = "owner" | "super_admin" | "admin" | "moderator";
-const RANK: Record<StaffRole, number> = { moderator: 1, admin: 2, super_admin: 3, owner: 4 };
+const RANK: Record<StaffRole, number> = {
+  moderator: 1,
+  admin: 2,
+  super_admin: 3,
+  owner: 4,
+};
 
 export async function getStaffRole(
   supabase: SupabaseClient<Database>,
   userId: string,
 ): Promise<StaffRole | null> {
-  const { data, error } = await supabase.rpc("staff_role", { _user_id: userId });
+  const { data, error } = await supabase.rpc("staff_role", {
+    _user_id: userId,
+  });
   if (error) throw new Error("Authorization check failed");
   const role = (data as StaffRole | null) ?? null;
   // A banned or suspended staff account holds no staff position anywhere.
-  if (role && role !== "owner") {
+  if (role) {
     const { isAccountBlocked } = await import("./moderation.server");
     if (await isAccountBlocked(userId)) return null;
   }
@@ -34,9 +41,10 @@ export async function requireStaff(
   const role = await getStaffRole(supabase, userId);
   if (!atLeast(role, min)) throw new Error("FORBIDDEN");
   // A suspended or banned staff account loses every staff power immediately,
-  // even with a still-live portal grant. The owner is never locked out here.
-  if (role !== "owner") {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  // even with a still-live portal grant.
+  {
+    const { supabaseAdmin } =
+      await import("@/integrations/supabase/client.server");
     const { data: mod, error: modErr } = await supabaseAdmin
       .from("account_moderation")
       .select("status, suspended_until")
@@ -46,7 +54,8 @@ export async function requireStaff(
     const blocked =
       mod?.status === "banned" ||
       (mod?.status === "suspended" &&
-        (!mod.suspended_until || new Date(mod.suspended_until).getTime() > Date.now()));
+        (!mod.suspended_until ||
+          new Date(mod.suspended_until).getTime() > Date.now()));
     if (blocked) throw new Error("FORBIDDEN");
   }
   const { hasValidGrant } = await import("./admin-session.server");

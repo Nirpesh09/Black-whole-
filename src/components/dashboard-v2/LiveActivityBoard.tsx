@@ -45,7 +45,7 @@ export function LiveActivityBoard() {
     {
       icon: BarChart3,
       value: stats.data?.projects ?? 0,
-      label: "Projects Crafted",
+      label: "Your Projects",
       accent: "text-indigo-600 bg-indigo-50 border-indigo-200/60",
       glowColor: "bg-indigo-400/20",
       hoverBorder: "rgba(99, 102, 241, 0.5)", // indigo-500
@@ -53,7 +53,7 @@ export function LiveActivityBoard() {
     {
       icon: Users,
       value: stats.data?.builders ?? 0,
-      label: "Active Builders",
+      label: "Public Builder Profiles",
       accent: "text-sky-600 bg-sky-50 border-sky-200/60",
       glowColor: "bg-sky-400/20",
       hoverBorder: "rgba(14, 165, 233, 0.5)", // sky-500
@@ -61,7 +61,7 @@ export function LiveActivityBoard() {
     {
       icon: Radio,
       value: stats.data?.published ?? 0,
-      label: "Published Live Sites",
+      label: "Visible Published Sites",
       accent: "text-emerald-600 bg-emerald-50 border-emerald-200/60",
       glowColor: "bg-emerald-400/20",
       hoverBorder: "rgba(16, 185, 129, 0.5)", // emerald-500

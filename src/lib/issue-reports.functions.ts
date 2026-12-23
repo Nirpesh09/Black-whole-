@@ -83,10 +83,9 @@ export const submitIssueReport = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => ReportSchema.parse(data))
   .handler(async ({ data, context }) => {
     const userId = (context as { userId?: string }).userId;
-    const claims = (context as { claims?: Record<string, unknown> }).claims;
     if (!userId) throw new Error("Please sign in to report an issue.");
-    const userEmail =
-      typeof claims?.email === "string" ? (claims.email as string) : null;
+    const { verifiedMembershipEmail } = await import("./verified-membership-email.server");
+    const userEmail = await verifiedMembershipEmail(userId);
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 

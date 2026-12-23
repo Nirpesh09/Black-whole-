@@ -42,7 +42,8 @@ import {
   geminiModel,
   type IntentClass,
 } from "@/lib/agent-ai.server";
-import { browsePage, safeWebsiteUrl } from "@/lib/web-browse.server";
+import { browsePage, safeWebsiteUrl, safePublicFetch } from "@/lib/web-browse.server";
+import { safeAgentBrowserAct as browserAct } from "@/lib/safe-agent-browser.server";
 import { verifyAssetsAndLinks } from "@/lib/verify-assets-links.server";
 import { validateImageBytes } from "@/lib/upload-validation.server";
 import { checkRateLimit, rateLimited, sweepRateLimitBuckets } from "@/lib/rate-limit";
@@ -114,7 +115,6 @@ import { OPERATING_RULES } from "@/lib/agent-operating-rules";
 import { createProjectTools } from "@/lib/agent-project-tools";
 // The Superagent's real browser and skills, in the build agent too.
 import {
-  browserAct,
   BrowserUnavailableError,
   runSkillScript,
 } from "@/lib/superagent-browser.server";
@@ -2913,23 +2913,21 @@ export const Route = createFileRoute("/api/build-chat")({
               // Manual redirect handling with safeWebsiteUrl re-validation
               // per hop (same pattern as browsePage), and the body capped
               // on the wire — never res.text() then slice.
-              // Residual TOCTOU risk: fetch() re-resolves DNS itself, so the
-              // app does not connect to the exact address safeWebsiteUrl
-              // checked; the check + per-hop re-validation is the mitigation.
+              // The transport pins each validated DNS destination before connecting.
               let current = safe.toString();
               const controller = new AbortController();
               const timer = setTimeout(() => controller.abort(), 8000);
               try {
                 let res: Response | null = null;
                 for (let hop = 0; hop < 5; hop++) {
-                  const r = await fetch(current, {
+                  const r = await safePublicFetch(current, {
                     signal: controller.signal,
                     redirect: "manual",
                     headers: { "user-agent": "Black Whole-Agent/1.0" },
                   });
                   const location = r.headers.get("location");
                   if (r.status >= 300 && r.status < 400 && location) {
-                    await r.arrayBuffer().catch(() => null); // drain
+                    await r.body?.cancel().catch(() => null);
                     current = (
                       await safeWebsiteUrl(new URL(location, current).toString())
                     ).toString();
@@ -4773,7 +4771,10 @@ export const Route = createFileRoute("/api/build-chat")({
               // machine URL instead of landing in the public bucket.
               let durable = false;
               try {
-                const res = await fetch(result.screenshot, { signal: AbortSignal.timeout(15_000) });
+                const screenshotUrl = result.screenshot;
+                const res = /^data:image\/(?:png|jpeg|webp);base64,/i.test(screenshotUrl) && screenshotUrl.length <= 14_000_000
+                  ? await fetch(screenshotUrl, { signal: AbortSignal.timeout(15_000) })
+                  : await safePublicFetch(screenshotUrl, { signal: AbortSignal.timeout(15_000), maxBytes: 10 * 1024 * 1024 });
                 if (res.ok) {
                   const bytes = new Uint8Array(await res.arrayBuffer());
                   const checked = validateImageBytes(bytes, { maxBytes: 10 * 1024 * 1024 });

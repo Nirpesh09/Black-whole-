@@ -10,17 +10,17 @@ export type PlatformStats = {
 /**
  * Modest, honest platform numbers for the studio dashboard — the same idea
  * as the proof section on the marketing home, but always live from the DB.
- * Any signed-in user can read the aggregate counts; no rows are exposed.
+ * Counts are restricted to the caller’s projects, visible published projects, and opted-in public profiles.
  */
 export const platformStats = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(async () => {
+  .handler(async ({ context }) => {
     try {
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       const [projects, builders, published] = await Promise.all([
-        supabaseAdmin.from("projects").select("id", { count: "exact", head: true }),
-        supabaseAdmin.from("profiles").select("id", { count: "exact", head: true }),
-        supabaseAdmin
+        context.supabase.from("projects").select("id", { count: "exact", head: true }).eq("user_id", context.userId),
+        supabaseAdmin.from("profiles").select("id", { count: "exact", head: true }).eq("is_public", true),
+        context.supabase
           .from("projects")
           .select("id", { count: "exact", head: true })
           .eq("published", true),

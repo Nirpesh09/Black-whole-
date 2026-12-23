@@ -30,7 +30,8 @@ import { hydratePoolKeys } from "@/lib/ai-pool-keys.server";
 import { loadPersistedHealth, persistHealthSoon } from "@/lib/ai-health.server";
 import { describeAiError, toFailKind } from "@/lib/ai-errors";
 import { checkSiteOnline } from "@/lib/agent-ai.server";
-import { browsePage, safeWebsiteUrl } from "@/lib/web-browse.server";
+import { browsePage, safeWebsiteUrl, safePublicFetch } from "@/lib/web-browse.server";
+import { safeAgentBrowserAct as browserAct } from "@/lib/safe-agent-browser.server";
 import { validateImageBytes } from "@/lib/upload-validation.server";
 import { checkRateLimit, rateLimited, sweepRateLimitBuckets } from "@/lib/rate-limit";
 import { checkRateLimitShared } from "@/lib/rate-limit-shared.server";
@@ -53,7 +54,6 @@ import {
 } from "@/lib/ai-gateway.server";
 import { isFableModelId, fableIdentityLine, fableLabel, fableFailureMessage } from "@/lib/fable-models";
 import {
-  browserAct,
   BrowserUnavailableError,
   runSkillScript,
 } from "@/lib/superagent-browser.server";
@@ -259,6 +259,11 @@ async function superagentChat(
         if(body.agentId){
           const {data:ownedAgent,error}=await supabase.from("agents").select("id").eq("user_id",userId).eq("id",body.agentId).maybeSingle();
           if(error||!ownedAgent)return err("invalid_agent","Could not verify this agent.",403);
+        }
+        if (body.threadId) {
+          if (!body.agentId) return err("invalid_thread", "A valid agent is required for a conversation.",422);
+          const { data: ownedThread, error } = await supabase.from("agent_threads").select("id").eq("id", body.threadId).eq("agent_id", body.agentId).eq("user_id", userId).maybeSingle();
+          if (error || !ownedThread) return new Response("Conversation not found", {status:404});
         }
         {
           // Only replies this server stored may appear as assistant turns.
@@ -837,21 +842,19 @@ async function superagentChat(
               // Manual redirect handling with safeWebsiteUrl re-validation
               // per hop (same pattern as browsePage), and the body capped
               // on the wire — never res.text() then slice.
-              // Residual TOCTOU risk: fetch() re-resolves DNS itself, so the
-              // app does not connect to the exact address safeWebsiteUrl
-              // checked; the check + per-hop re-validation is the mitigation.
+              // The transport pins each validated DNS destination before connecting.
               let current = safe.toString();
               try {
                 let res: Response | null = null;
                 for (let hop = 0; hop < 5; hop++) {
-                  const r = await fetch(current, {
+                  const r = await safePublicFetch(current, {
                     headers: { "user-agent": "Black Whole-Superagent/1.0" },
                     redirect: "manual",
                     signal: AbortSignal.timeout(10_000),
                   });
                   const location = r.headers.get("location");
                   if (r.status >= 300 && r.status < 400 && location) {
-                    await r.arrayBuffer().catch(() => null); // drain
+                    await r.body?.cancel().catch(() => null);
                     current = (
                       await safeWebsiteUrl(new URL(location, current).toString())
                     ).toString();
@@ -1159,7 +1162,10 @@ async function superagentChat(
               // the live machine URL instead of landing in the public bucket.
               let durable = false;
               try {
-                const res = await fetch(result.screenshot, { signal: AbortSignal.timeout(15_000) });
+                const screenshotUrl = result.screenshot;
+                const res = /^data:image\/(?:png|jpeg|webp);base64,/i.test(screenshotUrl) && screenshotUrl.length <= 14_000_000
+                  ? await fetch(screenshotUrl, { signal: AbortSignal.timeout(15_000) })
+                  : await safePublicFetch(screenshotUrl, { signal: AbortSignal.timeout(15_000), maxBytes: 10 * 1024 * 1024 });
                 if (res.ok) {
                   const bytes = new Uint8Array(await res.arrayBuffer());
                   const checked = validateImageBytes(bytes, { maxBytes: 10 * 1024 * 1024 });
@@ -1793,7 +1799,11 @@ async function superagentChat(
                 }
               }
               if (responseMessage) {
-                await supabase.from("agent_messages").insert({
+                // Service role writes only model-generated assistant replies. Recheck
+                // the agent ownership after the stream, since it may have changed.
+                const { data: ownedAgent, error: agentError } = await supabaseAdmin.from("agents").select("id").eq("id",body.agentId).eq("user_id",userId).maybeSingle();
+                if (agentError || !ownedAgent) return;
+                const { error: assistantError } = await supabaseAdmin.from("agent_messages").insert({
                   ...(job ? { id: job.id } : {}),
                   agent_id: body.agentId,
                   user_id: userId,
@@ -1802,6 +1812,7 @@ async function superagentChat(
                   content: textOf(responseMessage),
                   tool_calls: JSON.parse(JSON.stringify(responseMessage.parts ?? [])),
                 });
+                if (assistantError) console.error("[superagent-chat] assistant persistence failed", assistantError.message);
               }
             } catch (e) {
               console.error("superagent-chat persist error", e);

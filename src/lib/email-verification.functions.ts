@@ -72,12 +72,7 @@ export async function issueEmailVerificationCode(
 async function markVerifiedAndWelcome(userId: string, email: string) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
-  const { data: profile } = await supabaseAdmin
-    .from("profiles")
-    .select("email_verified_at")
-    .eq("id", userId)
-    .maybeSingle();
-  if (profile && profile.email_verified_at) return;
+  // Even if the profile was verified before, bind fresh mailbox proof to the current address.
 
   await supabaseAdmin
     .from("profiles")
@@ -89,7 +84,7 @@ async function markVerifiedAndWelcome(userId: string, email: string) {
     const { data: found } = await supabaseAdmin.auth.admin.getUserById(userId);
     if (found?.user && found.user.email?.toLowerCase() === email.toLowerCase()) {
       await supabaseAdmin.auth.admin.updateUserById(userId, {
-        app_metadata: { ...(found.user.app_metadata ?? {}), bw_email_verified: true },
+        app_metadata: { ...(found.user.app_metadata ?? {}), bw_email_verified: true, bw_email_verified_address: email.trim().toLowerCase() },
       });
     }
   } catch (err) {

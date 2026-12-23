@@ -629,7 +629,7 @@ export const getGame = createServerFn({ method: "GET" })
         plays: row.plays ?? 0,
         status: row.status ?? "draft",
         published: !!row.published,
-        plan: row.plan && typeof row.plan === "object" && !Array.isArray(row.plan) ? {
+        plan: isOwner && row.plan && typeof row.plan === "object" && !Array.isArray(row.plan) ? {
           title: typeof row.plan.title === "string" ? row.plan.title : undefined,
           concept: typeof row.plan.concept === "string" ? row.plan.concept : undefined,
           features: Array.isArray(row.plan.features) ? row.plan.features.filter((f): f is string => typeof f === "string") : undefined,
@@ -667,22 +667,11 @@ export const incrementGamePlays = createServerFn({ method: "POST" })
     });
     if (!perGame.ok) return { ok: true };
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    try {
-      await supabaseAdmin.rpc("increment_game_plays", { game_id: data.gameId });
-    } catch (rpcErr) {
-      // The increment_game_plays RPC is required for correct counts: this
-      // read-modify-write fallback can lose increments under concurrent
-      // plays. Keep it only for setups where the migration hasn't run.
-      console.warn("[games] increment_game_plays RPC unavailable, using non-atomic fallback:", rpcErr);
-      const { data: row } = await supabaseAdmin
-        .from("games")
-        .select("plays")
-        .eq("id", data.gameId)
-        .maybeSingle();
-      await supabaseAdmin
-        .from("games")
-        .update({ plays: (row?.plays ?? 0) + 1 })
-        .eq("id", data.gameId);
-    }
+    const { data: published, error: lookupError } = await supabaseAdmin
+      .from("games").select("id").eq("id", data.gameId).eq("published", true).maybeSingle();
+    if (lookupError || !published) return { ok: true };
+    // No unbounded or non-atomic fallback if the guarded counter is unavailable.
+    const { error } = await supabaseAdmin.rpc("increment_game_plays", { game_id: data.gameId });
+    if (error) console.warn("[games] play counter unavailable");
     return { ok: true };
   });

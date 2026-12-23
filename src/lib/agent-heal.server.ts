@@ -13,7 +13,8 @@
 // scoped to that user + project.
 
 import { agentRunsDb, getAgentRun, updateAgentRun, type AgentRun } from "@/lib/agent-runs.server";
-import { derivedGuardianSecret } from "@/lib/guardian-auth.server";
+import { drainGuardianSecret } from "@/lib/guardian-auth.server";
+import { workerOrigin } from "@/lib/background-agent-jobs.server";
 
 /** Must match the drain lease in /api/agent-background. */
 export const DRAIN_LEASE_MS = 35_000;
@@ -63,6 +64,7 @@ async function resumeRun(origin: string, secret: string, runId: string, budgetMs
       method: "POST",
       headers: { "Content-Type": "application/json", "x-guardian-secret": secret },
       body: JSON.stringify({ runId }),
+      redirect: "error",
       signal: controller.signal,
     });
     if (!res.ok || !res.body) return `http_${res.status}`;
@@ -91,13 +93,14 @@ export type HealResult = {
  * `budgetMs` bounds how long the caller's request is held open.
  */
 export async function healOrphanedRuns(opts: {
-  origin: string;
   maxRuns?: number;
   budgetMs?: number;
   minIdleMs?: number;
 }): Promise<HealResult> {
-  const secret = await derivedGuardianSecret();
-  if (!secret) return { ok: false, reason: "guardian_secret_unavailable", orphaned: 0, resumed: [] };
+  const origin = workerOrigin(); // server configuration only; never request.url or a Host header
+  const secret = await drainGuardianSecret();
+  if (!secret)
+    return { ok: false, reason: "guardian_secret_unavailable", orphaned: 0, resumed: [] };
 
   const orphaned = await listOrphanedRuns(opts.maxRuns ?? 4, opts.minIdleMs);
   if (!orphaned.length) return { ok: true, orphaned: 0, resumed: [] };
@@ -107,7 +110,7 @@ export async function healOrphanedRuns(opts: {
     orphaned.map(async (run) => ({
       runId: run.id,
       projectId: run.project_id,
-      outcome: await resumeRun(opts.origin, secret, run.id, budgetMs),
+      outcome: await resumeRun(origin, secret, run.id, budgetMs),
     })),
   );
 

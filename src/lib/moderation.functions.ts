@@ -29,21 +29,21 @@ export const logActivity = createServerFn({ method: "POST" })
   .inputValidator((d: { actionType: string; details?: Record<string, unknown> }) =>
     z
       .object({
-        actionType: z.string().min(1).max(60),
+        actionType: z.literal("session"),
         details: z.record(z.string(), z.unknown()).optional(),
       })
       .parse(d),
   )
-  .handler(async ({ data, context }) => {
+  .handler(async ({ context }) => {
     const { ip, ua, country } = requestMeta();
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     await supabaseAdmin.from("activity_log").insert({
       user_id: context.userId,
-      action_type: data.actionType,
+      action_type: "session",
       ip,
       user_agent: ua,
       country,
-      metadata: (data.details ?? {}) as never,
+      metadata: { source: "client_session" } as never,
     });
     return { ok: true };
   });

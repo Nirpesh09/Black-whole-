@@ -4,6 +4,7 @@
 // x-durable-worker, which never leaves the server). Everything else is the
 // signed-in owner acting on their own runs.
 import { createFileRoute } from "@tanstack/react-router";
+import { schedulerSecretMatches } from "@/lib/agent-scheduler-auth.server";
 import { configuredServiceRoleKey } from "@/lib/supabase-endpoint.server";
 import { readJsonBody } from "@/lib/api";
 import { checkRateLimitShared } from "@/lib/rate-limit-shared.server";
@@ -35,7 +36,7 @@ function workerToken(): string {
 function isWorker(request: Request): boolean {
   const got = request.headers.get("x-durable-worker") ?? "";
   const want = workerToken();
-  return !!want && got === want;
+  return schedulerSecretMatches(want, got);
 }
 
 type Body = {
@@ -64,6 +65,16 @@ export const Route = createFileRoute("/api/agent-durable")({
 
         // ---- provider probe: which endpoint/model actually answers --------
         if (action === "probe") {
+          const sweep = request.headers.get("x-durable-sweep") ?? "";
+          if (!isWorker(request) && !(sweep && (await isValidSweep(sweep))))
+            return json({ error: "unauthorized" }, 401);
+          sweepRateLimitBuckets();
+          const verdict = await checkRateLimitShared(request, {
+            limit: 1,
+            windowMs: 5 * 60_000,
+            scope: "agent-durable-probe",
+          });
+          if (!verdict.ok) return rateLimited(verdict.retryAfterMs);
           const { geminiModel } = await import("@/lib/agent-ai.server");
           const { generateText } = await import("ai");
           const has = {
@@ -72,7 +83,10 @@ export const Route = createFileRoute("/api/agent-durable")({
             LOVABLE_API_KEY: !!process.env.LOVABLE_API_KEY,
           };
           try {
-            const out = await generateText({ model: geminiModel("flash"), prompt: "Reply with the single word ok." });
+            const out = await generateText({
+              model: geminiModel("flash"),
+              prompt: "Reply with the single word ok.",
+            });
             return json({ ok: true, has, text: out.text.slice(0, 80) });
           } catch (e) {
             // Provider error text is logged server-side only — the client
@@ -162,6 +176,21 @@ export const Route = createFileRoute("/api/agent-durable")({
         }
 
         if (action === "create") {
+          const projectId = body.projectId ?? null;
+          if (projectId !== null) {
+            if (
+              typeof projectId !== "string" ||
+              !/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(projectId)
+            )
+              return json({ error: "invalid project" }, 422);
+            const { data: ownedProject, error: projectError } = await supabase
+              .from("projects")
+              .select("id")
+              .eq("id", projectId)
+              .eq("user_id", user.id)
+              .maybeSingle();
+            if (projectError || !ownedProject) return json({ error: "project not found" }, 404);
+          }
           // Per-account limit: create runs up to 30 s of AI slices inside
           // this request, so it gets its own budget (10/min per account).
           sweepRateLimitBuckets();
@@ -176,33 +205,41 @@ export const Route = createFileRoute("/api/agent-durable")({
           // Clamps: an unbounded durable run burns provider spend until
           // someone stops it. Goal 4000 chars, at most 20 criteria of 500
           // chars each, steps 1–100, tokens 1k–1M, deadline at most 24 h.
-          const goal = String(body.goal ?? "").trim().slice(0, 4000);
+          const goal = String(body.goal ?? "")
+            .trim()
+            .slice(0, 4000);
           if (!goal) return json({ error: "goal required" }, 422);
-          const rawCriteria = body.acceptanceCriteria ?? (body as { acceptance_criteria?: unknown }).acceptance_criteria;
-          const criteria = (Array.isArray(rawCriteria) ? rawCriteria.map(String).filter(Boolean) : [])
+          const rawCriteria =
+            body.acceptanceCriteria ??
+            (body as { acceptance_criteria?: unknown }).acceptance_criteria;
+          const criteria = (
+            Array.isArray(rawCriteria) ? rawCriteria.map(String).filter(Boolean) : []
+          )
             .slice(0, 20)
             .map((c) => c.slice(0, 500));
-          const maxStepsRaw = Number(body.maxSteps ?? (body as { max_steps?: number }).max_steps ?? 12);
+          const maxStepsRaw = Number(
+            body.maxSteps ?? (body as { max_steps?: number }).max_steps ?? 12,
+          );
           const maxSteps = Number.isFinite(maxStepsRaw)
             ? Math.min(Math.max(Math.floor(maxStepsRaw), 1), 100)
             : 12;
-          const maxTokensRaw = Number(body.maxTokens ?? (body as { max_tokens_budget?: number }).max_tokens_budget ?? 120000);
+          const maxTokensRaw = Number(
+            body.maxTokens ?? (body as { max_tokens_budget?: number }).max_tokens_budget ?? 120000,
+          );
           const maxTokens = Number.isFinite(maxTokensRaw)
             ? Math.min(Math.max(Math.floor(maxTokensRaw), 1000), 1_000_000)
             : 120000;
           const deadlineMinutesRaw = Number(body.deadlineMinutes);
           const deadline =
             Number.isFinite(deadlineMinutesRaw) && deadlineMinutesRaw > 0
-              ? new Date(
-                  Date.now() + Math.min(deadlineMinutesRaw, 1440) * 60_000,
-                ).toISOString()
+              ? new Date(Date.now() + Math.min(deadlineMinutesRaw, 1440) * 60_000).toISOString()
               : null;
 
           const { data, error } = await db
             .from(DURABLE_TABLE)
             .insert({
               user_id: user.id,
-              project_id: body.projectId ?? null,
+              project_id: projectId,
               goal,
               acceptance_criteria: criteria,
               status: "queued",
@@ -262,10 +299,7 @@ export const Route = createFileRoute("/api/agent-durable")({
         }
 
         if (action === "cancel") {
-          await db
-            .from(DURABLE_TABLE)
-            .update({ cancel_requested: true })
-            .eq("id", run.id);
+          await db.from(DURABLE_TABLE).update({ cancel_requested: true }).eq("id", run.id);
           await appendEvent(run.id, "status", { status: "cancel_requested" });
           void chainNext(run.id);
           return json({ ok: true, runId: run.id, cancelRequested: true });

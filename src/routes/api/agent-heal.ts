@@ -1,21 +1,9 @@
-// POST /api/agent-heal
-//
-// A deliberately small, secret-free nudge used by the outside scheduler that
-// keeps agent runs alive on our servers. It cannot start, read or cancel a run
-// and returns no user data — it can only re-attach a drain to runs that are
-// ALREADY running for their own owner and have had no server working them for
-// five minutes. Resuming them is exactly what the product already wants to
-// happen, so an unauthenticated caller gains nothing except making a stuck run
-// unstick slightly sooner.
-//
-// Hard caps keep it from becoming a drain on credits or a way to hammer the
-// platform: one call per IP per 5 minutes, at most 2 runs per call, and a 90s
-// hold per call. The authenticated twin (/api/agent-scheduler) is the one to
-// use whenever a real secret is available.
-
+// Legacy healer endpoint. Like the scheduler, only an authenticated worker may
+// resume orphaned runs or initiate model health checks.
 import { createFileRoute } from "@tanstack/react-router";
-import { checkRateLimit, rateLimited, sweepRateLimitBuckets } from "@/lib/rate-limit";
+import { rateLimited, sweepRateLimitBuckets } from "@/lib/rate-limit";
 import { checkRateLimitShared } from "@/lib/rate-limit-shared.server";
+import { sweepKeyOk } from "@/lib/agent-scheduler-auth.server";
 import { healOrphanedRuns } from "@/lib/agent-heal.server";
 import { refreshProviderHealthIfDue } from "@/lib/ai-health.server";
 
@@ -27,6 +15,7 @@ export const Route = createFileRoute("/api/agent-heal")({
     handlers: {
       GET: () => json({ ok: true, endpoint: "agent-heal", method: "POST" }),
       async POST({ request }: { request: Request }) {
+        if (!sweepKeyOk(request)) return json({ error: "unauthorized" }, 401);
         sweepRateLimitBuckets();
         const verdict = await checkRateLimitShared(request, {
           limit: 1,
@@ -41,7 +30,6 @@ export const Route = createFileRoute("/api/agent-heal")({
 
         try {
           const result = await healOrphanedRuns({
-            origin: new URL(request.url).origin,
             maxRuns: 2,
             budgetMs: 45_000,
             minIdleMs: 45_000,

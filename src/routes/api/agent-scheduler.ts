@@ -16,22 +16,12 @@
 // run record and scopes every query by user + project.
 
 import { createFileRoute } from "@tanstack/react-router";
-import { timingSafeEqual } from "node:crypto";
+import { sweepKeyOk } from "@/lib/agent-scheduler-auth.server";
 import { checkRateLimitShared } from "@/lib/rate-limit-shared.server";
 import { rateLimited, sweepRateLimitBuckets } from "@/lib/rate-limit";
 import { healOrphanedRuns } from "@/lib/agent-heal.server";
 import { markStaleRunsFailed } from "@/lib/agent-runs.server";
 import { refreshProviderHealthIfDue } from "@/lib/ai-health.server";
-
-function sweepKeyOk(provided: string | undefined): boolean {
-  const expected = process.env.AGENT_SCHED_SECRET || process.env.WATCH_SECRET || "";
-  if (!expected || !provided || provided.length !== expected.length) return false;
-  try {
-    return timingSafeEqual(Buffer.from(provided), Buffer.from(expected));
-  } catch {
-    return false;
-  }
-}
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -41,7 +31,7 @@ export const Route = createFileRoute("/api/agent-scheduler")({
     handlers: {
       GET: () => json({ ok: true, endpoint: "agent-scheduler", method: "POST" }),
       async POST({ request }: { request: Request }) {
-        if (!sweepKeyOk(request.headers.get("x-sweep-key") ?? undefined)) {
+        if (!sweepKeyOk(request)) {
           return json({ error: "unauthorized" }, 401);
         }
 
@@ -62,7 +52,6 @@ export const Route = createFileRoute("/api/agent-scheduler")({
         void refreshProviderHealthIfDue().catch(() => null);
 
         const result = await healOrphanedRuns({
-          origin: new URL(request.url).origin,
           maxRuns: 4,
           budgetMs: 8 * 60_000,
         });

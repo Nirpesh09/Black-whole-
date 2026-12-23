@@ -2,7 +2,7 @@
 // Powered by Google's Gemini via the Lovable AI Gateway (no external key needed).
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import { generateText } from "ai";
-import { safeWebsiteUrl } from "./web-browse.server";
+import { safeWebsiteUrl, safePublicFetch } from "./web-browse.server";
 import { withIdleWatchdog } from "./ai-gateway.server";
 
 // Gateway model ids (see ai-models-chat). "flash" = fast default, "pro" = deeper reasoning.
@@ -311,11 +311,12 @@ export async function checkSiteOnline(
     let current = target;
     let res: Response | null = null;
     for (let i = 0; i < 5; i++) {
-      res = await fetch(current, {
+      res = await safePublicFetch(current, {
         method: "GET",
         redirect: "manual",
         signal: AbortSignal.timeout(8000),
       });
+      await res.body?.cancel().catch(() => undefined);
       const location = res.headers.get("location");
       if (!location || ![301, 302, 303, 307, 308].includes(res.status)) break;
       try {
