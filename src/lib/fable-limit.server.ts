@@ -52,6 +52,7 @@ import {
 } from "@/lib/ai-gateway.server";
 import { unwrapProviderError } from "@/lib/ai-errors";
 import { FABLE_MONTHLY_LIMIT_USD } from "@/lib/fable-models";
+import { fableBalance, type FableRow } from "./fable-balance";
 
 export const FABLE_MONTHLY_LIMIT_MICROCENTS = FABLE_MONTHLY_LIMIT_USD * 1_000_000;
 
@@ -71,51 +72,19 @@ function thisMonth(): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
 }
 
-type FableRow = {
-  fable_usd_microcents?: number | null;
-  fable_period?: string | null;
-  fable_purchased_usd_microcents?: number | null;
-};
-
-/** Micro-dollars of Fable use this calendar month (0 when the period rolled over). */
-export async function getFableSpendMicrocents(userId: string): Promise<number> {
-  try {
-    const { data } = await supabaseAdmin
-      .from("credits")
-      .select("fable_usd_microcents, fable_period")
-      .eq("user_id", userId)
-      .maybeSingle();
-    const row = (data ?? null) as FableRow | null;
-    if (!row || (row.fable_period ?? "") !== thisMonth()) return 0;
-    return row.fable_usd_microcents ?? 0;
-  } catch (e) {
-    console.error("[fable-limit] spend read failed", e);
-    return 0;
-  }
+/** Read spend and remaining purchased credit in a single consistent snapshot. */
+export async function getFableBalance(userId: string) {
+  const { data, error } = await supabaseAdmin
+    .from("credits")
+    .select("fable_usd_microcents, fable_period, fable_purchased_usd_microcents")
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (error) throw new Error("Could not read the Fable balance.");
+  return fableBalance(data as FableRow | null, thisMonth());
 }
 
-/** Remaining purchased Fable balance in micro-dollars (0 when the
- *  migration has not run yet, the row is missing, or storage fails). */
-export async function getFablePurchasedMicrocents(userId: string): Promise<number> {
-  try {
-    const { data } = await supabaseAdmin
-      .from("credits")
-      .select("fable_purchased_usd_microcents")
-      .eq("user_id", userId)
-      .maybeSingle();
-    const row = (data ?? null) as FableRow | null;
-    return Math.max(0, row?.fable_purchased_usd_microcents ?? 0);
-  } catch (e) {
-    console.error("[fable-limit] purchased read failed", e);
-    return 0;
-  }
-}
-
-/** Effective Fable allowance this month in micro-dollars: the $2 base
- *  plus whatever purchased balance remains. */
 export async function getFableEffectiveLimitMicrocents(userId: string): Promise<number> {
-  const purchased = await getFablePurchasedMicrocents(userId);
-  return FABLE_MONTHLY_LIMIT_MICROCENTS + purchased;
+  return (await getFableBalance(userId)).limit;
 }
 
 /** True when the user may use Fable at all — the Ultra gate, and the

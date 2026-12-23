@@ -8,32 +8,26 @@ export const getFableStatus = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const { userId } = context;
     const { getCoarenaKey } = await import("@/lib/ai-gateway.server");
-    const {
-      getFableSpendMicrocents,
-      getFablePurchasedMicrocents,
-      getFableEffectiveLimitMicrocents,
-      isCoarenaExhaustedToday,
-      isFableOwner,
-    } = await import("@/lib/fable-limit.server");
+    const { getFableBalance, isCoarenaExhaustedToday, isFableOwner } =
+      await import("@/lib/fable-limit.server");
     const keyConfigured = !!getCoarenaKey();
-    const [spentMicrocents, purchasedMicrocents, limitMicrocents, unlimited] =
-      keyConfigured
-        ? await Promise.all([
-            getFableSpendMicrocents(userId),
-            getFablePurchasedMicrocents(userId),
-            getFableEffectiveLimitMicrocents(userId),
-            isFableOwner(userId),
-          ])
-        : [0, 0, FABLE_MONTHLY_LIMIT_USD * 1_000_000, false];
+    const [balance, unlimited] = keyConfigured
+      ? await Promise.all([getFableBalance(userId), isFableOwner(userId)])
+      : ([{ spent: 0, purchased: 0, limit: FABLE_MONTHLY_LIMIT_USD * 1_000_000 }, false] as const);
+    const {
+      spent: spentMicrocents,
+      purchased: purchasedMicrocents,
+      limit: limitMicrocents,
+    } = balance;
     return {
       keyConfigured,
       /** The owner has no monthly cap — the sidebar shows "Unlimited". */
       unlimited,
-      /** Under the effective monthly cap ($2 base + purchased balance),
+      /** Under the effective monthly cap,
        *  or unlimited for the owner. */
       allowed: keyConfigured && (unlimited || spentMicrocents < limitMicrocents),
       spentUsd: Math.round((spentMicrocents / 1_000_000) * 100) / 100,
-      /** Effective limit this month, $2 base + purchased balance. */
+      /** Usage to date plus remaining base and purchased credit. */
       limitUsd: Math.round((limitMicrocents / 1_000_000) * 100) / 100,
       /** Purchased Fable credit still unused. */
       purchasedUsd: Math.round((purchasedMicrocents / 1_000_000) * 100) / 100,
