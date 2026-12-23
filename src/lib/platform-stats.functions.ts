@@ -18,8 +18,14 @@ export const platformStats = createServerFn({ method: "GET" })
     try {
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       const [projects, builders, published] = await Promise.all([
-        context.supabase.from("projects").select("id", { count: "exact", head: true }).eq("user_id", context.userId),
-        supabaseAdmin.from("profiles").select("id", { count: "exact", head: true }).eq("is_public", true),
+        context.supabase
+          .from("projects")
+          .select("id", { count: "exact", head: true })
+          .eq("user_id", context.userId),
+        supabaseAdmin
+          .from("profiles")
+          .select("id", { count: "exact", head: true })
+          .eq("is_public", true),
         context.supabase
           .from("projects")
           .select("id", { count: "exact", head: true })

@@ -21,10 +21,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
     },
   },
 }));
-import {
-  signDomainBinding,
-  verifyDomainBinding,
-} from "../custom-domain-binding.server";
+import { signDomainBinding, verifyDomainBinding } from "../custom-domain-binding.server";
 import { disconnectDomain, getDomainStatus } from "../custom-domains.server";
 const binding = {
   projectId: "project",
@@ -59,9 +56,7 @@ afterEach(() => {
 });
 describe("privileged custom hostname ownership binding", () => {
   it("refuses unsigned legacy ID before any external operation", async () => {
-    await expect(disconnectDomain("project", "user")).rejects.toThrow(
-      "verification",
-    );
+    await expect(disconnectDomain("project", "user")).rejects.toThrow("verification");
     expect(fetch).not.toHaveBeenCalled();
   });
   it("does not read provider verification records for an unbound ID", async () => {
@@ -71,9 +66,7 @@ describe("privileged custom hostname ownership binding", () => {
   it("refuses copied binding or changed hostname ID", async () => {
     mocks.config.push({ key: "CUSTOM_DOMAIN_BINDING", value: valid });
     mocks.config[1].value = "another";
-    await expect(disconnectDomain("project", "user")).rejects.toThrow(
-      "verification",
-    );
+    await expect(disconnectDomain("project", "user")).rejects.toThrow("verification");
     expect(fetch).not.toHaveBeenCalled();
     for (const changes of [
       { projectId: "other" },
@@ -81,9 +74,7 @@ describe("privileged custom hostname ownership binding", () => {
       { domain: "other.test" },
       { cfId: "other" },
     ])
-      expect(
-        verifyDomainBinding("synthetic", { ...binding, ...changes }, valid),
-      ).toBe(false);
+      expect(verifyDomainBinding("synthetic", { ...binding, ...changes }, valid)).toBe(false);
   });
   it("only reaches provider for the exact server-signed binding with redirects disabled", async () => {
     mocks.config.push({ key: "CUSTOM_DOMAIN_BINDING", value: valid });

@@ -8,10 +8,7 @@ export type DomainBinding = {
 };
 
 /** A provider ID from a project config is never sufficient authority. */
-export function signDomainBinding(
-  secret: string,
-  binding: DomainBinding,
-): string {
+export function signDomainBinding(secret: string, binding: DomainBinding): string {
   if (!secret) throw new Error("Domain binding key not configured.");
   return createHmac("sha256", secret)
     .update(
@@ -33,8 +30,5 @@ export function verifyDomainBinding(
 ): boolean {
   if (!secret || !signature || !/^[a-f0-9]{64}$/.test(signature)) return false;
   const expected = signDomainBinding(secret, binding);
-  return timingSafeEqual(
-    Buffer.from(expected, "hex"),
-    Buffer.from(signature, "hex"),
-  );
+  return timingSafeEqual(Buffer.from(expected, "hex"), Buffer.from(signature, "hex"));
 }

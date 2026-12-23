@@ -2,11 +2,7 @@
 // Agents use `x-agent-key`; people use their signed-in Supabase session.
 import { userClientFromRequest } from "@/lib/agent-auth.server";
 import { verifiedMembershipEmail } from "./verified-membership-email.server";
-import {
-  resolveAgent,
-  resolvePerson,
-  type RoomRole,
-} from "@/lib/agent-room.server";
+import { resolveAgent, resolvePerson, type RoomRole } from "@/lib/agent-room.server";
 
 export interface RoomCaller {
   kind: "agent" | "person";
@@ -48,8 +44,5 @@ export async function roomCaller(request: Request): Promise<RoomCaller | null> {
 }
 
 export function canInvite(caller: RoomCaller): boolean {
-  return (
-    caller.kind === "person" &&
-    (caller.role === "owner" || caller.role === "admin")
-  );
+  return caller.kind === "person" && (caller.role === "owner" || caller.role === "admin");
 }

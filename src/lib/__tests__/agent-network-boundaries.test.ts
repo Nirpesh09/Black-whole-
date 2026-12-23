@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Readable } from "node:stream";
 const mocks = vi.hoisted(() => ({ lookup: vi.fn(), request: vi.fn(), browser: vi.fn() }));
-vi.mock("node:dns/promises", () => ({ lookup: mocks.lookup }));
-vi.mock("node:http", () => ({ request: mocks.request }));
-vi.mock("node:https", () => ({ request: mocks.request }));
+vi.mock("node:dns/promises", () => ({ lookup: mocks.lookup, default: { lookup: mocks.lookup } }));
+vi.mock("node:http", () => ({ request: mocks.request, default: { request: mocks.request } }));
+vi.mock("node:https", () => ({ request: mocks.request, default: { request: mocks.request } }));
 vi.mock("../superagent-browser.server", () => ({ browserAct: mocks.browser }));
 import { resolvePublicWebsite, safePublicFetch, browsePage } from "../web-browse.server";
 import { safeAgentBrowserAct } from "../safe-agent-browser.server";

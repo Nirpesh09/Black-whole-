@@ -43,8 +43,7 @@ export async function requireStaff(
   // A suspended or banned staff account loses every staff power immediately,
   // even with a still-live portal grant.
   {
-    const { supabaseAdmin } =
-      await import("@/integrations/supabase/client.server");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: mod, error: modErr } = await supabaseAdmin
       .from("account_moderation")
       .select("status, suspended_until")
@@ -54,8 +53,7 @@ export async function requireStaff(
     const blocked =
       mod?.status === "banned" ||
       (mod?.status === "suspended" &&
-        (!mod.suspended_until ||
-          new Date(mod.suspended_until).getTime() > Date.now()));
+        (!mod.suspended_until || new Date(mod.suspended_until).getTime() > Date.now()));
     if (blocked) throw new Error("FORBIDDEN");
   }
   const { hasValidGrant } = await import("./admin-session.server");

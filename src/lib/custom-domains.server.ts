@@ -4,17 +4,12 @@
 // whose CUSTOM_DOMAIN config matches the incoming host.
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { configuredServiceRoleKey } from "@/lib/supabase-endpoint.server";
-import {
-  signDomainBinding,
-  verifyDomainBinding,
-} from "./custom-domain-binding.server";
+import { signDomainBinding, verifyDomainBinding } from "./custom-domain-binding.server";
 
 const CF_API_VERSION = "client/v4";
 
-export const DOMAIN_RE =
-  /^(?=.{4,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
-const RESERVED =
-  /(^|\.)blackwhole\.online$|(^|\.)lovable\.app$|(^|\.)lovable\.dev$/;
+export const DOMAIN_RE = /^(?=.{4,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
+const RESERVED = /(^|\.)blackwhole\.online$|(^|\.)lovable\.app$|(^|\.)lovable\.dev$/;
 
 export function normalizeDomain(input: string): string {
   return input
@@ -28,8 +23,7 @@ export function normalizeDomain(input: string): string {
 
 export function validateDomain(d: string): string | null {
   if (!DOMAIN_RE.test(d)) return "Enter a domain like www.example.com";
-  if (RESERVED.test(d))
-    return "That address belongs to Black Hole and cannot be connected.";
+  if (RESERVED.test(d)) return "That address belongs to Black Hole and cannot be connected.";
   return null;
 }
 
@@ -55,8 +49,7 @@ function cfConfig() {
   const target = process.env["CLOUDFLARE_SAAS_TARGET"];
   if (!lovableKey || !cfKey || !zoneId || !target) return null;
   const base = (
-    process.env["CONNECTOR_GATEWAY_BASE_URL"] ??
-    "https://connector-gateway.lovable.dev"
+    process.env["CONNECTOR_GATEWAY_BASE_URL"] ?? "https://connector-gateway.lovable.dev"
   ).replace(/\/$/, "");
   return {
     api: `${base}/cloudflare/${CF_API_VERSION}/zones/${zoneId}/custom_hostnames`,
@@ -99,9 +92,7 @@ async function cf<T>(
   } | null;
   if (!res.ok || !body?.success) {
     const msg = body?.errors?.[0]?.message ?? `HTTP ${res.status}`;
-    console.error(
-      `[custom-domains] Cloudflare request failed [${res.status}]: ${msg}`,
-    );
+    console.error(`[custom-domains] Cloudflare request failed [${res.status}]: ${msg}`);
     if (res.status === 403)
       throw new Error(
         "The Cloudflare connection lacks the SSL and Certificates permission for this zone.",
@@ -111,11 +102,7 @@ async function cf<T>(
   return body.result as T;
 }
 
-export function toStatus(
-  domain: string,
-  h: CfHostname | null,
-  target: string,
-): DomainStatus {
+export function toStatus(domain: string, h: CfHostname | null, target: string): DomainStatus {
   const records: DomainRecord[] = [
     {
       type: "CNAME",
@@ -143,9 +130,7 @@ export function toStatus(
   }
   const errors = [
     ...(h?.verification_errors ?? []),
-    ...(h?.ssl?.validation_errors ?? [])
-      .map((e) => e.message ?? "")
-      .filter(Boolean),
+    ...(h?.ssl?.validation_errors ?? []).map((e) => e.message ?? "").filter(Boolean),
   ];
   const active = h?.status === "active" && h.ssl?.status === "active";
   return {
@@ -179,16 +164,9 @@ async function readConfig(projectId: string) {
     .from("project_configs")
     .select("key, value")
     .eq("project_id", projectId)
-    .in("key", [
-      "CUSTOM_DOMAIN",
-      "CUSTOM_DOMAIN_CF_ID",
-      "CUSTOM_DOMAIN_BINDING",
-    ]);
+    .in("key", ["CUSTOM_DOMAIN", "CUSTOM_DOMAIN_CF_ID", "CUSTOM_DOMAIN_BINDING"]);
   const m = Object.fromEntries(
-    ((data ?? []) as { key: string; value: string }[]).map((r) => [
-      r.key,
-      r.value,
-    ]),
+    ((data ?? []) as { key: string; value: string }[]).map((r) => [r.key, r.value]),
   );
   return {
     domain: m["CUSTOM_DOMAIN"] ?? null,
@@ -220,31 +198,22 @@ function requireBoundDomain(
       config.signature,
     )
   ) {
-    throw new Error(
-      "This domain connection needs owner verification before it can be modified.",
-    );
+    throw new Error("This domain connection needs owner verification before it can be modified.");
   }
   return config.cfId;
 }
 
-async function writeConfig(
-  projectId: string,
-  userId: string,
-  key: string,
-  value: string,
-) {
-  const { error } = await supabaseAdmin
-    .from("project_configs")
-    .upsert(
-      {
-        project_id: projectId,
-        user_id: userId,
-        key,
-        value,
-        updated_at: new Date().toISOString(),
-      },
-      { onConflict: "project_id,key" },
-    );
+async function writeConfig(projectId: string, userId: string, key: string, value: string) {
+  const { error } = await supabaseAdmin.from("project_configs").upsert(
+    {
+      project_id: projectId,
+      user_id: userId,
+      key,
+      value,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: "project_id,key" },
+  );
   if (error) throw new Error("Could not save the domain.");
 }
 
@@ -253,17 +222,10 @@ async function deleteConfig(projectId: string) {
     .from("project_configs")
     .delete()
     .eq("project_id", projectId)
-    .in("key", [
-      "CUSTOM_DOMAIN",
-      "CUSTOM_DOMAIN_CF_ID",
-      "CUSTOM_DOMAIN_BINDING",
-    ]);
+    .in("key", ["CUSTOM_DOMAIN", "CUSTOM_DOMAIN_CF_ID", "CUSTOM_DOMAIN_BINDING"]);
 }
 
-export async function getDomainStatus(
-  projectId: string,
-  userId: string,
-): Promise<DomainStatus> {
+export async function getDomainStatus(projectId: string, userId: string): Promise<DomainStatus> {
   await assertOwner(projectId, userId);
   const current = await readConfig(projectId);
   const { domain, cfId } = current;
@@ -287,11 +249,7 @@ export async function getDomainStatus(
       errors: ["Domain ownership binding needs verification."],
     };
   }
-  const h = await cf<CfHostname>(
-    `${cfg.api}/${encodeURIComponent(cfId)}`,
-    { method: "GET" },
-    cfg,
-  );
+  const h = await cf<CfHostname>(`${cfg.api}/${encodeURIComponent(cfId)}`, { method: "GET" }, cfg);
   return toStatus(domain, h, cfg.target);
 }
 
@@ -324,11 +282,7 @@ export async function connectDomain(
   if (!bindingSecret()) throw new Error("Domain binding key not configured.");
   if (current.cfId) requireBoundDomain(projectId, userId, current);
   if (current.cfId && current.domain !== domain) {
-    await cf(
-      `${cfg.api}/${encodeURIComponent(current.cfId)}`,
-      { method: "DELETE" },
-      cfg,
-    );
+    await cf(`${cfg.api}/${encodeURIComponent(current.cfId)}`, { method: "DELETE" }, cfg);
   }
 
   let h: CfHostname;
@@ -351,8 +305,7 @@ export async function connectDomain(
       cfg,
     );
   }
-  if (!h.id || normalizeDomain(h.hostname) !== domain)
-    throw new Error("Provider domain mismatch.");
+  if (!h.id || normalizeDomain(h.hostname) !== domain) throw new Error("Provider domain mismatch.");
   await writeConfig(projectId, userId, "CUSTOM_DOMAIN", domain);
   await writeConfig(projectId, userId, "CUSTOM_DOMAIN_CF_ID", h.id);
   await writeConfig(
@@ -369,21 +322,14 @@ export async function connectDomain(
   return toStatus(domain, h, cfg.target);
 }
 
-export async function disconnectDomain(
-  projectId: string,
-  userId: string,
-): Promise<{ ok: true }> {
+export async function disconnectDomain(projectId: string, userId: string): Promise<{ ok: true }> {
   await assertOwner(projectId, userId);
   const current = await readConfig(projectId);
   const cfg = cfConfig();
   if (current.cfId) {
     const cfId = requireBoundDomain(projectId, userId, current);
     if (!cfg) throw new Error("Domain connector not configured.");
-    await cf(
-      `${cfg.api}/${encodeURIComponent(cfId)}`,
-      { method: "DELETE" },
-      cfg,
-    );
+    await cf(`${cfg.api}/${encodeURIComponent(cfId)}`, { method: "DELETE" }, cfg);
   }
   await deleteConfig(projectId);
   return { ok: true };
