@@ -26,10 +26,19 @@ export const CLASS_LEDGER_REASONS: Record<RouteClass, string> = {
 
 // The bw_* functions arrive with migration 20261021200000 and are not in
 // the generated Supabase types yet, so RPC calls go through this alias.
-const rpc = supabaseAdmin.rpc.bind(supabaseAdmin) as unknown as (
+// Called at request time, never at import time: binding the method here used
+// to construct the admin client while this module was being imported, so a
+// missing env var or an unavailable client took down every route that imports
+// the credits ledger instead of failing one call.
+async function rpc(
   fn: string,
   args: Record<string, unknown>,
-) => Promise<{ data: unknown; error: { message: string } | null }>;
+): Promise<{ data: unknown; error: { message: string } | null }> {
+  const client = supabaseAdmin as unknown as {
+    rpc: (fn: string, args: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>;
+  };
+  return client.rpc(fn, args);
+}
 
 
 
