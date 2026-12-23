@@ -66,9 +66,9 @@ import { ArrowDown, FileText, Info, LayoutGrid, Newspaper, User } from "lucide-r
  */
 
 const SKY_URL =
-  "https://cdn.21st.dev/assets/mirror/11/11c45a6d4420c8c16a29142d3752c02cb4036f56744dcbbbd028bbae1dbed0b1.jpg";
+  "/home/sky.webp";
 const GRASS_URL =
-  "https://cdn.21st.dev/assets/mirror/f0/f0a14beb1df62be62358a7bbc2d92f0f96c1d00acf14fe52683dcebd3fd3e7d0.png";
+  "/home/grass.webp";
 
 const CSS = `
 .bwh{position:relative;width:100%;min-height:100svh;overflow:hidden;background:linear-gradient(180deg,#a7cbe0 0%,#c3d9ec 55%,#e7f0fc 100%);color:#141414;font-family:Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased;letter-spacing:-.01em}
@@ -173,7 +173,7 @@ type BuiltWithBrand = {
 const BUILT_WITH: BuiltWithBrand[] = [
   {
     name: "AWS",
-    src: "https://upload.wikimedia.org/wikipedia/commons/9/93/Amazon_Web_Services_Logo.svg",
+    src: "/brand/aws.svg",
     wordmark: true,
   },
   {

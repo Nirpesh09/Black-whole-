@@ -13,7 +13,12 @@ const SITE_URL = "https://blackwhole.online";
 export const Route = createFileRoute("/")({
   component: HomePage,
   head: () => ({
-    links: [{ rel: "canonical", href: `${SITE_URL}/` }],
+    links: [
+      { rel: "canonical", href: `${SITE_URL}/` },
+      // The hero sky is the largest element above the fold. It used to live on
+      // a third-party CDN with no preload, which is why LCP sat at 8.7s.
+      { rel: "preload", as: "image", href: "/home/sky.webp", fetchPriority: "high" },
+    ],
     meta: [
       { title: "Black Whole AI — Superagent with a Real Computer" },
       {
@@ -106,9 +111,10 @@ const MARQUEE = [
 ];
 
 const CSS = `
-.bwx{--ink:#141414;--soft:#6b6b6b;--line:#ececec;--olive-d:#627e4a;--claude:#d97757;background:#fdfdfd;color:var(--ink);font-family:Inter,system-ui,sans-serif;letter-spacing:-.01em;-webkit-font-smoothing:antialiased}
+.bwx{--ink:#141414;--soft:#6b6b6b;--line:#ececec;--olive-d:#5c7745;--claude:#d97757;background:#fdfdfd;color:var(--ink);font-family:Inter,system-ui,sans-serif;letter-spacing:-.01em;-webkit-font-smoothing:antialiased}
 .bwx .serif{font-family:Newsreader,'Times New Roman',serif;font-variation-settings:'opsz' 72;font-weight:450;letter-spacing:-.04em}
 .bwx .wrap{max-width:1120px;margin:0 auto;padding:0 24px}
+.bwx p a,.bwx li a,.bwx .copy a:not([class]){text-decoration:underline;text-underline-offset:2px}
 .bwx .rv{opacity:1}
 @media(prefers-reduced-motion:no-preference){.bwx .rv.in{animation:bwreveal .65s ease-out backwards}}
 @keyframes bwreveal{from{opacity:.65;transform:translateY(10px)}to{opacity:1;transform:none}}
