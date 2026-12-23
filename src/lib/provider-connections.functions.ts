@@ -40,18 +40,19 @@ export const connectProvider = createServerFn({ method: "POST" })
   .inputValidator((d: z.input<typeof connectSchema>) => connectSchema.parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    const { verifyProvider, providerDef } = await import("./providers.server");
+    const { verifyProvider, approvedProviderConfig } = await import("./providers.server");
     const { encryptSecret, keyHint } = await import("./provider-crypto.server");
 
-    const def = providerDef(data.provider);
-    const format = data.apiFormat ?? def?.format ?? "openai";
-    const baseUrl = data.baseUrl ?? def?.baseUrl ?? null;
+    const approved = approvedProviderConfig(data.provider, data.baseUrl, data.apiFormat);
+    if (!approved)
+      return { ok: false as const, error: "Use a supported provider and its official endpoint." };
+    const { format, base: baseUrl } = approved;
 
     const result = await verifyProvider({
       provider: data.provider,
       apiKey: data.apiKey,
       baseUrl: baseUrl ?? undefined,
-      format: format === "custom" ? "openai" : format,
+      format,
       modelId: data.modelId?.trim() || undefined,
     });
 
@@ -80,9 +81,10 @@ export const connectProvider = createServerFn({ method: "POST" })
       .select("id")
       .eq("user_id", userId)
       .eq("provider", data.provider);
-    const { data: existing } = await (labelFilter === null
-      ? existingQuery.is("label", null)
-      : existingQuery.eq("label", labelFilter)
+    const { data: existing } = await (
+      labelFilter === null
+        ? existingQuery.is("label", null)
+        : existingQuery.eq("label", labelFilter)
     ).maybeSingle();
 
     if (existing) {
@@ -210,16 +212,13 @@ export const getByokPreference = createServerFn({ method: "GET" })
       .eq("id", userId)
       .maybeSingle();
     return {
-      enabled:
-        (data as { byok_enabled?: boolean } | null)?.byok_enabled === true,
+      enabled: (data as { byok_enabled?: boolean } | null)?.byok_enabled === true,
     };
   });
 
 export const setByokPreference = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { enabled: boolean }) =>
-    z.object({ enabled: z.boolean() }).parse(d),
-  )
+  .inputValidator((d: { enabled: boolean }) => z.object({ enabled: z.boolean() }).parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     const { error } = await supabase

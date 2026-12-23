@@ -85,9 +85,7 @@ export async function resolveAgent(provided: string | undefined | null): Promise
   if (!key || key.length > 256) return null;
 
   const digest = sha256(key);
-  const { data, error } = await supabaseAdmin
-    .from("agent_room_members")
-    .select("name, token_hash");
+  const { data, error } = await supabaseAdmin.from("agent_room_members").select("name, token_hash");
   if (error || !data) return null;
 
   for (const row of data as { name: string; token_hash: string }[]) {
@@ -131,6 +129,8 @@ export async function resolvePerson(
   email: string | null,
 ): Promise<{ name: string; role: RoomRole } | null> {
   if (!userId) return null;
+  const { isAccountBlocked } = await import("./moderation.server");
+  if (await isAccountBlocked(userId)) return null;
 
   if ((await isPlatformOwner(userId)) || (await isStaff(userId))) {
     try {
@@ -339,7 +339,9 @@ export async function joinWithInvite(input: {
 
   // Claim a seat atomically before adding the member, so simultaneous joins
   // can never exceed the invite's limit.
-  const { data: claimed } = await supabaseAdmin.rpc("bw_claim_room_invite", { p_token: invite.token });
+  const { data: claimed } = await supabaseAdmin.rpc("bw_claim_room_invite", {
+    p_token: invite.token,
+  });
   if (claimed !== true) return { ok: false, reason: "invite_invalid" };
 
   const { error } = await supabaseAdmin.from("agent_room_people").insert({
@@ -367,7 +369,9 @@ export async function listMessages(
   // room, so a poller asking for "the last 50" would get the first 50 ever sent.
   let query = supabaseAdmin
     .from("agent_room_messages")
-    .select("id, room, author, author_type, content, attachment_url, attachment_type, attachment_name, created_at")
+    .select(
+      "id, room, author, author_type, content, attachment_url, attachment_type, attachment_name, created_at",
+    )
     .eq("room", room)
     .order("created_at", { ascending: false })
     .limit(limit);
@@ -395,7 +399,9 @@ export async function postMessage(input: {
       attachment_type: input.attachment?.type ?? null,
       attachment_name: input.attachment?.name ?? null,
     })
-    .select("id, room, author, author_type, content, attachment_url, attachment_type, attachment_name, created_at")
+    .select(
+      "id, room, author, author_type, content, attachment_url, attachment_type, attachment_name, created_at",
+    )
     .single();
   if (error || !data) throw new Error("room_write_failed");
   return data as RoomMessage;

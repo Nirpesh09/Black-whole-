@@ -6,9 +6,10 @@
 // filtering, and de-duplication so one bug hitting 1,000 users sends ONE email.
 import { createFileRoute } from "@tanstack/react-router";
 import { createHash } from "node:crypto";
-import { checkRateLimit, rateLimited, sweepRateLimitBuckets } from "@/lib/rate-limit";
+import { rateLimited, sweepRateLimitBuckets } from "@/lib/rate-limit";
 import { checkRateLimitShared } from "@/lib/rate-limit-shared.server";
 import { assertMethod } from "@/lib/api";
+import { publicErrorSummary } from "@/lib/public-error-summary";
 import { REALERT_AFTER_MS, sendUserErrorEmail } from "@/lib/site-alert.server";
 
 const json = (body: unknown, status = 200) =>
@@ -33,15 +34,6 @@ const NOISE = [
 
 const clip = (v: unknown, n: number) => (typeof v === "string" ? v.slice(0, n) : "");
 
-/** Strip ids/numbers/urls so the "same" bug groups into one fingerprint. */
-function normalise(msg: string): string {
-  return msg
-    .replace(/https?:\/\/[^\s)]+/g, "<url>")
-    .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, "<uuid>")
-    .replace(/\b\d{3,}\b/g, "<n>")
-    .slice(0, 300);
-}
-
 export const Route = createFileRoute("/api/report-error")({
   server: {
     handlers: {
@@ -51,7 +43,11 @@ export const Route = createFileRoute("/api/report-error")({
 
         // Per-IP: a single browser in a render loop must not hammer us.
         sweepRateLimitBuckets();
-        const verdict = await checkRateLimitShared(request, { limit: 20, windowMs: 60_000, scope: "report-error" });
+        const verdict = await checkRateLimitShared(request, {
+          limit: 20,
+          windowMs: 60_000,
+          scope: "report-error",
+        });
         if (!verdict.ok) return rateLimited(verdict.retryAfterMs);
 
         // Hard body cap (~16 KB) before parsing.
@@ -65,31 +61,14 @@ export const Route = createFileRoute("/api/report-error")({
           return json({ error: "invalid json" }, 400);
         }
 
-        const message = clip(b.message, 500).trim();
-        if (!message) return json({ ok: true, ignored: "empty" });
-        if (NOISE.some((re) => re.test(message))) return json({ ok: true, ignored: "noise" });
-
-        const kind = clip(b.kind, 30) || "error";
-        const pageUrl = clip(b.pageUrl, 500);
-        // Only our own pages: ignore reports about other origins (spoofing / embedded copies).
-        try {
-          const host = new URL(pageUrl).hostname;
-          if (host !== "blackwhole.online" && host !== "www.blackwhole.online") {
-            return json({ ok: true, ignored: "foreign-origin" });
-          }
-        } catch {
-          return json({ ok: true, ignored: "bad-url" });
-        }
-
-        const path = (() => {
-          try {
-            return new URL(pageUrl).pathname;
-          } catch {
-            return "";
-          }
-        })();
+        const rawMessage = clip(b.message, 500).trim();
+        if (!rawMessage) return json({ ok: true, ignored: "empty" });
+        if (NOISE.some((re) => re.test(rawMessage))) return json({ ok: true, ignored: "noise" });
+        const summary = publicErrorSummary(rawMessage, clip(b.pageUrl, 500));
+        if (!summary) return json({ ok: true, ignored: "private-or-invalid-route" });
+        const { kind, message, path, pageUrl } = summary;
         const fingerprint = createHash("sha256")
-          .update(`${kind}|${normalise(message)}|${path}`)
+          .update(`${kind}|${message}|${path}`)
           .digest("hex")
           .slice(0, 32);
 
@@ -102,11 +81,12 @@ export const Route = createFileRoute("/api/report-error")({
         });
         if (!once.ok) return json({ ok: true, ignored: "duplicate" });
 
-        const stack = clip(b.stack, 2000);
-        const userAgent = clip(b.userAgent, 220);
-        const viewport = clip(b.viewport, 20);
-        const userEmail = null; // Public client telemetry is untrusted; never attribute an email supplied by the caller.
-        const recent = Array.isArray(b.recent) ? b.recent.slice(0, 8).map((r) => clip(r, 300)) : [];
+        // No stack, user-agent, viewport, account address, recent breadcrumbs or raw error text from public requests.
+        const stack = "";
+        const userAgent = "";
+        const viewport = "";
+        const userEmail = null;
+        const recent: string[] = [];
 
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
         const nowIso = new Date().toISOString();
@@ -156,7 +136,7 @@ export const Route = createFileRoute("/api/report-error")({
               .update({
                 occurrences,
                 last_seen: nowIso,
-                last_emailed: emailed ? nowIso : existing.last_emailed ?? null,
+                last_emailed: emailed ? nowIso : (existing.last_emailed ?? null),
               })
               .eq("fingerprint", fingerprint);
           } else {

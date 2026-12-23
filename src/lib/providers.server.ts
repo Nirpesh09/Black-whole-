@@ -15,14 +15,23 @@ export type { ApiFormat };
 export type VerifyResult = { ok: true; models: string[] } | { ok: false; error: string };
 
 async function readError(res: Response) {
-  const text = await res.text().catch(() => "");
-  try {
-    const j = JSON.parse(text) as { error?: { message?: string } | string; message?: string };
-    const e = typeof j.error === "string" ? j.error : j.error?.message;
-    return `${res.status} ${e ?? j.message ?? text.slice(0, 200)}`;
-  } catch {
-    return `${res.status} ${text.slice(0, 200) || res.statusText}`;
-  }
+  // Provider errors can echo request credentials. Never return their body.
+  return `Provider request failed (HTTP ${res.status}).`;
+}
+
+/** Only exact, server-defined destinations and formats may receive credentials. */
+export function approvedProviderConfig(
+  provider: string,
+  requestedBase?: string | null,
+  requestedFormat?: ApiFormat | null,
+) {
+  const def = providerDef(provider);
+  if (!def || def.format === "custom") return null;
+  const base = def.baseUrl?.replace(/\/$/, "") ?? null;
+  if (requestedBase && requestedBase.replace(/\/$/, "") !== base) return null;
+  if (requestedFormat && requestedFormat !== def.format) return null;
+  if (base && !base.startsWith("https://")) return null;
+  return { base, format: def.format };
 }
 
 /** SigV4-signed GET, used for the real Bedrock ListFoundationModels call. */
@@ -64,7 +73,6 @@ function sigv4Headers(opts: {
     Authorization: `AWS4-HMAC-SHA256 Credential=${opts.accessKeyId}/${scope}, SignedHeaders=host;x-amz-date, Signature=${signature}`,
   };
 }
-
 
 /**
  * Google's ListModels endpoint returns everything it hosts — TTS, image,
@@ -109,8 +117,7 @@ function filterGoogleChatModels(
   models: { name: string; supportedGenerationMethods?: string[] }[],
 ): string[] {
   const seen = new Set<string>();
-  const ranked: { id: string; rank: number; ver: [number, number] | null; preview: boolean }[] =
-    [];
+  const ranked: { id: string; rank: number; ver: [number, number] | null; preview: boolean }[] = [];
   for (const m of models) {
     const id = m.name.replace(/^models\//, "");
     if (seen.has(id)) continue;
@@ -150,32 +157,21 @@ export async function verifyProvider(opts: {
    */
   modelId?: string;
 }): Promise<VerifyResult> {
-  const def = providerDef(opts.provider);
-  const format = opts.format ?? def?.format ?? "openai";
-  const base = (opts.baseUrl || def?.baseUrl || "").replace(/\/$/, "");
-
-  // A caller-supplied endpoint must be a public HTTPS address: never a
-  // private, local or cloud-metadata host (the key is sent to it).
-  if (opts.baseUrl && opts.baseUrl.replace(/\/$/, "") !== (def?.baseUrl ?? "").replace(/\/$/, "")) {
-    try {
-      const { safeWebsiteUrl } = await import("./web-browse.server");
-      const checked = await safeWebsiteUrl(base);
-      if (checked.protocol !== "https:") return { ok: false, error: "Custom endpoints must use HTTPS." };
-    } catch {
-      return { ok: false, error: "That endpoint address is not allowed." };
-    }
-  }
+  const approved = approvedProviderConfig(opts.provider, opts.baseUrl, opts.format);
+  if (!approved) return { ok: false, error: "Use a supported provider and its official endpoint." };
+  const { format, base } = approved;
 
   try {
     if (format === "bedrock") {
       const [accessKeyId, secretAccessKey, region = "us-east-1"] = opts.apiKey.split(":");
-      if (!accessKeyId || !secretAccessKey) {
+      if (!accessKeyId || !secretAccessKey || !/^[a-z]{2}(?:-[a-z]+){1,3}-[0-9]+$/.test(region)) {
         return { ok: false, error: "Expected accessKeyId:secretAccessKey:region" };
       }
       const host = `bedrock.${region}.amazonaws.com`;
       const path = "/foundation-models";
       const res = await fetch(`https://${host}${path}`, {
         headers: sigv4Headers({ accessKeyId, secretAccessKey, region, host, path }),
+        redirect: "error",
       });
       if (!res.ok) return { ok: false, error: await readError(res) };
       const json = (await res.json()) as { modelSummaries?: { modelId: string }[] };
@@ -185,6 +181,7 @@ export async function verifyProvider(opts: {
     if (format === "anthropic") {
       const res = await fetch(`${base || "https://api.anthropic.com/v1"}/models`, {
         headers: { "x-api-key": opts.apiKey, "anthropic-version": "2023-06-01" },
+        redirect: "error",
       });
       if (!res.ok) return { ok: false, error: await readError(res) };
       const json = (await res.json()) as { data?: { id: string }[] };
@@ -192,9 +189,10 @@ export async function verifyProvider(opts: {
     }
 
     if (format === "google") {
-      const res = await fetch(
-        `${base}/models?pageSize=1000&key=${encodeURIComponent(opts.apiKey)}`,
-      );
+      const res = await fetch(`${base}/models?pageSize=1000`, {
+        headers: { "x-goog-api-key": opts.apiKey },
+        redirect: "error",
+      });
       if (!res.ok) return { ok: false, error: await readError(res) };
       const json = (await res.json()) as {
         models?: { name: string; supportedGenerationMethods?: string[] }[];
@@ -208,6 +206,7 @@ export async function verifyProvider(opts: {
     if (!base) return { ok: false, error: "A base URL is required for this provider" };
     const res = await fetch(`${base}/models`, {
       headers: { Authorization: `Bearer ${opts.apiKey}` },
+      redirect: "error",
     });
     if (res.ok) {
       const json = (await res.json()) as { data?: { id: string }[] };
@@ -225,6 +224,7 @@ export async function verifyProvider(opts: {
     if (opts.modelId) {
       const probe = await fetch(`${base}/chat/completions`, {
         method: "POST",
+        redirect: "error",
         headers: {
           Authorization: `Bearer ${opts.apiKey}`,
           "Content-Type": "application/json",
@@ -241,8 +241,8 @@ export async function verifyProvider(opts: {
 
     if (!res.ok) return { ok: false, error: await readError(res) };
     return { ok: false, error: "The endpoint returned no models" };
-  } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : String(e) };
+  } catch {
+    return { ok: false, error: "Provider connection failed." };
   }
 }
 
@@ -257,10 +257,12 @@ export async function fetchProviderUsage(opts: {
   baseUrl?: string;
 }): Promise<ProviderUsage | null> {
   const def = providerDef(opts.provider);
+  if (!approvedProviderConfig(opts.provider, opts.baseUrl)) return null;
   try {
     if (opts.provider === "openrouter") {
       const res = await fetch("https://openrouter.ai/api/v1/key", {
         headers: { Authorization: `Bearer ${opts.apiKey}` },
+        redirect: "error",
       });
       if (!res.ok) return null;
       const json = (await res.json()) as {
@@ -277,6 +279,7 @@ export async function fetchProviderUsage(opts: {
     if (opts.provider === "deepseek") {
       const res = await fetch("https://api.deepseek.com/user/balance", {
         headers: { Authorization: `Bearer ${opts.apiKey}` },
+        redirect: "error",
       });
       if (!res.ok) return null;
       const json = (await res.json()) as {
@@ -296,7 +299,11 @@ export async function fetchProviderUsage(opts: {
     return null;
   }
   if (def?.dashboard) {
-    return { kind: "dashboard", label: `Usage tracked in your ${def.name} dashboard`, url: def.dashboard };
+    return {
+      kind: "dashboard",
+      label: `Usage tracked in your ${def.name} dashboard`,
+      url: def.dashboard,
+    };
   }
   return null;
 }
