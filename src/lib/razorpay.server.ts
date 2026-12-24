@@ -324,6 +324,11 @@ async function razorpayGet<T>(path: string): Promise<T | null> {
   }
 }
 
+export async function fetchRazorpayDispute(id: string) {
+  if (!/^disp_[A-Za-z0-9]+$/.test(id)) return null;
+  return razorpayGet<{id:string;payment_id:string;status:string;amount_deducted:number;currency:string}>(`/disputes/${id}`);
+}
+
 /** Fetch a Razorpay order by id, server-side. Null on any failure. */
 export async function fetchRazorpayOrder(orderId: string): Promise<RazorpayOrderEntity | null> {
   return razorpayGet<RazorpayOrderEntity>(`/orders/${encodeURIComponent(orderId)}`);

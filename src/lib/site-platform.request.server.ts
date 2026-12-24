@@ -435,6 +435,7 @@ async function handleSiteRequestInner(request: Request): Promise<Response | null
     if (isUnlock) {
       if (request.method !== "POST")
         return html(passwordGateHtml(site, base), 405, {}, onAppOrigin);
+      if (site.access !== "password" || !site.passwordHash) return json({ ok: false, error: "locked" }, 403);
       const form = await request.formData().catch(() => null);
       const given = String(form?.get("password") ?? "");
       const { verifySitePassword } = await import("./site-platform.server");
@@ -448,7 +449,7 @@ async function handleSiteRequestInner(request: Request): Promise<Response | null
         );
       const cookie = `${`bw_site_${site.slug.replace(/[^a-z0-9_-]/gi, "")}`}=${siteCookieValue(
         site.slug,
-        site.passwordHash ?? "",
+        site.passwordHash,
       )}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${60 * 60 * 24 * 30}`;
       return new Response(null, {
         status: 303,
@@ -473,7 +474,7 @@ async function handleSiteRequestInner(request: Request): Promise<Response | null
     }
 
     // ---- Access gate ----
-    if (site.access === "password" && site.passwordHash && !hasSiteAccess(request, site)) {
+    if (site.access === "password" && !hasSiteAccess(request, site)) {
       return html(passwordGateHtml(site, base), 401, { "cache-control": "no-store" }, onAppOrigin);
     }
 

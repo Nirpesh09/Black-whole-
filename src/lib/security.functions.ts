@@ -284,7 +284,7 @@ export const signInSecure = createServerFn({ method: "POST" })
         };
       }
     }
-    if (await ipRateLimited(ip)) return { ok: false, error: TOO_MANY };
+    if (await ipRateLimited(ip)) return { ok: false, error: "Invalid email or password. If you have made repeated attempts, wait before trying again." };
     const locked = await lockoutMinutesRemaining(data.email);
     if (locked > 0) {
       return {

@@ -43,13 +43,13 @@ export const getShowcase = createServerFn({ method: "GET" }).handler(async () =>
 
   // Unlisted projects (Tools → Publishing → Visibility) stay reachable by
   // their direct link but leave the public showcase.
-  const { data: visRows } = await supabaseAdmin
+  const { data: visRows, error: visError } = await supabaseAdmin
     .from("project_configs")
     .select("project_id, value")
-    .eq("key", "VISIBILITY")
-    .eq("value", "unlisted")
+    .in("key", ["ACCESS", "SITE_ACCESS", "VISIBILITY"])
     .in("project_id", projects.map((p) => p.id));
-  const unlisted = new Set((visRows ?? []).map((r) => r.project_id));
+  if (visError || !visRows) return [];
+  const unlisted = new Set(visRows.filter((r) => r.value?.trim().toLowerCase() !== "public").map((r) => r.project_id));
 
   return projects
     .filter((p) => !unlisted.has(p.id))
@@ -147,7 +147,7 @@ export async function loadPublishedSite(slug: string, request: Request | null) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data: project } = await supabaseAdmin
     .from("projects")
-    .select("id, name, slug, published_html, user_id, published")
+    .select("id, name, slug, user_id, published")
     .eq("slug", slug)
     .eq("published", true)
     .maybeSingle();
@@ -166,21 +166,16 @@ export async function loadPublishedSite(slug: string, request: Request | null) {
     .from("project_configs")
     .select("key, value")
     .eq("project_id", project.id)
-    .in("key", ["ACCESS", "PASSWORD_HASH"]);
-  const cfg = new Map((cfgRows ?? []).map((r) => [String(r.key).toUpperCase(), r.value]));
-  const access = String(cfg.get("ACCESS") ?? "public").toLowerCase();
-  const passwordHash = cfg.get("PASSWORD_HASH") ?? null;
-  // Fail closed: if the access config cannot be read, withhold the HTML
-  // rather than guess the site is public.
-  let gated = Boolean(cfgError) || (access === "password" && Boolean(passwordHash));
-  if (gated && !cfgError && request) {
-    const { hasSiteAccess } = await import("@/lib/site-platform.server");
-    gated = !hasSiteAccess(request, {
+    .in("key", ["ACCESS", "SITE_ACCESS", "VISIBILITY", "PASSWORD_HASH"]);
+  const cfg = Object.fromEntries((cfgRows ?? []).map((r) => [r.key.toUpperCase(), r.value]));
+  const { hasSiteAccess, publicationAccess } = await import("@/lib/site-platform.server");
+  const access = publicationAccess(cfg);
+  const gated = Boolean(cfgError) || !cfgRows || (access === "password" &&
+    (!request || !hasSiteAccess(request, {
       slug: project.slug ?? slug,
-      access: "password",
-      passwordHash,
-    });
-  }
+      access,
+      passwordHash: cfg.PASSWORD_HASH ?? null,
+    })));
   if (gated) {
     return {
       hide_badge,
@@ -192,15 +187,25 @@ export async function loadPublishedSite(slug: string, request: Request | null) {
       gated: true,
     };
   }
-  const seo = extractPublishedHead(project.published_html);
+  // Read the document only after the gate succeeds. Re-check publication
+  // and slug so a concurrent unpublish or rename cannot return an old page.
+  const { data: page, error: pageError } = await supabaseAdmin
+    .from("projects")
+    .select("published_html")
+    .eq("id", project.id)
+    .eq("slug", slug)
+    .eq("published", true)
+    .maybeSingle();
+  if (pageError || !page) return null;
+  const seo = extractPublishedHead(page.published_html);
   return {
     hide_badge,
     name: project.name,
     slug: project.slug,
     seo,
-    html: project.published_html
-      ? injectViewBeacon(project.published_html, project.id, appOrigin(request))
-      : project.published_html,
+    html: page.published_html
+      ? injectViewBeacon(page.published_html, project.id, appOrigin(request))
+      : page.published_html,
     owner_id: project.user_id,
     gated: false,
   };

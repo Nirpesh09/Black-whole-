@@ -138,20 +138,19 @@ function admin(): Promise<Admin> {
 // fetched in parallel).
 // ---------------------------------------------------------------------------
 
-async function configMap(db: Admin, projectId: string): Promise<Record<string, string>> {
-  try {
-    const { data } = await db
-      .from("project_configs")
-      .select("key, value")
-      .eq("project_id", projectId);
-    const out: Record<string, string> = {};
-    for (const row of (data ?? []) as Array<{ key: string; value: string | null }>) {
-      if (row.key && row.value != null) out[row.key.toUpperCase()] = row.value;
-    }
-    return out;
-  } catch {
-    return {};
-  }
+async function configMap(db: Admin, projectId: string): Promise<Record<string, string> | null> {
+  const { data, error } = await db
+    .from("project_configs")
+    .select("key, value")
+    .eq("project_id", projectId);
+  if (error || !data) return null;
+  return configMapFromRows(data);
+}
+
+export function publicationAccess(cfg: Record<string, string>) {
+  const flags = [cfg.ACCESS, cfg.SITE_ACCESS, cfg.VISIBILITY].map((v) => v?.trim().toLowerCase());
+  if (flags.includes("password") || flags.includes("private")) return "password";
+  return flags.includes("unlisted") ? "unlisted" : "public";
 }
 
 /** Pure version of configMap for rows already fetched (embedded query). */
@@ -191,8 +190,7 @@ function siteRecordFromParts(
   files: Record<string, string>,
 ): SiteRecord | null {
   if (Object.keys(files).length === 0) return null;
-  const accessRaw = (cfg.ACCESS ?? "public").toLowerCase();
-  const access = accessRaw === "password" || accessRaw === "unlisted" ? accessRaw : "public";
+  const access = publicationAccess(cfg);
   return {
     id: String(project.id),
     name: project.name ?? "Untitled site",
@@ -255,10 +253,8 @@ export async function loadSiteBySlug(slug: string): Promise<SiteRecord | null> {
     .maybeSingle();
   if (!row?.id) return null;
   const project = row as unknown as ProjectRow;
-  const cfg = configMapFromRows(
-    (row as unknown as { project_configs?: Array<{ key: string; value: string | null }> })
-      .project_configs ?? [],
-  );
+  if (!Array.isArray(row.project_configs)) return null;
+  const cfg = configMapFromRows(row.project_configs);
   const files = filesMapFromRows(
     (row as unknown as { site_files?: Array<{ path: string; content: string | null }> })
       .site_files ?? [],
@@ -363,6 +359,7 @@ export async function loadSite(
     })(),
   ]);
 
+  if (!cfg) return null;
   const files = filesMapFromRows(fileRows);
 
   // Migration in progress: fall back to the legacy single-document publish so
@@ -697,7 +694,8 @@ export function hasSiteAccess(
   request: Request,
   site: Pick<SiteRecord, "slug" | "access" | "passwordHash">,
 ): boolean {
-  if (site.access !== "password" || !site.passwordHash) return true;
+  if (site.access !== "password") return true;
+  if (!site.passwordHash) return false;
   const cookie = request.headers.get("cookie") ?? "";
   const name = gateCookieName(site.slug);
   const match = new RegExp(`(?:^|;\\s*)${name}=([^;]+)`).exec(cookie);
@@ -777,7 +775,7 @@ export async function verifySitePassword(
   password: string,
   stored: string | null,
 ): Promise<boolean> {
-  if (!stored) return true;
+  if (!stored) return false;
   const [version, salt, hash] = stored.split(":");
   if (version !== "v1" || !salt || !hash) return false;
   const candidate = await sha256(`${salt}:${password}`);

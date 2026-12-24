@@ -67,9 +67,15 @@ it("waits for a new persisted reply before dispatching exactly one follow-up", a
     document.dispatchEvent(new Event("visibilitychange"));
   });
   expect(sent).toHaveLength(1);
-  await waitFor(() => expect(sent).toHaveLength(2), { timeout: 3900 });
+  // Wait for both the dispatch and its React state update to commit.
+  await waitFor(
+    () => {
+      expect(sent).toHaveLength(2);
+      expect(result.current.queuedPrompt).toBeNull();
+    },
+    { timeout: 3900 },
+  );
   expect(sent[1]).toEqual(["Start", "First answer", "Change it", "Edited", "Make it red"]);
-  expect(result.current.queuedPrompt).toBeNull();
   unmount();
 });
 

@@ -13,8 +13,7 @@ const SECRET_HTML =
   "<html><head><title>Secret Title</title>" +
   '<meta name="description" content="secret description"></head>' +
   "<body>secret home</body></html>";
-const PUBLIC_HTML =
-  "<html><head><title>Public Title</title></head><body>public home</body></html>";
+const PUBLIC_HTML = "<html><head><title>Public Title</title></head><body>public home</body></html>";
 
 const PROJECT_ROWS: Row[] = [
   {
@@ -42,8 +41,7 @@ const PROJECT_ROWS: Row[] = [
     published_html: PUBLIC_HTML,
   },
   {
-    // ACCESS=password but no hash stored: the serving gate lets this
-    // through (hasSiteAccess requires a hash), so this path must too.
+    // Incomplete settings must never grant access.
     id: "proj-nohash",
     name: "No Hash Site",
     slug: "nohash-site",
@@ -177,10 +175,11 @@ describe("loadPublishedSite password gate", () => {
     expect(site?.owner_id).toBe("u1");
   });
 
-  it("does not lock a password site with no stored hash (serving-gate parity)", async () => {
+  it("keeps a password site locked until the password has been saved", async () => {
     const site = await loadPublishedSite("nohash-site", requestWithCookie());
-    expect(site?.gated).toBe(false);
-    expect(site?.html).toContain("public home");
+    expect(site?.gated).toBe(true);
+    expect(site?.html).toBeNull();
+    expect(site?.seo.title).toBeNull();
   });
 
   it("returns null for unknown and unpublished slugs", async () => {

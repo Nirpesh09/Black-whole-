@@ -1,5 +1,27 @@
 const API = "https://api.github.com";
 
+export function repoName(value: string): string {
+  if (
+    !/^[a-z0-9](?:[a-z0-9-]{0,38})\/[a-z0-9_.-]{1,100}$/i.test(value) ||
+    /^\.{1,2}$/.test(value.split("/")[1])
+  )
+    throw new Error("Invalid GitHub repository");
+  return value;
+}
+
+export function repoFile(value: string): string {
+  const parts = value.split("/");
+  if (
+    parts.some(
+      (p) =>
+        !p || p === "." || p === ".." || p.includes("\\") || p.includes(String.fromCharCode(0)),
+    )
+  ) {
+    throw new Error("Invalid GitHub file path");
+  }
+  return parts.map(encodeURIComponent).join("/");
+}
+
 export type GithubUser = { login: string; avatar_url: string };
 
 async function gh<T>(
@@ -45,13 +67,16 @@ export function createRepo(token: string, name: string, isPrivate: boolean) {
 export function getRepo(token: string, fullName: string) {
   return gh<{ full_name: string; html_url: string; default_branch: string }>(
     token,
-    `/repos/${fullName}`,
+    `/repos/${repoName(fullName)}`,
   );
 }
 
 async function fileSha(token: string, repo: string, path: string): Promise<string | null> {
   try {
-    const f = await gh<{ sha: string }>(token, `/repos/${repo}/contents/${encodeURI(path)}`);
+    const f = await gh<{ sha: string }>(
+      token,
+      `/repos/${repoName(repo)}/contents/${repoFile(path)}`,
+    );
     return f.sha ?? null;
   } catch {
     return null;
@@ -80,7 +105,7 @@ export async function putFile(
   message: string,
 ) {
   const sha = await fileSha(token, repo, path);
-  await gh(token, `/repos/${repo}/contents/${encodeURI(path)}`, {
+  await gh(token, `/repos/${repoName(repo)}/contents/${repoFile(path)}`, {
     method: "PUT",
     body: { message, content: toBase64(content), sha: sha ?? undefined },
   });
@@ -90,7 +115,7 @@ export async function readFile(token: string, repo: string, path: string) {
   try {
     const f = await gh<{ content: string; encoding: string }>(
       token,
-      `/repos/${repo}/contents/${encodeURI(path)}`,
+      `/repos/${repoName(repo)}/contents/${repoFile(path)}`,
     );
     return f.content ? fromBase64(f.content) : null;
   } catch {
@@ -105,7 +130,7 @@ export async function listRepoFiles(token: string, fullName: string, max = 60) {
   const repo = await getRepo(token, fullName);
   const tree = await gh<{ tree: { path: string; type: string; size?: number }[] }>(
     token,
-    `/repos/${fullName}/git/trees/${encodeURIComponent(repo.default_branch)}?recursive=1`,
+    `/repos/${repoName(fullName)}/git/trees/${encodeURIComponent(repo.default_branch)}?recursive=1`,
   );
   return (tree.tree ?? [])
     .filter(
@@ -149,10 +174,10 @@ export async function createBranch(token: string, repo: string, branch: string) 
   const info = await getRepo(token, repo);
   const ref = await gh<{ object: { sha: string } }>(
     token,
-    `/repos/${repo}/git/ref/heads/${encodeURIComponent(info.default_branch)}`,
+    `/repos/${repoName(repo)}/git/ref/heads/${encodeURIComponent(info.default_branch)}`,
   );
   try {
-    await gh(token, `/repos/${repo}/git/refs`, {
+    await gh(token, `/repos/${repoName(repo)}/git/refs`, {
       method: "POST",
       body: { ref: `refs/heads/${branch}`, sha: ref.object.sha },
     });
@@ -172,7 +197,7 @@ async function fileShaOnBranch(
   try {
     const f = await gh<{ sha: string }>(
       token,
-      `/repos/${repo}/contents/${encodeURI(path)}?ref=${encodeURIComponent(branch)}`,
+      `/repos/${repoName(repo)}/contents/${repoFile(path)}?ref=${encodeURIComponent(branch)}`,
     );
     return f.sha ?? null;
   } catch {
@@ -190,7 +215,7 @@ export async function putFileOnBranch(
   message: string,
 ) {
   const sha = await fileShaOnBranch(token, repo, branch, path);
-  await gh(token, `/repos/${repo}/contents/${encodeURI(path)}`, {
+  await gh(token, `/repos/${repoName(repo)}/contents/${repoFile(path)}`, {
     method: "PUT",
     body: { message, content: toBase64(content), sha: sha ?? undefined, branch },
   });
@@ -205,7 +230,7 @@ export function createPullRequest(
   body: string,
 ) {
   return getRepo(token, repo).then((info) =>
-    gh<GithubPullRequest>(token, `/repos/${repo}/pulls`, {
+    gh<GithubPullRequest>(token, `/repos/${repoName(repo)}/pulls`, {
       method: "POST",
       body: { title, body, head, base: info.default_branch },
     }),
@@ -214,7 +239,7 @@ export function createPullRequest(
 
 /** List the open pull requests of a repo (newest first). */
 export function listPullRequests(token: string, repo: string) {
-  return gh<GithubPullRequest[]>(token, `/repos/${repo}/pulls?state=open&per_page=20`);
+  return gh<GithubPullRequest[]>(token, `/repos/${repoName(repo)}/pulls?state=open&per_page=20`);
 }
 
 /** Merge a pull request. */
@@ -224,16 +249,20 @@ export function mergePullRequest(
   pullNumber: number,
   commitTitle: string,
 ) {
-  return gh<{ merged: boolean; sha: string }>(token, `/repos/${repo}/pulls/${pullNumber}/merge`, {
-    method: "PUT",
-    body: { merge_method: "squash", commit_title: commitTitle },
-  });
+  return gh<{ merged: boolean; sha: string }>(
+    token,
+    `/repos/${repoName(repo)}/pulls/${pullNumber}/merge`,
+    {
+      method: "PUT",
+      body: { merge_method: "squash", commit_title: commitTitle },
+    },
+  );
 }
 
 /** Delete a branch ref. Failing because it is already gone is fine. */
 export async function deleteBranch(token: string, repo: string, branch: string) {
   try {
-    await gh(token, `/repos/${repo}/git/refs/heads/${encodeURIComponent(branch)}`, {
+    await gh(token, `/repos/${repoName(repo)}/git/refs/heads/${encodeURIComponent(branch)}`, {
       method: "DELETE",
     });
   } catch (err) {

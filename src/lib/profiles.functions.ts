@@ -182,16 +182,13 @@ export const getPublicProfile = createServerFn({ method: "GET" })
     const profile = rows[0];
     if (!profile) return null;
 
-    // Prompts are fetched via the service role: the anon API grants
-    // intentionally exclude the prompt column (full AI build prompts are not
-    // public API data), so the profile page reads them server-side instead.
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    // Read as a visitor so site visibility rules apply.
     const [{ data: badgeRows }, { data: sites }] = await Promise.all([
       supabase
         .from("user_badges")
         .select("earned_at, badges(key, name, tier, description)")
         .eq("user_id", profile.id),
-      supabaseAdmin
+      supabase
         .from("projects")
         .select("id, name, slug, updated_at")
         .eq("user_id", profile.id)
@@ -253,6 +250,8 @@ export const updateMyPublicProfile = createServerFn({ method: "POST" })
         .parse(d),
   )
   .handler(async ({ data, context }) => {
+    const { assertAccountActive } = await import("./moderation.server");
+    await assertAccountActive(context.userId);
     const patch: Record<string, unknown> = { ...data };
 
     if (typeof data.username === "string") {

@@ -121,7 +121,7 @@ function UsagePage() {
                     <Zap className="h-3.5 w-3.5" />
                     {loading && pending === "credit_pack"
                       ? "Opening checkout…"
-                      : `Top up ${CREDIT_TOPUP.credits} credits — $${CREDIT_PACK.price}`}
+                      : `Top up ${CREDIT_TOPUP.credits} credits — ₹${CREDIT_TOPUP.amount / 100}`}
                   </button>
                   <Link
                     to="/pricing"

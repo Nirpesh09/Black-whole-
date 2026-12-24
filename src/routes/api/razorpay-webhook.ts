@@ -13,6 +13,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import {
   RAZORPAY_CATALOGUE,
   fetchRazorpayOrder,
+  fetchRazorpayDispute,
   fetchRazorpayPayment,
   findPaidTarget,
   fulfilRazorpayPayment,
@@ -40,6 +41,7 @@ type WebhookEvent = {
   event?: string;
   payload?: {
     payment?: { entity?: WebhookPaymentEntity };
+    dispute?: { entity?: { id?: string } };
     refund?: { entity?: { payment_id?: string } };
   };
 };
@@ -292,15 +294,38 @@ export const Route = createFileRoute("/api/razorpay-webhook")({
             target: target as CheckoutTarget,
             outcome: revoked.revoked ? "refunded-revoked" : revoked.reason,
           });
+          if (revoked.reason === "revoke-failed") return json({ok:false,error:"adjustment-pending"},503);
           return json({ ok: true, event: eventType, ...revoked });
         }
 
-        // ── Defensive lifecycle handling (audit 7.3) ───────────────────
-        // Purchases are one-time Orders — no Razorpay Subscriptions API
-        // is used and nothing auto-renews — so subscription events have
-        // no grant to change. They are logged and ignored, never
-        // fulfilled. Same for disputes: logged for a human to follow up,
-        // never auto-revoked (a dispute is not a confirmed refund).
+        if (eventType === "payment.dispute.lost") {
+          const id = event.payload?.dispute?.entity?.id;
+          if (!id) return json({ok:false,error:"missing-dispute"},400);
+          const dispute = await fetchRazorpayDispute(id);
+          if (!dispute || dispute.id !== id) return json({ok:false,error:"verification-pending"},503);
+          const paymentId = dispute.payment_id;
+          if (dispute.status !== "lost" || !paymentId || (entity?.id && paymentId !== entity.id)) {
+            return json({ok:true,ignored:"not-confirmed"});
+          }
+          const prior = await findPaidTarget(paymentId);
+          if (!prior) {
+            await logPaymentEvent({ event:eventType,paymentId,outcome:"dispute-review-unmatched" });
+            return json({ok:false,error:"payment-review"},503);
+          }
+          const payment = await fetchRazorpayPayment(paymentId);
+          if (!payment || payment.id !== paymentId) return json({ok:false,error:"verification-pending"},503);
+          if (payment.currency !== "INR" || dispute.currency !== payment.currency || payment.amount <= 0 ||
+              payment.amount !== prior.amountPaise || dispute.amount_deducted !== payment.amount) {
+            await logPaymentEvent({event:eventType,paymentId,outcome:"dispute-review-amount"});
+            return json({ok:true,review:true});
+          }
+          const result = await revokeRazorpayPayment({paymentId, userId:prior.userId,target:prior.target});
+          const ok = result.revoked || result.reason==="already-revoked";
+          await logPaymentEvent({event:eventType,paymentId,userId:prior.userId,target:prior.target,outcome:result.revoked ? "dispute-revoked" : result.reason});
+          return json({ok,event:eventType},ok?200:503);
+        }
+
+        // Non-final disputes and subscription events cannot claw back a purchase.
         if (eventType.startsWith("subscription.")) {
           await logPaymentEvent({
             event: eventType,

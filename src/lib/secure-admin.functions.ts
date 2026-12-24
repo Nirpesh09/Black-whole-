@@ -49,8 +49,8 @@ export const getAdminEntryState = createServerFn({ method: "POST" })
     const isAdminRow = !!staffRole;
     const isAdmin = !!isAdminRow;
 
-    const block = await admin.getIpBlock(ip);
-    const attempts = await admin.recentFailures(ip);
+    const block = isAdmin ? await admin.getIpBlock(ip) : 0;
+    const attempts = isAdmin ? await admin.recentFailures(ip) : 0;
 
     const { data: factors } = await context.supabase.auth.mfa.listFactors();
     const hasMfa = (factors?.totp ?? []).some((f) => f.status === "verified");
@@ -111,11 +111,6 @@ export const unlockAdminConsole = createServerFn({ method: "POST" })
     const ua = request.headers.get("user-agent");
     const email = (context.claims?.email as string | undefined) ?? null;
 
-    const blocked = await admin.getIpBlock(ip);
-    if (blocked > 0) {
-      return { ok: false as const, error: `Blocked. Try again in ${blocked} minutes.` };
-    }
-
     const { getStaffRole } = await import("./staff.server");
     const staffRole = await getStaffRole(context.supabase, context.userId);
     const isAdminRow = !!staffRole;
@@ -123,6 +118,11 @@ export const unlockAdminConsole = createServerFn({ method: "POST" })
       await admin.logAttempt({ userId: context.userId, email, ip, ua, outcome: "denied", detail: "not an admin" });
       await admin.escalate(ip);
       return { ok: false as const, error: "Access denied." };
+    }
+
+    const blocked = await admin.getIpBlock(ip);
+    if (blocked > 0) {
+      return { ok: false as const, error: `Blocked. Try again in ${blocked} minutes.` };
     }
 
     const { data: ownerRow } = await context.supabase.rpc("is_owner", { _user_id: context.userId });
@@ -298,7 +298,8 @@ export const listAdminLoginLog = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const admin = await import("./admin-session.server");
     await admin.requireAdminGrant(context.supabase, context.userId);
-    const { data } = await context.supabase
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data } = await supabaseAdmin
       .from("admin_login_log")
       .select("id, email, ip_address, user_agent, outcome, detail, created_at")
       .order("created_at", { ascending: false })

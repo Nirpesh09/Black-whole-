@@ -619,8 +619,8 @@ function TelegramChannelsDialog({ onClose }: { onClose: () => void }) {
     })();
   }, [getLink, onClose]);
 
-  const botUrl = link?.botUsername && link?.code
-    ? `https://t.me/${link.botUsername}?start=${link.code}`
+  const botUrl = link?.botUsername && (link.linked || link.code)
+    ? `https://t.me/${link.botUsername}${link.linked ? "" : "?start=" + link.code}`
     : null;
 
   return (
@@ -636,7 +636,7 @@ function TelegramChannelsDialog({ onClose }: { onClose: () => void }) {
         ) : (
           <>
             <p className="mt-3 text-[13px] text-[#6E6A63]">
-              Your code: <span className="font-mono font-bold text-[#1A1A1A]">{link.code}</span>
+              One-time code (10 minutes) <span className="block break-all font-mono font-bold text-[#1A1A1A]">{link.code}</span>
             </p>
             {botUrl && (
               <a href={botUrl} target="_blank" rel="noreferrer"

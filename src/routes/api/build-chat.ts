@@ -718,26 +718,19 @@ export const Route = createFileRoute("/api/build-chat")({
           plan?: unknown;
           prompt?: string | null;
         } | null = null;
+        // Plans and prompts are server-only. Match the game owner as well
+        // as the project owner checked above before using them in a build.
         try {
-          const { data } = await supabase
+          const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+          const { data } = await supabaseAdmin
             .from("games")
             .select("id, title, genre, plan, prompt")
+            .eq("user_id", userId)
             .eq("project_id", projectId)
             .maybeSingle();
           if (data) gameRow = { id: data.id, title: data.title, genre: data.genre, plan: data.plan, prompt: data.prompt };
         } catch {
           /* best effort */
-        }
-        if (!gameRow) {
-          try {
-            const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-            const { data } = await supabaseAdmin
-              .from("games")
-              .select("id, title, genre, plan, prompt")
-              .eq("project_id", projectId)
-              .maybeSingle();
-            if (data) gameRow = { id: data.id, title: data.title, genre: data.genre, plan: data.plan, prompt: data.prompt };
-          } catch {}
         }
         const isGameProject = !!gameRow || body.isGame === true;
         // A half-configured OmniRoute used to 503-kill EVERY Normal Agent

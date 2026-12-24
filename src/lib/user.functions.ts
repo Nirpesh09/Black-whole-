@@ -308,6 +308,13 @@ export const redeemReferral = createServerFn({ method: "POST" })
     if (!referrer) return { ok: false, reason: "invalid_code" as const };
     if (referrer.id === userId) return { ok: false, reason: "self" as const };
 
+    const { verifiedMembershipEmail } = await import("./verified-membership-email.server");
+    const { assertAccountActive } = await import("./moderation.server");
+    await Promise.all([assertAccountActive(userId),assertAccountActive(referrer.id)]);
+    const [invitee, inviter] = await Promise.all([verifiedMembershipEmail(userId), verifiedMembershipEmail(referrer.id)]);
+    if (!invitee || !inviter || invitee === inviter) {
+      return { ok: false, reason: "verification_required" as const };
+    }
     const { error: refErr } = await supabaseAdmin
       .from("referrals")
       .insert({ referrer_id: referrer.id, referred_id: userId });

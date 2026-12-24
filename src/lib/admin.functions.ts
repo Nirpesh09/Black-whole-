@@ -641,6 +641,8 @@ export const countEmailRecipients = createServerFn({ method: "GET" })
       _user_id: context.userId,
     });
     if (!isOwner) throw new Error("Owner only");
+    const { requireStaff } = await import("./staff.server");
+    await requireStaff(context.supabase, context.userId, "owner");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const emails = new Set<string>();
     for (let page = 1; page <= 10; page += 1) {
@@ -660,15 +662,9 @@ export const countEmailRecipients = createServerFn({ method: "GET" })
  */
 export const sendEmailBlast = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { subject?: string; videoUrl?: string | null; dryRun?: boolean }) =>
+  .inputValidator((d: { videoUrl?: string | null; dryRun?: boolean }) =>
     z
       .object({
-        subject: z
-          .string()
-          .min(3)
-          .max(140)
-          .refine((v) => !/[\r\n<>]/.test(v), "Subject must be plain text.")
-          .optional(),
         // Only https links on our own site or YouTube may go to every account.
         videoUrl: z
           .string()
@@ -729,7 +725,7 @@ export const sendEmailBlast = createServerFn({ method: "POST" })
       throw new Error("The Resend connector is not linked, so no email can be sent.");
     }
 
-    const subject = data.subject ?? "Happy Diwali from Black Whole";
+    const subject = "Happy Diwali from Black Whole";
     let sent = 0;
     let failed = 0;
     for (let i = 0; i < recipients.length; i += 10) {

@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { readJsonBody } from "@/lib/api";
 import { checkRateLimitShared } from "@/lib/rate-limit-shared.server";
 import { rateLimited, sweepRateLimitBuckets } from "@/lib/rate-limit";
-import { telegramLinks } from "@/lib/telegram-links.server";
+import { telegramLinks, claimTelegramLink } from "@/lib/telegram-links.server";
 
 /**
  * Telegram webhook — FULLY AUTOMATIC, no polling, no cron.
@@ -97,7 +97,7 @@ function extractDelta(line: string): string | null {
   }
 }
 
-async function processUpdate(update: any) {
+async function processUpdate(update: any, request: Request) {
   const token = process.env.TELEGRAM_BOT_TOKEN;
   const bridgeSecret = process.env.TELEGRAM_BRIDGE_SECRET;
   if (!token || !bridgeSecret) return;
@@ -106,7 +106,7 @@ async function processUpdate(update: any) {
   if (!msg) return;
   const chatId = msg.chat?.id;
   const text = (msg.text ?? "").trim();
-  if (!chatId || !text) return;
+  if (!chatId || !text || msg.chat.type !== "private" || msg.from?.id !== chatId) return;
 
   const from = msg.from ?? {};
   const username = (from.username ?? "").replace(/^@/, "");
@@ -114,63 +114,14 @@ async function processUpdate(update: any) {
 
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
-  // ── /start CODE → link ──
-  if (text.startsWith("/start")) {
-    const code = text.split(/\s+/)[1]?.trim().toUpperCase() ?? "";
-    if (!code) {
-      await tgSend(token, chatId, "Welcome! To connect, open your Black Whole Superagent chat, tap the Telegram button, and open your personal link.");
-      return;
-    }
-    const { data: row } = await telegramLinks(supabaseAdmin)
-      .select("user_id")
-      .eq("code", code)
-      .maybeSingle();
-    if (!row) {
-      await tgSend(token, chatId, "That code didn't match. Open your personal Telegram link from the Black Whole app and tap Start again.");
-      return;
-    }
-    const { data: user } = await supabaseAdmin.auth.admin.getUserById(row.user_id as string);
-    const displayName =
-      name ||
-      (user?.user?.user_metadata as any)?.full_name ||
-      (user?.user?.user_metadata as any)?.name ||
-      "there";
-    await telegramLinks(supabaseAdmin)
-      .update({
-        telegram_chat_id: chatId,
-        telegram_username: username || null,
-        telegram_name: name || null,
-        linked_at: new Date().toISOString(),
-      })
-      .eq("user_id", row.user_id);
-    await tgSend(token, chatId, `Connected, ${displayName}! Your Telegram is now linked to your Black Whole Superagent. Just write anything and I'll answer here — the same chat also appears in your browser.`);
+  const start = /^\/start(?:@\w+)?(?:\s+(.+))?$/i.exec(text);
+  if (start || /^[a-f0-9]{40}$/i.test(text)) {
+    const code = (start ? start[1] ?? "" : text).trim().toUpperCase();
+    const claimed = await claimTelegramLink(supabaseAdmin, request, code, chatId, username, name);
+    await tgSend(token, chatId, claimed
+      ? "Connected to Black Whole. Send a message to your Superagent here."
+      : "Open Telegram from Black Whole to get a new personal link. Links expire after 10 minutes and work once.");
     return;
-  }
-
-  // ── Code sent alone (user tapped /start then sent code separately) ──
-  if (/^[A-Z0-9]{6}$/.test(text.toUpperCase())) {
-    const { data: row } = await telegramLinks(supabaseAdmin)
-      .select("user_id")
-      .eq("code", text.toUpperCase())
-      .maybeSingle();
-    if (row) {
-      const { data: user } = await supabaseAdmin.auth.admin.getUserById(row.user_id as string);
-      const displayName =
-        name ||
-        (user?.user?.user_metadata as any)?.full_name ||
-        (user?.user?.user_metadata as any)?.name ||
-        "there";
-      await telegramLinks(supabaseAdmin)
-        .update({
-          telegram_chat_id: chatId,
-          telegram_username: username || null,
-          telegram_name: name || null,
-          linked_at: new Date().toISOString(),
-        })
-        .eq("user_id", row.user_id);
-      await tgSend(token, chatId, `Connected, ${displayName}! Your Telegram is now linked to your Black Whole Superagent. Just write anything and I'll answer here — the same chat also appears in your browser.`);
-      return;
-    }
   }
 
   // ── Regular message → user's Superagent ──
@@ -478,7 +429,7 @@ export const Route = createFileRoute("/api/telegram-webhook")({
         if (update) {
           if (isDuplicateUpdate(update.update_id)) return new Response("OK");
           try {
-            await processUpdate(update);
+            await processUpdate(update, request);
           } catch {
             /* reply already best-effort inside processUpdate */
           }

@@ -5,39 +5,16 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { FREE_PROJECT_LIMIT } from "@/lib/projects.functions";
 
-/**
- * Throws "Project not found" unless the caller may touch this project:
- * the owner, or an accepted collaborator with an editor/admin role
- * (RLS policies "Collaborators read shared projects" /
- * "Editors update shared projects" agree). The old handlers selected or
- * updated by project id alone and relied on RLS only. Reads use
- * `editor: false`; mutations use `editor: true`.
- */
-async function assertProjectAccess(
+// Repository bindings and outbound repository actions are owner decisions.
+// Workspace editing alone does not confer repository permissions.
+async function assertProjectOwner(
   supabase: SupabaseClient<Database>,
   projectId: string,
   userId: string,
-  editor: boolean,
 ): Promise<void> {
-  const { data: owned } = await supabase
-    .from("projects")
-    .select("id")
-    .eq("id", projectId)
-    .eq("user_id", userId)
-    .maybeSingle();
-  if (owned) return;
-  const { data: shared } = await supabase
-    .from("project_collaborators")
-    .select("role")
-    .eq("project_id", projectId)
-    .eq("user_id", userId)
-    .eq("status", "accepted")
-    .maybeSingle();
-  const role = (shared as { role?: string } | null)?.role;
-  if (!role) throw new Error("Project not found");
-  if (editor && role !== "editor" && role !== "admin") {
-    throw new Error("Project not found");
-  }
+  const {data, error} = await supabase.from("projects").select("id")
+    .eq("id", projectId).eq("user_id", userId).maybeSingle();
+  if (error || !data) throw new Error("Only the project owner can manage GitHub.");
 }
 
 async function tokenFor(userId: string) {
@@ -169,7 +146,7 @@ export const linkGithubRepo = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const row = await tokenFor(context.userId);
     if (!row) throw new Error("Connect GitHub first");
-    await assertProjectAccess(context.supabase, data.projectId, context.userId, true);
+    await assertProjectOwner(context.supabase, data.projectId, context.userId);
     const { getRepo, readFile } = await import("@/lib/github.server");
     const repo = await getRepo(row.access_token, data.repo);
     const html = await readFile(row.access_token, data.repo, "index.html");
@@ -180,13 +157,10 @@ export const linkGithubRepo = createServerFn({ method: "POST" })
       ...(html ? { preview_html: html } : {}),
     };
 
-    // Access already proven by assertProjectAccess above (owner or
-    // editor-collaborator); RLS scopes the write. No user_id filter here
-    // — one would silently no-op for editor-collaborators.
     const { error } = await context.supabase
       .from("projects")
       .update(update)
-      .eq("id", data.projectId);
+      .eq("user_id", context.userId).eq("id", data.projectId);
     if (error) throw new Error(error.message);
     return { repo: repo.full_name, url: repo.html_url, pulledHtml: html };
   });
@@ -197,11 +171,11 @@ export const setGithubSync = createServerFn({ method: "POST" })
     z.object({ projectId: z.string().uuid(), autoSync: z.boolean() }).parse(d),
   )
   .handler(async ({ data, context }) => {
-    await assertProjectAccess(context.supabase, data.projectId, context.userId, true);
+    await assertProjectOwner(context.supabase, data.projectId, context.userId);
     const { error } = await context.supabase
       .from("projects")
       .update({ github_sync: data.autoSync })
-      .eq("id", data.projectId);
+      .eq("user_id", context.userId).eq("id", data.projectId);
     if (error) throw new Error(error.message);
     return { autoSync: data.autoSync };
   });
@@ -234,12 +208,12 @@ export const pushProjectToGithub = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const row = await tokenFor(context.userId);
     if (!row) throw new Error("Connect GitHub first");
-    await assertProjectAccess(context.supabase, data.projectId, context.userId, true);
+    await assertProjectOwner(context.supabase, data.projectId, context.userId);
 
     const { data: project, error: pErr } = await context.supabase
       .from("projects")
       .select("id, name, github_repo, preview_html, published_html")
-      .eq("id", data.projectId)
+      .eq("user_id", context.userId).eq("id", data.projectId)
       .maybeSingle();
     if (pErr) throw new Error(pErr.message);
     if (!project) throw new Error("Project not found");
@@ -248,6 +222,9 @@ export const pushProjectToGithub = createServerFn({ method: "POST" })
 
     let full = project.github_repo as string | null;
     const requested = data.repo?.trim();
+    if (full && requested?.includes("/") && full.toLowerCase() !== requested.toLowerCase()) {
+      throw new Error("Link this repository in project settings first.");
+    }
     if (requested?.includes("/")) {
       full = (await getRepo(row.access_token, requested)).full_name;
     } else if (!full) {
@@ -284,7 +261,7 @@ export const pushProjectToGithub = createServerFn({ method: "POST" })
     await context.supabase
       .from("projects")
       .update({ github_repo: full, github_last_push_at: stamp })
-      .eq("id", data.projectId);
+      .eq("user_id", context.userId).eq("id", data.projectId);
 
     return { repo: full, url: `https://github.com/${full}`, pushed: files.length + 1 };
   });
@@ -297,18 +274,18 @@ export const pullProjectFromGithub = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const row = await tokenFor(context.userId);
     if (!row) throw new Error("Connect GitHub first");
-    await assertProjectAccess(context.supabase, data.projectId, context.userId, true);
+    await assertProjectOwner(context.supabase, data.projectId, context.userId);
     const { data: project } = await context.supabase
       .from("projects")
       .select("github_repo")
-      .eq("id", data.projectId)
+      .eq("user_id", context.userId).eq("id", data.projectId)
       .maybeSingle();
     const repo = project?.github_repo as string | undefined;
     if (!repo) throw new Error("This project isn't linked to a repository yet");
     const { readFile } = await import("@/lib/github.server");
     const html = await readFile(row.access_token, repo, "index.html");
     if (!html) throw new Error("No index.html found in the repository");
-    await context.supabase.from("projects").update({ preview_html: html }).eq("id", data.projectId);
+    await context.supabase.from("projects").update({ preview_html: html }).eq("user_id", context.userId).eq("id", data.projectId);
     return { repo, html };
   });
 
@@ -525,12 +502,12 @@ export const openProjectPullRequest = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const row = await tokenFor(context.userId);
     if (!row) throw new Error("Connect GitHub first");
-    await assertProjectAccess(context.supabase, data.projectId, context.userId, true);
+    await assertProjectOwner(context.supabase, data.projectId, context.userId);
 
     const { data: project, error: pErr } = await context.supabase
       .from("projects")
       .select("id, name, github_repo, preview_html, published_html")
-      .eq("id", data.projectId)
+      .eq("user_id", context.userId).eq("id", data.projectId)
       .maybeSingle();
     if (pErr) throw new Error(pErr.message);
     if (!project) throw new Error("Project not found");
@@ -540,6 +517,9 @@ export const openProjectPullRequest = createServerFn({ method: "POST" })
 
     let full = project.github_repo as string | null;
     const requested = data.repo?.trim();
+    if (full && requested?.includes("/") && full.toLowerCase() !== requested.toLowerCase()) {
+      throw new Error("Link this repository in project settings first.");
+    }
     if (requested?.includes("/")) {
       full = (await getRepo(row.access_token, requested)).full_name;
     } else if (!full) {
@@ -584,7 +564,7 @@ export const openProjectPullRequest = createServerFn({ method: "POST" })
     await context.supabase
       .from("projects")
       .update({ github_repo: full })
-      .eq("id", data.projectId);
+      .eq("user_id", context.userId).eq("id", data.projectId);
 
     let pr: { number: number; html_url: string };
     let updated = false;
@@ -617,11 +597,11 @@ export const listProjectPullRequests = createServerFn({ method: "GET" })
   .handler(async ({ data, context }) => {
     const row = await tokenFor(context.userId);
     if (!row) return [];
-    await assertProjectAccess(context.supabase, data.projectId, context.userId, false);
+    await assertProjectOwner(context.supabase, data.projectId, context.userId);
     const { data: project } = await context.supabase
       .from("projects")
       .select("github_repo")
-      .eq("id", data.projectId)
+      .eq("user_id", context.userId).eq("id", data.projectId)
       .maybeSingle();
     const repo = project?.github_repo as string | undefined;
     if (!repo) return [];
@@ -651,11 +631,11 @@ export const mergeProjectPullRequest = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const row = await tokenFor(context.userId);
     if (!row) throw new Error("Connect GitHub first");
-    await assertProjectAccess(context.supabase, data.projectId, context.userId, true);
+    await assertProjectOwner(context.supabase, data.projectId, context.userId);
     const { data: project } = await context.supabase
       .from("projects")
       .select("github_repo")
-      .eq("id", data.projectId)
+      .eq("user_id", context.userId).eq("id", data.projectId)
       .maybeSingle();
     const repo = project?.github_repo as string | undefined;
     if (!repo) throw new Error("This project isn't linked to a repository yet");
@@ -667,6 +647,8 @@ export const mergeProjectPullRequest = createServerFn({ method: "POST" })
       data.prNumber,
       `Black Whole: merge PR #${data.prNumber}`,
     );
-    if (data.branch) await deleteBranch(row.access_token, repo, data.branch);
+    if (res.merged && data.branch === SYNC_BRANCH) {
+      await deleteBranch(row.access_token, repo, data.branch);
+    }
     return { merged: res.merged, sha: res.sha };
   });

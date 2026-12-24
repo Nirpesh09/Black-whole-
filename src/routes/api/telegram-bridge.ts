@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { err, readJsonBody } from "@/lib/api";
-import { telegramLinks } from "@/lib/telegram-links.server";
+import { telegramLinks, claimTelegramLink } from "@/lib/telegram-links.server";
 
 /**
  * Telegram <-> Superagent bridge (server side).
@@ -24,7 +24,8 @@ export const Route = createFileRoute("/api/telegram-bridge")({
           return err("forbidden", "Bad bridge secret.", 403);
         }
 
-        const body = (await readJsonBody(request).catch(() => null)) as any;
+        const parsed = await readJsonBody<Record<string, unknown>>(request);
+        const body = parsed.ok ? parsed.body : null;
         if (!body || typeof body.action !== "string") {
           return err("bad_request", "Missing action.", 400);
         }
@@ -38,36 +39,17 @@ export const Route = createFileRoute("/api/telegram-bridge")({
           if (!code || !Number.isFinite(chatId)) {
             return err("bad_request", "Missing code or chat_id.", 400);
           }
-          const { data: row } = await telegramLinks(supabaseAdmin)
-            .select("user_id")
-            .eq("code", code)
-            .maybeSingle();
-          if (!row) return Response.json({ ok: false, error: "Invalid code." });
-
-          const { data: user } = await supabaseAdmin.auth.admin.getUserById(row.user_id as string);
-          const name =
-            String(body.name ?? "").trim() ||
-            (user?.user?.user_metadata as any)?.full_name ||
-            (user?.user?.user_metadata as any)?.name ||
-            "there";
-
-          await telegramLinks(supabaseAdmin)
-            .update({
-              telegram_chat_id: chatId,
-              telegram_username: String(body.username ?? "").replace(/^@/, "") || null,
-              telegram_name: String(body.name ?? "").trim() || null,
-              linked_at: new Date().toISOString(),
-            })
-            .eq("user_id", row.user_id);
-
-          return Response.json({ ok: true, name });
+          const name = String(body.name ?? "").trim().slice(0,120);
+          const username = String(body.username ?? "").replace(/^@/, "");
+          const claimed = await claimTelegramLink(supabaseAdmin, request, code, chatId, username, name);
+          return Response.json(claimed ? {ok:true,name:name || "there"} : {ok:false,error:"Invalid or expired code."});
         }
 
         // ── Run a message through the user's Superagent ──
         if (body.action === "message") {
           const chatId = Number(body.chat_id);
           const text = String(body.text ?? "").trim().slice(0, 4000);
-          if (!Number.isFinite(chatId) || !text) {
+          if (!Number.isSafeInteger(chatId) || chatId <= 0 || !text) {
             return err("bad_request", "Missing chat_id or text.", 400);
           }
           const { data: link } = await telegramLinks(supabaseAdmin)

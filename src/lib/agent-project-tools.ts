@@ -307,6 +307,8 @@ export function createProjectTools({ supabase, pid, uid, emitStep, loadFiles }: 
         const id = `wq-${crypto.randomUUID().slice(0, 8)}`;
         emitStep({ id, label: "Checking Watcher error queue", status: "running", phase: "command" });
         try {
+          const { requireStaff } = await import("./staff.server");
+          await requireStaff(supabase, uid, "admin");
           const { watcherDb } = await import("@/lib/watcher.server");
           const db = watcherDb();
           let q = db
@@ -361,6 +363,8 @@ export function createProjectTools({ supabase, pid, uid, emitStep, loadFiles }: 
         const id = `wr-${crypto.randomUUID().slice(0, 8)}`;
         emitStep({ id, label: `Resolving watcher error → ${status}`, status: "running", phase: "command" });
         try {
+          const { requireStaff } = await import("./staff.server");
+          await requireStaff(supabase, uid, "admin");
           const { watcherDb } = await import("@/lib/watcher.server");
           const db = watcherDb();
           const { error } = await db

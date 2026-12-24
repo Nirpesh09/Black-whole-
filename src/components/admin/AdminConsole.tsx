@@ -1492,7 +1492,6 @@ function EmailBlastCard() {
   const count = useServerFn(countEmailRecipients);
   const sendBlast = useServerFn(sendEmailBlast);
   const [videoUrl, setVideoUrl] = useState("");
-  const [subject, setSubject] = useState("Happy Diwali from Black Whole");
   const [confirming, setConfirming] = useState(false);
 
   const { data: audience } = useQuery({
@@ -1502,7 +1501,7 @@ function EmailBlastCard() {
   });
 
   const mutation = useMutation({
-    mutationFn: () => sendBlast({ data: { subject, videoUrl: videoUrl.trim() || null } }),
+    mutationFn: () => sendBlast({ data: { videoUrl: videoUrl.trim() || null } }),
     onSuccess: (r) => {
       toast.success(`Diwali email sent to ${r.sent} of ${r.recipients} people`);
       setConfirming(false);
@@ -1520,12 +1519,7 @@ function EmailBlastCard() {
       </p>
 
       <Label className="mt-3 block text-xs">Subject</Label>
-      <Input
-        value={subject}
-        onChange={(e) => setSubject(e.target.value)}
-        className="mt-1"
-        maxLength={140}
-      />
+      <p className="mt-1 text-sm">Happy Diwali from Black Whole</p>
 
       <Label className="mt-3 block text-xs">Video link (the play card opens this)</Label>
       <Input

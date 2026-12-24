@@ -212,8 +212,8 @@ function TelegramConnectDialog({ onClose }: { onClose: () => void }) {
     })();
   }, [link?.linked, agentId, getThreads, getMessages]);
 
-  const botUrl = link?.botUsername && link?.code
-    ? `https://t.me/${link.botUsername}?start=${link.code}`
+  const botUrl = link?.botUsername && (link.linked || link.code)
+    ? `https://t.me/${link.botUsername}${link.linked ? "" : "?start=" + link.code}`
     : null;
 
   return (
@@ -294,7 +294,7 @@ function TelegramConnectDialog({ onClose }: { onClose: () => void }) {
         ) : (
           <>
             <p className="mt-4 text-[13px] leading-relaxed text-[#6E6A63]">
-              Your personal code: <span className="font-mono font-bold text-[#1A1A1A]">{link.code}</span>
+              One-time code (10 minutes) <span className="block break-all font-mono font-bold text-[#1A1A1A]">{link.code}</span>
             </p>
             <p className="mt-1 text-[13px] leading-relaxed text-[#6E6A63]">
               Open your link, tap <b>Start</b> — without your code the bot won&apos;t answer.

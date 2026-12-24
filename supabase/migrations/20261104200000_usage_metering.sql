@@ -89,5 +89,6 @@ BEGIN
 END $$;
 
 GRANT SELECT ON public.usage_events TO authenticated;
+REVOKE ALL ON FUNCTION public.bw_meter_usage(UUID, UUID, TEXT, INTEGER, TEXT, TEXT, INTEGER) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.bw_meter_usage(UUID, UUID, TEXT, INTEGER, TEXT, TEXT, INTEGER)
-  TO authenticated, service_role;
+  TO service_role;

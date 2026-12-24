@@ -60,7 +60,9 @@ export const runAutomationAI = createServerFn({ method: "POST" })
     const duration = Date.now() - started;
 
     const now = new Date().toISOString();
-    await supabase.from("agent_automations").update({ last_run: now }).eq("id", automation.id);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    await supabaseAdmin.from("agent_automations").update({ last_run: now })
+      .eq("id", automation.id).eq("agent_id",agent.id).eq("user_id",userId);
 
     await supabase.from("agent_runs").insert({
       agent_id: agent.id,

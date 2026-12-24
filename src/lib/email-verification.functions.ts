@@ -64,6 +64,10 @@ export async function issueEmailVerificationCode(
     sha256,
   });
 
+  if (!opts.keepExisting) {
+    const { rememberVerification } = await import("./verification-request.server");
+    await rememberVerification(email, userId);
+  }
   return sendVerificationCodeEmail(email, code);
 }
 
@@ -233,9 +237,10 @@ export const resendEmailCode = createServerFn({ method: "POST" })
       .parse(data),
   )
   .handler(async ({ data }): Promise<{ ok: boolean }> => {
-    const { ipRateLimited, clientIp, createPublicAuthClient } = await import(
-      "./auth-guard.server"
-    );
+    const { pendingVerification } = await import("./verification-request.server");
+    const pendingId = await pendingVerification(data.email).catch(() => null);
+    if (!pendingId) return {ok:true};
+    const { ipRateLimited, clientIp } = await import("./auth-guard.server");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
     const ip = clientIp(getRequest().headers);
@@ -249,7 +254,7 @@ export const resendEmailCode = createServerFn({ method: "POST" })
       .limit(1)
       .maybeSingle();
 
-    if (row?.user_id) {
+    if (row?.user_id === pendingId) {
       // Only for accounts still waiting on verification, and at most a few
       // emails per address per hour, so the action cannot be used to flood
       // someone else's inbox.
@@ -284,8 +289,6 @@ export const resendEmailCode = createServerFn({ method: "POST" })
       return { ok: true };
     }
 
-    // Never mailed one of our codes: maybe the provider's own email applies.
-    const supabase = await createPublicAuthClient();
-    await supabase.auth.resend({ email: data.email, type: "signup" }).catch(() => undefined);
+    // Respond identically for stale, unrelated and absent requests.
     return { ok: true };
   });

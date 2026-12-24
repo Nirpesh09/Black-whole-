@@ -24,76 +24,6 @@ function thisMonth() {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
 }
 
-/** Adds purchased build credits (top-up pack). Never expires; the monthly
- *  allotment reconciliation only ever tops UP to the plan amount, so a
- *  purchase is never clawed back. Recorded in the ledger as a purchase. */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-async function addBuildCredits(sb: any, userId: string, amount: number) {
-  const { data } = await sb
-    .from("credits")
-    .select("balance")
-    .eq("user_id", userId)
-    .maybeSingle();
-  const current = (data as { balance?: number } | null)?.balance ?? 0;
-  await sb
-    .from("credits")
-    .upsert(
-      { user_id: userId, balance: current + amount },
-      { onConflict: "user_id" },
-    );
-  await sb.from("credit_ledger").insert({
-    user_id: userId,
-    delta: amount,
-    reason: "Credit top-up",
-    kind: "purchase",
-  });
-}
-
-/**
- * Adds purchased Fable credit (whole dollars → micro-dollars). The balance
- * never expires; each month the effective Fable allowance is the $2 base
- * plus whatever purchased balance remains (see fable-limit.server.ts).
- * Inline here because this edge function is standalone Deno.
- */
-async function addFablePurchased(
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  sb: any,
-  userId: string,
-  dollars: number,
-): Promise<boolean> {
-  try {
-    const microcents = Math.max(0, Math.floor(dollars)) * 1_000_000;
-    if (microcents <= 0) return false;
-    const { data } = await sb
-      .from("credits")
-      .select("fable_purchased_usd_microcents")
-      .eq("user_id", userId)
-      .maybeSingle();
-    const current =
-      (data as { fable_purchased_usd_microcents?: number } | null)
-        ?.fable_purchased_usd_microcents ?? 0;
-    const { error } = data
-      ? await sb
-          .from("credits")
-          .update({ fable_purchased_usd_microcents: current + microcents })
-          .eq("user_id", userId)
-      : await sb
-          .from("credits")
-          .insert({ user_id: userId, fable_purchased_usd_microcents: microcents });
-    if (error) throw error;
-    await sb.from("credit_ledger").insert({
-      user_id: userId,
-      delta: 0,
-      reason: `Fable credit purchase · $${dollars} Fable use`,
-      kind: "purchase",
-    });
-    return true;
-  } catch (e) {
-    console.error("[stripe-webhook] fable grant failed", e);
-    return false;
-  }
-}
-
 /** Adds Ultra runs to a user's balance (used for both Premium and top-ups). */
 async function addUltraCredits(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -214,6 +144,30 @@ Deno.serve(async (req) => {
     Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
   );
 
+  // Handle reversals only for one-time grants associated with the exact
+  // payment intent. A lost dispute is final. An open or won dispute is not.
+  if (event.type === "charge.refunded" || event.type === "charge.dispute.closed") {
+    try {
+      const dispute = event.type === "charge.dispute.closed" ? event.data.object as Stripe.Dispute : null;
+      if (dispute && dispute.status !== "lost") return Response.json({ received:true });
+      const charge = dispute
+        ? (typeof dispute.charge === "string" ? await stripe.charges.retrieve(dispute.charge) : dispute.charge)
+        : event.data.object as Stripe.Charge;
+      const intent = typeof charge.payment_intent === "string" ? charge.payment_intent : charge.payment_intent?.id;
+      if (!intent || charge.currency !== "usd" || charge.invoice) return Response.json({received:true,ignored:"not-topup"});
+      if (dispute && dispute.currency !== charge.currency) return new Response("Review currency", {status:502});
+      const {data, error} = await sb.rpc("bw_stripe_topup", {
+        p_event:event.id, p_kind:dispute ? "lost" : "refund", p_intent:intent, p_total:charge.amount,
+        p_loss:dispute ? dispute.amount : charge.amount_refunded,
+      });
+      if (error) return new Response("Adjustment pending", {status:502});
+      if (data === "no-matching-grant") console.warn("[stripe-webhook] match historical payment manually",event.id);
+      return Response.json({received:true, result:data});
+    } catch {
+      return new Response("Adjustment pending", {status:502});
+    }
+  }
+
   if (event.type === "checkout.session.completed") {
     const s = event.data.object as Stripe.Checkout.Session;
 
@@ -236,6 +190,18 @@ Deno.serve(async (req) => {
       });
     }
     const grant = checked.grant;
+
+    if (grant.kind === "one-time") {
+      const intent = typeof s.payment_intent === "string" ? s.payment_intent : s.payment_intent?.id;
+      if (!intent) return new Response("Missing payment intent", { status: 502 });
+      const bucket = grant.pack === "ultra" ? "ultra" : grant.pack.startsWith("fable_") ? "fable" : "build";
+      const {data,error} = await sb.rpc("bw_stripe_topup", {
+        p_event:event.id, p_kind:"grant", p_intent:intent, p_total:grant.amountCents, p_loss:0,
+        p_user:grant.userId, p_bucket:bucket, p_units:grant.credits * (bucket==="fable" ? 1_000_000 : 1),
+      });
+      if (error) return new Response("Grant pending", {status:502});
+      return Response.json({received:true, result:data});
+    }
 
     // For the legacy pro plan the price lives in Stripe (STRIPE_PRICE_ID),
     // not in code: verify the session total against the retrieved
@@ -297,22 +263,7 @@ Deno.serve(async (req) => {
     }
 
     try {
-      if (grant.kind === "one-time") {
-        if (grant.pack === "credits" || grant.pack === "normal_2" || grant.pack === "normal_5" || grant.pack === "normal_10") {
-          await addBuildCredits(sb, grant.userId, grant.credits);
-        } else if (grant.pack === "fable_2" || grant.pack === "fable_5" || grant.pack === "fable_10") {
-          const ok = await addFablePurchased(sb, grant.userId, grant.credits);
-          if (!ok) {
-            console.error("[stripe-webhook] fable grant failed", {
-              eventId: event.id,
-              userId: grant.userId,
-              credits: grant.credits,
-            });
-          }
-        } else if (grant.pack === "ultra") {
-          await addUltraCredits(sb, grant.userId, grant.credits);
-        }
-      } else {
+      {
         const uid =
           sub?.metadata?.supabase_user_id ?? s.metadata?.supabase_user_id ?? grant.userId;
         const plan = sub?.metadata?.plan ?? s.metadata?.plan ?? grant.plan;

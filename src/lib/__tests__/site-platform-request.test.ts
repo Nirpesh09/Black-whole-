@@ -22,7 +22,6 @@ import {
 // landed on "Site not found". The fix serves /p/ through the same file-tree
 // handler as /s/, so pages, assets and extensionless URLs resolve there.
 
-
 // ---------------------------------------------------------------------------
 // Origin isolation (stored-XSS critical, traced 2026-12-13): user site files
 // must never be served on the app origin. The handler tests at the bottom
@@ -373,7 +372,11 @@ describe("pickFile — extensionless inner pages resolve", () => {
 
 describe("prepareHtml — /p/ base rewriting", () => {
   const html = `<!DOCTYPE html><html><head><title>T</title><link rel="stylesheet" href="/css/styles.css"></head><body><a href="/tutors.html">Tutors</a><a href="tutors.html">Relative</a><a href="https://example.com/x">External</a><script src="/js/data.js"></script></body></html>`;
-  const out = prepareHtml(html, { base: "/p/tutorsphere/", slug: "tutorsphere", filePath: "/index.html" });
+  const out = prepareHtml(html, {
+    base: "/p/tutorsphere/",
+    slug: "tutorsphere",
+    filePath: "/index.html",
+  });
 
   it("prefixes root-relative asset and page links with the /p/ base", () => {
     expect(out).toContain('href="/p/tutorsphere/css/styles.css"');
@@ -643,9 +646,7 @@ describe("origin isolation — path aliases redirect to the subdomain (2026-12-1
   it("301s the bare /p/<slug> straight to the subdomain root in one hop", async () => {
     const res = await apex("/p/evil?fresh=true");
     expect(res?.status).toBe(301);
-    expect(res?.headers.get("location")).toBe(
-      "https://evil-claimed.blackwhole.online/?fresh=true",
-    );
+    expect(res?.headers.get("location")).toBe("https://evil-claimed.blackwhole.online/?fresh=true");
   });
 
   it("redirects on every reserved app host: www, app and localhost dev", async () => {
@@ -670,7 +671,13 @@ describe("origin isolation — path aliases redirect to the subdomain (2026-12-1
   });
 
   it("never returns user file bytes on the app origin (HTML, SVG, XML, assets)", async () => {
-    for (const path of ["/p/evil/", "/p/evil/page", "/p/evil/page.html", "/p/evil/logo.svg", "/p/evil/feed.xml"]) {
+    for (const path of [
+      "/p/evil/",
+      "/p/evil/page",
+      "/p/evil/page.html",
+      "/p/evil/logo.svg",
+      "/p/evil/feed.xml",
+    ]) {
       const res = await apex(path);
       expect(res?.status, path).toBe(301);
       expect(await res?.text(), path).not.toContain(EVIL_MARKER);
@@ -728,13 +735,30 @@ describe("origin isolation — path aliases redirect to the subdomain (2026-12-1
 
     const put = await apex("/p/evil/logo.svg", { method: "PUT", body: "<svg/>" });
     expect(put?.status).toBe(308);
-    expect(put?.headers.get("location")).toBe(
-      "https://evil-claimed.blackwhole.online/logo.svg",
-    );
+    expect(put?.headers.get("location")).toBe("https://evil-claimed.blackwhole.online/logo.svg");
 
     const barePost = await apex("/p/evil", { method: "POST", body: "x=1" });
     expect(barePost?.status).toBe(308);
     expect(barePost?.headers.get("location")).toBe("https://evil-claimed.blackwhole.online/");
+  });
+
+  it("keeps a missing password locked on page, unlock and form requests", async () => {
+    const hash = CONFIG_ROWS.find((row) => row.key === "PASSWORD_HASH")!;
+    const previous = hash.value;
+    hash.value = null;
+    try {
+      const tenant = (path: string, init?: RequestInit) =>
+        handleSiteRequest(new Request(`https://secret-site.blackwhole.online${path}`, init));
+      const response = await tenant("/");
+      expect(response?.status).toBe(401);
+      expect(await response?.text()).not.toContain(SECRET_MARKER);
+      const unlock = await tenant("/__bw/unlock", { method: "POST" });
+      expect(unlock?.status).toBe(403);
+      expect(unlock?.headers.get("set-cookie")).toBeNull();
+      expect((await tenant("/__bw/submit", { method: "POST" }))?.status).toBe(403);
+    } finally {
+      hash.value = previous;
+    }
   });
 
   it("password sites: apex redirects, tenant gate unlocks with its cookie", async () => {

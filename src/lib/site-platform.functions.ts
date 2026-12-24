@@ -51,26 +51,11 @@ async function setConfig(
   value: string | null,
 ) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  // project_configs is a generic key/value store shared with other features and
-  // is not in the generated types, so it is accessed untyped here.
-  const cfg = supabaseAdmin as unknown as {
-    from: (t: string) => any;
-  };
-  if (value === null) {
-    await cfg.from("project_configs").delete().eq("project_id", projectId).eq("key", key);
-    return;
-  }
-  const { data: existing } = await cfg
-    .from("project_configs")
-    .select("id")
-    .eq("project_id", projectId)
-    .eq("key", key)
-    .maybeSingle();
-  if (existing?.id) {
-    await cfg.from("project_configs").update({ value }).eq("id", existing.id);
-  } else {
-    await cfg.from("project_configs").insert({ project_id: projectId, user_id: userId, key, value });
-  }
+  const configs = supabaseAdmin.from("project_configs");
+  const { error } = value === null
+    ? await configs.delete().eq("project_id", projectId).eq("key", key)
+    : await configs.upsert({project_id: projectId, user_id: userId, key, value}, {onConflict: "project_id,key"});
+  if (error) throw new Error("Could not save site settings.");
 }
 
 async function readConfigs(projectId: string): Promise<Record<string, string>> {
@@ -448,6 +433,9 @@ export const updateSiteSettings = createServerFn({ method: "POST" })
     // Capture the old addresses before any of them change, so the purge
     // below can drop the cached copies under both the old and the new one.
     const oldCfg = await readConfigs(project.id);
+    if (data.access === "password" && !data.password && !oldCfg.PASSWORD_HASH) {
+      throw new Error("Set a password to make the site private.");
+    }
 
     if (data.subdomain) {
       const wanted = slugify(data.subdomain);
@@ -466,15 +454,16 @@ export const updateSiteSettings = createServerFn({ method: "POST" })
       await supabaseAdmin.from("projects").update({ slug: wanted }).eq("id", project.id);
     }
 
-    if (data.access) {
-      await setConfig(project.id, context.userId, "ACCESS", data.access);
-      if (data.access === "password" && !data.password) {
-        const cfg = await readConfigs(project.id);
-        if (!cfg.PASSWORD_HASH) throw new Error("Set a password to make the site private.");
-      }
-    }
-    if (data.password) {
-      await setConfig(project.id, context.userId, "PASSWORD_HASH", await hashSitePassword(data.password));
+    // Store the access mode and password together, including on first use.
+    const settings = [];
+    if (data.access) settings.push({ key: "ACCESS", value: data.access });
+    if (data.password) settings.push({ key: "PASSWORD_HASH", value: await hashSitePassword(data.password) });
+    if (settings.length) {
+      const { error } = await supabaseAdmin.from("project_configs").upsert(
+        settings.map((entry) => ({ ...entry, project_id: project.id, user_id: context.userId })),
+        { onConflict: "project_id,key" },
+      );
+      if (error) throw new Error("Could not save site access. Please try again.");
     }
     if (data.customDomain !== undefined) {
       const clean = (data.customDomain ?? "").trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/$/, "");
