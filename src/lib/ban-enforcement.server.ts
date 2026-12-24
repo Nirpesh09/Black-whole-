@@ -63,7 +63,10 @@ export function subnetKey(ip: string): string | null {
   const full = norm.includes("::")
     ? [...l, ...Array(Math.max(0, 8 - l.length - r.length)).fill("0"), ...r]
     : norm.split(":");
-  return `${full.slice(0, 4).map((h) => h.padStart(4, "0")).join(":")}::/64`;
+  return `${full
+    .slice(0, 4)
+    .map((h) => h.padStart(4, "0"))
+    .join(":")}::/64`;
 }
 
 export function hashEmail(email: string): string {
@@ -116,7 +119,12 @@ export async function checkBan(opts: {
       return { banned: true, kind: "account", reason: data.reason ?? null, expiresAt: null };
     }
     if (data?.status === "suspended" && isActive(data.suspended_until)) {
-      return { banned: true, kind: "account", reason: data.reason ?? null, expiresAt: data.suspended_until };
+      return {
+        banned: true,
+        kind: "account",
+        reason: data.reason ?? null,
+        expiresAt: data.suspended_until,
+      };
     }
     // Legacy watcher account ban.
     const { data: wb } = await db
@@ -139,7 +147,12 @@ export async function checkBan(opts: {
       return { banned: true, kind: "email", reason: null, expiresAt: null };
     }
     if (data && isActive(data.expires_at)) {
-      return { banned: true, kind: "email", reason: data.reason ?? null, expiresAt: data.expires_at };
+      return {
+        banned: true,
+        kind: "email",
+        reason: data.reason ?? null,
+        expiresAt: data.expires_at,
+      };
     }
   }
 
@@ -198,7 +211,10 @@ export async function recordUserIp(userId: string, rawIp: string | null): Promis
     if (existing) {
       await db
         .from("user_ip_history")
-        .update({ last_seen: new Date().toISOString(), login_count: (existing.login_count ?? 1) + 1 })
+        .update({
+          last_seen: new Date().toISOString(),
+          login_count: (existing.login_count ?? 1) + 1,
+        })
         .eq("id", existing.id);
     } else {
       await db.from("user_ip_history").insert({
@@ -311,12 +327,17 @@ export async function banAccountEverywhere(opts: {
     }
   }
 
-  await writeBanAudit(opts.adminId, opts.alsoIpBan ? "ban_account_ip" : "ban_account", opts.userId, {
-    reason,
-    expiresAt: opts.expiresAt ?? null,
-    ipsBanned,
-    subnet: !!opts.subnet,
-  });
+  await writeBanAudit(
+    opts.adminId,
+    opts.alsoIpBan ? "ban_account_ip" : "ban_account",
+    opts.userId,
+    {
+      reason,
+      expiresAt: opts.expiresAt ?? null,
+      ipsBanned,
+      subnet: !!opts.subnet,
+    },
+  );
   return { ipsBanned };
 }
 
@@ -450,7 +471,10 @@ export async function unbanIpEverywhere(opts: {
   if (!ip) throw new Error(`Not a valid IP address: ${opts.ip}`);
   const db = await adminDb();
   const sub = opts.subnet ? subnetKey(ip) : null;
-  const { error } = await db.from("ip_bans").delete().eq("match_hash", hashIp(sub ?? ip));
+  const { error } = await db
+    .from("ip_bans")
+    .delete()
+    .eq("match_hash", hashIp(sub ?? ip));
   if (error) throw new Error(`IP unban failed: ${error.message}`);
   if (!sub) await db.from("watcher_bans").delete().eq("ip_hash", hashIp(ip));
   await writeBanAudit(opts.adminId, "unban_ip", null, { ip, subnet: !!sub });

@@ -106,7 +106,12 @@ export const adminBanIp = createServerFn({ method: "POST" })
 export const adminUnbanIp = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) =>
-    z.object({ ip: z.string().trim().min(3).max(64), subnet: z.boolean().optional().default(false) }).parse(d),
+    z
+      .object({
+        ip: z.string().trim().min(3).max(64),
+        subnet: z.boolean().optional().default(false),
+      })
+      .parse(d),
   )
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase, context.userId);
@@ -133,7 +138,9 @@ export const adminListAllBans = createServerFn({ method: "GET" })
         .limit(300),
       supabaseAdmin
         .from("ip_bans")
-        .select("id, scope, ip_raw, ip_display, reason, expires_at, created_by, user_id, created_at")
+        .select(
+          "id, scope, ip_raw, ip_display, reason, expires_at, created_by, user_id, created_at",
+        )
         .order("created_at", { ascending: false })
         .limit(300),
       supabaseAdmin
@@ -169,7 +176,9 @@ export const adminUserIps = createServerFn({ method: "GET" })
         .limit(20),
       supabaseAdmin
         .from("visitor_sessions")
-        .select("ip_raw, ip_display, first_seen, last_seen, page_views, browser, os, device, country, city")
+        .select(
+          "ip_raw, ip_display, first_seen, last_seen, page_views, browser, os, device, country, city",
+        )
         .eq("user_id", data.userId)
         .order("last_seen", { ascending: false })
         .limit(20),

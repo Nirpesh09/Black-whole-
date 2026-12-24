@@ -8,6 +8,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 import { checkRateLimit, rateLimited, sweepRateLimitBuckets } from "@/lib/rate-limit";
 import { assertAdmin } from "./admin.server";
+import { watcherRoute, watcherMessage, watcherReferrer, watcherAction } from "./watcher-privacy";
 import {
   watcherDb,
   hashIp,
@@ -44,7 +45,9 @@ export const trackVisitor = createServerFn({ method: "POST" })
     // Rate-limit by nothing yet (no IP until we read it) — use a loose global bucket.
     const req = getRequest();
     const ip = getClientIp(req);
-    const verdict = await (await import("@/lib/rate-limit-shared.server")).checkRateLimitShared(req, { limit: 60, windowMs: 60_000, scope: "watcher-track" });
+    const verdict = await (
+      await import("@/lib/rate-limit-shared.server")
+    ).checkRateLimitShared(req, { limit: 60, windowMs: 60_000, scope: "watcher-track" });
     if (!verdict.ok) return rateLimited(verdict.retryAfterMs);
 
     const db = watcherDb();
@@ -77,10 +80,7 @@ export const trackVisitor = createServerFn({ method: "POST" })
     // Upsert: find today's session for this IP hash, else create.
     // A shared network address never lets one visitor update another's
     // session: signed-in visitors match only their own row.
-    const sessionQuery = db
-      .from("visitor_sessions")
-      .select("id, page_views")
-      .eq("ip_hash", ipHash);
+    const sessionQuery = db.from("visitor_sessions").select("id, page_views").eq("ip_hash", ipHash);
     // Anonymous visitors on one network address are told apart by the
     // unguessable session id their own browser holds; without it a new
     // session starts, so nobody can touch another visitor's record.
@@ -160,53 +160,61 @@ export const trackVisitor = createServerFn({ method: "POST" })
 // Note: the userId is resolved server-side from the auth session, never trusted
 // from client input (prevents probing ban status of arbitrary users).
 
-export const checkBanStatus = createServerFn({ method: "GET" })
-  .handler(async () => {
-    const req = getRequest();
-    const ipHash = hashIp(getClientIp(req));
-    const db = watcherDb();
-    const { data: ipBan } = await db
+export const checkBanStatus = createServerFn({ method: "GET" }).handler(async () => {
+  const req = getRequest();
+  const ipHash = hashIp(getClientIp(req));
+  const db = watcherDb();
+  const { data: ipBan } = await db
+    .from("watcher_bans")
+    .select("reason, expires_at, banned_by")
+    .eq("ip_hash", ipHash)
+    .maybeSingle();
+
+  // Resolve user identity server-side from the session, if present.
+  let userId: string | null = null;
+  try {
+    const { userClientFromRequest } = await import("@/lib/agent-auth.server");
+    const supabase = userClientFromRequest(req);
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    userId = user?.id ?? null;
+  } catch {
+    userId = null;
+  }
+
+  let accountBan: { reason: string; expires_at: string | null; banned_by: string } | null = null;
+  if (userId) {
+    const { data: ab } = await db
       .from("watcher_bans")
       .select("reason, expires_at, banned_by")
-      .eq("ip_hash", ipHash)
+      .eq("user_id", userId)
       .maybeSingle();
+    accountBan = ab;
+  }
 
-    // Resolve user identity server-side from the session, if present.
-    let userId: string | null = null;
-    try {
-      const { userClientFromRequest } = await import("@/lib/agent-auth.server");
-      const supabase = userClientFromRequest(req);
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      userId = user?.id ?? null;
-    } catch {
-      userId = null;
-    }
-
-    let accountBan: { reason: string; expires_at: string | null; banned_by: string } | null = null;
-    if (userId) {
-      const { data: ab } = await db
-        .from("watcher_bans")
-        .select("reason, expires_at, banned_by")
-        .eq("user_id", userId)
-        .maybeSingle();
-      accountBan = ab;
-    }
-
-    const isActive = (b: { expires_at: string | null } | null) =>
-      !!b && (!b.expires_at || new Date(b.expires_at) > new Date());
-    const active = isActive(ipBan) ? ipBan : isActive(accountBan) ? accountBan : null;
-    if (active) {
-      return { banned: true, reason: null, expiresAt: active.expires_at };
-    }
-    return { banned: false, reason: null, expiresAt: null };
-  });
+  const isActive = (b: { expires_at: string | null } | null) =>
+    !!b && (!b.expires_at || new Date(b.expires_at) > new Date());
+  const active = isActive(ipBan) ? ipBan : isActive(accountBan) ? accountBan : null;
+  if (active) {
+    return { banned: true, reason: null, expiresAt: active.expires_at };
+  }
+  return { banned: false, reason: null, expiresAt: null };
+});
 
 // ─── Public: report an error ────────────────────────────────────────────────
 
 const errorInput = z.object({
-  errorType: z.enum(["js_error", "api_error", "crash", "preview_fail", "auth_error", "agent_stall", "agent_failure", "other"]),
+  errorType: z.enum([
+    "js_error",
+    "api_error",
+    "crash",
+    "preview_fail",
+    "auth_error",
+    "agent_stall",
+    "agent_failure",
+    "other",
+  ]),
   message: z.string().min(1).max(1000),
   stack: z.string().max(4000).optional(),
   url: z.string().max(500).optional(),
@@ -251,11 +259,15 @@ export const reportWatcherError = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const req = getRequest();
     sweepRateLimitBuckets();
-    const verdict = await (await import("@/lib/rate-limit-shared.server")).checkRateLimitShared(req, { limit: 20, windowMs: 60_000, scope: "watcher-error" });
+    const verdict = await (
+      await import("@/lib/rate-limit-shared.server")
+    ).checkRateLimitShared(req, { limit: 20, windowMs: 60_000, scope: "watcher-error" });
     if (!verdict.ok) return rateLimited(verdict.retryAfterMs);
 
-    const message = clip(data.message, 1000);
-    if (ERROR_NOISE.some((re) => re.test(message))) return { logged: false, reason: "noise" };
+    const message = watcherMessage(data.message);
+    const url = data.url ? watcherRoute(data.url) : null;
+    if (message === "Ignored browser noise" || ERROR_NOISE.some((re) => re.test(message)))
+      return { logged: false, reason: "noise" };
 
     const db = watcherDb();
     // Only link the error to a visitor session the caller actually owns; an
@@ -270,8 +282,8 @@ export const reportWatcherError = createServerFn({ method: "POST" })
         visitor_id: ownedSession,
         error_type: data.errorType,
         message,
-        stack: clip(data.stack, 4000) || null,
-        url: clip(data.url, 500) || null,
+        stack: null,
+        url,
         auto_fix_attempted: !!autoFix,
         auto_fix_result: autoFix,
         notified_admin: false,
@@ -301,7 +313,7 @@ export const reportWatcherError = createServerFn({ method: "POST" })
       await db.from("watcher_agent_queue").insert({
         error_id: row.id,
         error_summary: `[${data.errorType}] ${message.slice(0, 300)}`,
-        url: clip(data.url, 500) || null,
+        url,
         status: "pending",
       });
     } catch (qErr) {
@@ -328,7 +340,7 @@ export const reportWatcherError = createServerFn({ method: "POST" })
         `${data.errorType}:${(r.message || "").slice(0, 200)}` === signature,
     );
     if (!alreadySent) {
-      const page = clip(data.url, 200) || "unknown page";
+      const page = url ?? "unknown page";
       // Security (warning, 2026-12-03): reportWatcherError is public
       // (no sign-in) and `message`/`url` are caller-supplied — escape
       // them before they reach the owner's HTML alert email, or anyone
@@ -352,13 +364,22 @@ export const reportWatcherError = createServerFn({ method: "POST" })
 export const listVisitors = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: any) =>
-    z.object({ limit: z.number().int().min(1).max(200).default(50), offset: z.number().int().min(0).default(0) }).parse(d),
+    z
+      .object({
+        limit: z.number().int().min(1).max(200).default(50),
+        offset: z.number().int().min(0).default(0),
+      })
+      .parse(d),
   )
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase, context.userId);
     const db = watcherDb();
     // Admin sees FULL details: raw IP, full user agent, account linkage.
-    const { data: rows, error, count } = await db
+    const {
+      data: rows,
+      error,
+      count,
+    } = await db
       .from("visitor_sessions")
       .select(
         "id, ip_hash, ip_raw, ip_display, user_agent, browser, os, device, country, city, first_seen, last_seen, page_views, risk_score, user_id",
@@ -372,7 +393,8 @@ export const listVisitors = createServerFn({ method: "GET" })
     const { data: bans } = await db.from("watcher_bans").select("ip_hash, user_id, expires_at");
     const nowMs = Date.now();
     const activeBans = (bans || []).filter(
-      (b: { expires_at: string | null }) => !b.expires_at || new Date(b.expires_at).getTime() > nowMs,
+      (b: { expires_at: string | null }) =>
+        !b.expires_at || new Date(b.expires_at).getTime() > nowMs,
     );
     const bannedHashes = new Set(activeBans.map((b: { ip_hash: string }) => b.ip_hash));
     const bannedUserIds = new Set(
@@ -405,7 +427,9 @@ export const listWatcherErrors = createServerFn({ method: "GET" })
     const db = watcherDb();
     const { data: rows, error } = await db
       .from("watcher_errors")
-      .select("id, error_type, message, url, auto_fix_attempted, auto_fix_result, notified_admin, created_at")
+      .select(
+        "id, error_type, message, url, auto_fix_attempted, auto_fix_result, notified_admin, created_at",
+      )
       .order("created_at", { ascending: false })
       .limit(data.limit);
     if (error) throw new Error(error.message);
@@ -506,12 +530,17 @@ export const banVisitor = createServerFn({ method: "POST" })
         });
       }
       const { writeBanAudit } = await import("./ban-enforcement.server");
-      await writeBanAudit(context.userId, targetUserId ? "ban_account_ip" : "ban_ip", targetUserId, {
-        ipHash: data.ipHash,
-        reason: data.reason,
-        expiresAt: data.expiresAt || null,
-        via: "watcher",
-      });
+      await writeBanAudit(
+        context.userId,
+        targetUserId ? "ban_account_ip" : "ban_ip",
+        targetUserId,
+        {
+          ipHash: data.ipHash,
+          reason: data.reason,
+          expiresAt: data.expiresAt || null,
+          via: "watcher",
+        },
+      );
     }
 
     // Email the user if we know their address.
@@ -535,7 +564,9 @@ export const banVisitor = createServerFn({ method: "POST" })
 export const unbanVisitor = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) =>
-    z.object({ ipHash: z.string().min(10).max(128), userId: z.string().uuid().optional() }).parse(d),
+    z
+      .object({ ipHash: z.string().min(10).max(128), userId: z.string().uuid().optional() })
+      .parse(d),
   )
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase, context.userId);
@@ -549,9 +580,8 @@ export const unbanVisitor = createServerFn({ method: "POST" })
       .maybeSingle();
     const { error } = await db.from("watcher_bans").delete().eq("ip_hash", data.ipHash);
     if (error) throw new Error(error.message);
-    const { unbanIpEverywhere, unbanAccountEverywhere, writeBanAudit } = await import(
-      "./ban-enforcement.server"
-    );
+    const { unbanIpEverywhere, unbanAccountEverywhere, writeBanAudit } =
+      await import("./ban-enforcement.server");
     const rawIp = (session?.ip_raw as string | null | undefined) || null;
     if (rawIp) await unbanIpEverywhere({ adminId: context.userId, ip: rawIp });
     // Also clear any account-level ban for this user, everywhere.
@@ -563,13 +593,27 @@ export const unbanVisitor = createServerFn({ method: "POST" })
         email: (session?.user_email as string | null | undefined) || null,
       });
     }
-    await writeBanAudit(context.userId, "unban_ip", data.userId || null, { ipHash: data.ipHash, via: "watcher" });
+    await writeBanAudit(context.userId, "unban_ip", data.userId || null, {
+      ipHash: data.ipHash,
+      via: "watcher",
+    });
     return { ok: true };
   });
 
 // ─── Admin: AI activity analysis + auto-ban ─────────────────────────────────
 
-const SUSPICIOUS_UA = [/sqlmap/i, /nikto/i, /nmap/i, /masscan/i, /hydra/i, /burp/i, /acunetix/i, /nessus/i, /zgrab/i, /censys/i];
+const SUSPICIOUS_UA = [
+  /sqlmap/i,
+  /nikto/i,
+  /nmap/i,
+  /masscan/i,
+  /hydra/i,
+  /burp/i,
+  /acunetix/i,
+  /nessus/i,
+  /zgrab/i,
+  /censys/i,
+];
 
 export const analyzeVisitor = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -592,8 +636,13 @@ export const analyzeVisitor = createServerFn({ method: "POST" })
     // 1. Request velocity: page views vs session age.
     const ageMin = Math.max(1, (now - new Date(visitor.first_seen).getTime()) / 60000);
     const viewsPerMin = (visitor.page_views || 1) / ageMin;
-    if (viewsPerMin > 60) { score += 40; signals.push(`Extreme request rate: ${viewsPerMin.toFixed(0)}/min`); }
-    else if (viewsPerMin > 20) { score += 20; signals.push(`High request rate: ${viewsPerMin.toFixed(0)}/min`); }
+    if (viewsPerMin > 60) {
+      score += 40;
+      signals.push(`Extreme request rate: ${viewsPerMin.toFixed(0)}/min`);
+    } else if (viewsPerMin > 20) {
+      score += 20;
+      signals.push(`High request rate: ${viewsPerMin.toFixed(0)}/min`);
+    }
 
     // 2. Error spam in the last 10 minutes.
     const tenMinAgo = new Date(now - 10 * 60 * 1000).toISOString();
@@ -602,15 +651,26 @@ export const analyzeVisitor = createServerFn({ method: "POST" })
       .select("id", { count: "exact", head: true })
       .eq("visitor_id", visitor.id)
       .gte("created_at", tenMinAgo);
-    if ((errCount || 0) > 20) { score += 30; signals.push(`Error spam: ${errCount} errors in 10 min`); }
-    else if ((errCount || 0) > 5) { score += 10; signals.push(`${errCount} errors in 10 min`); }
+    if ((errCount || 0) > 20) {
+      score += 30;
+      signals.push(`Error spam: ${errCount} errors in 10 min`);
+    } else if ((errCount || 0) > 5) {
+      score += 10;
+      signals.push(`${errCount} errors in 10 min`);
+    }
 
     // 3. Known attack tooling in user agent.
     const ua: string = visitor.user_agent || "";
-    if (SUSPICIOUS_UA.some((re) => re.test(ua))) { score += 40; signals.push("Attack-tool user agent detected"); }
+    if (SUSPICIOUS_UA.some((re) => re.test(ua))) {
+      score += 40;
+      signals.push("Attack-tool user agent detected");
+    }
 
     // 4. Missing/empty user agent (often bots).
-    if (!ua || ua.length < 10) { score += 15; signals.push("Missing user agent"); }
+    if (!ua || ua.length < 10) {
+      score += 15;
+      signals.push("Missing user agent");
+    }
 
     score = Math.min(100, score);
     await db.from("visitor_sessions").update({ risk_score: score }).eq("id", visitor.id);
@@ -656,7 +716,6 @@ export const amIAdmin = createServerFn({ method: "GET" })
       return { isAdmin: false };
     }
   });
-
 
 // ─── Session ownership ──────────────────────────────────────────────────────
 // A visitor session id is not a secret: it is returned to the browser and sits
@@ -722,8 +781,8 @@ export const trackPageView = createServerFn({ method: "POST" })
     if (!(await callerOwnsSession(db, req, data.sessionId))) return { ok: true };
     const { error } = await db.from("watcher_page_views").insert({
       visitor_id: data.sessionId,
-      path: data.path,
-      referrer: data.referrer || null,
+      path: watcherRoute(data.path),
+      referrer: watcherReferrer(data.referrer) ?? null,
       load_time_ms: data.loadTimeMs ?? null,
       duration_ms: data.durationMs ?? null,
     });
@@ -745,24 +804,18 @@ export const trackAction = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     sweepRateLimitBuckets();
     const req = getRequest();
-    const verdict = await (await import("@/lib/rate-limit-shared.server")).checkRateLimitShared(req, { limit: 120, windowMs: 60_000, scope: "watcher-action" });
+    const verdict = await (
+      await import("@/lib/rate-limit-shared.server")
+    ).checkRateLimitShared(req, { limit: 120, windowMs: 60_000, scope: "watcher-action" });
     if (!verdict.ok) return rateLimited(verdict.retryAfterMs);
 
     const db = watcherDb();
     if (!(await callerOwnsSession(db, req, data.sessionId))) return { ok: true };
-    let metaJson: Record<string, unknown> | null = null;
-    if (data.meta) {
-      try {
-        metaJson = JSON.parse(data.meta) as Record<string, unknown>;
-      } catch {
-        metaJson = null;
-      }
-    }
     const { error } = await db.from("watcher_actions").insert({
       visitor_id: data.sessionId,
-      action: data.action,
-      path: data.path || null,
-      meta: metaJson,
+      action: watcherAction(data.action),
+      path: data.path ? watcherRoute(data.path) : null,
+      meta: null,
     });
     if (error) throw new Error(error.message);
     return { ok: true };
@@ -787,13 +840,31 @@ export const getOverviewStats = createServerFn({ method: "GET" })
       { count: queuePending },
       { count: actionsToday },
     ] = await Promise.all([
-      db.from("visitor_sessions").select("id", { count: "exact", head: true }).gte("first_seen", dayAgo),
-      db.from("visitor_sessions").select("id", { count: "exact", head: true }).gte("first_seen", weekAgo),
-      db.from("watcher_page_views").select("id", { count: "exact", head: true }).gte("created_at", dayAgo),
-      db.from("watcher_errors").select("id", { count: "exact", head: true }).gte("created_at", dayAgo),
+      db
+        .from("visitor_sessions")
+        .select("id", { count: "exact", head: true })
+        .gte("first_seen", dayAgo),
+      db
+        .from("visitor_sessions")
+        .select("id", { count: "exact", head: true })
+        .gte("first_seen", weekAgo),
+      db
+        .from("watcher_page_views")
+        .select("id", { count: "exact", head: true })
+        .gte("created_at", dayAgo),
+      db
+        .from("watcher_errors")
+        .select("id", { count: "exact", head: true })
+        .gte("created_at", dayAgo),
       db.from("watcher_bans").select("id", { count: "exact", head: true }),
-      db.from("watcher_agent_queue").select("id", { count: "exact", head: true }).eq("status", "pending"),
-      db.from("watcher_actions").select("id", { count: "exact", head: true }).gte("created_at", dayAgo),
+      db
+        .from("watcher_agent_queue")
+        .select("id", { count: "exact", head: true })
+        .eq("status", "pending"),
+      db
+        .from("watcher_actions")
+        .select("id", { count: "exact", head: true })
+        .gte("created_at", dayAgo),
     ]);
 
     return {
@@ -812,7 +883,12 @@ export const getOverviewStats = createServerFn({ method: "GET" })
 export const getTopPages = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { limit?: number; days?: number }) =>
-    z.object({ limit: z.number().int().min(1).max(50).default(10), days: z.number().int().min(1).max(30).default(7) }).parse(d || {}),
+    z
+      .object({
+        limit: z.number().int().min(1).max(50).default(10),
+        days: z.number().int().min(1).max(30).default(7),
+      })
+      .parse(d || {}),
   )
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase, context.userId);
@@ -878,7 +954,12 @@ export const getErrorRate = createServerFn({ method: "GET" })
 export const getSlowPages = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { limit?: number; days?: number }) =>
-    z.object({ limit: z.number().int().min(1).max(50).default(10), days: z.number().int().min(1).max(30).default(7) }).parse(d || {}),
+    z
+      .object({
+        limit: z.number().int().min(1).max(50).default(10),
+        days: z.number().int().min(1).max(30).default(7),
+      })
+      .parse(d || {}),
   )
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase, context.userId);
@@ -987,7 +1068,8 @@ export const listAllUsers = createServerFn({ method: "GET" })
     const { data: bans } = await db.from("watcher_bans").select("ip_hash, user_id, expires_at");
     const nowMs = Date.now();
     const activeBans = (bans || []).filter(
-      (b: { expires_at: string | null }) => !b.expires_at || new Date(b.expires_at).getTime() > nowMs,
+      (b: { expires_at: string | null }) =>
+        !b.expires_at || new Date(b.expires_at).getTime() > nowMs,
     );
     const bannedHashes = new Set(activeBans.map((b: { ip_hash: string }) => b.ip_hash));
     const bannedUserIds = new Set(
@@ -1009,7 +1091,11 @@ export const listAllUsers = createServerFn({ method: "GET" })
         if ((!name || !email) && r.user_id) {
           try {
             const { data: ud } = await db.auth.admin.getUserById(r.user_id);
-            const u = (ud as unknown as { user?: { email?: string; user_metadata?: Record<string, unknown> } })?.user;
+            const u = (
+              ud as unknown as {
+                user?: { email?: string; user_metadata?: Record<string, unknown> };
+              }
+            )?.user;
             if (u) {
               email = email || u.email || null;
               const md = u.user_metadata || {};

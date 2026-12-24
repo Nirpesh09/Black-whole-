@@ -5,9 +5,20 @@
 // 3. Exposes window.__watcherTrackAction(action, meta) for key user actions.
 
 import { useEffect, useRef, useState } from "react";
-import { trackVisitor, trackPageView, reportWatcherError, checkBanStatus } from "@/lib/watcher.functions";
+import {
+  trackVisitor,
+  trackPageView,
+  reportWatcherError,
+  checkBanStatus,
+} from "@/lib/watcher.functions";
 import { hasAnalyticsConsent } from "@/components/ads/CookieBanner";
 import { BannedScreen } from "./BannedScreen";
+import {
+  watcherRoute,
+  watcherMessage,
+  watcherReferrer,
+  watcherAction,
+} from "@/lib/watcher-privacy";
 
 const seenErrors = new Set<string>();
 let sessionId: string | null = null;
@@ -18,21 +29,23 @@ let analyticsAllowed = false;
 let errorCount = 0;
 const MAX_ERRORS_PER_LOAD = 8;
 
-function sendError(errorType: "js_error" | "api_error" | "crash", message: string, stack?: string) {
+function sendError(errorType: "js_error" | "api_error" | "crash", message: string) {
   try {
     if (!analyticsAllowed) return;
     if (errorCount >= MAX_ERRORS_PER_LOAD) return;
-    const key = `${errorType}|${message}`.slice(0, 300);
+    const safeMessage = watcherMessage(message);
+    const key = `${errorType}|${safeMessage}`;
     if (seenErrors.has(key)) return;
     seenErrors.add(key);
     errorCount++;
-    reportWatcherError({ data: {
-      errorType,
-      message: message.slice(0, 1000),
-      stack: stack?.slice(0, 4000),
-      url: typeof location !== "undefined" ? location.href.slice(0, 500) : undefined,
-      sessionId: sessionId || undefined,
-    } }).catch(() => {});
+    reportWatcherError({
+      data: {
+        errorType,
+        message: safeMessage,
+        url: typeof location !== "undefined" ? watcherRoute(location.pathname) : undefined,
+        sessionId: sessionId || undefined,
+      },
+    }).catch(() => {});
   } catch {
     /* never break the page */
   }
@@ -45,7 +58,9 @@ let pageStartTime = 0;
 
 function measureLoadTime(): number | undefined {
   try {
-    const nav = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
+    const nav = performance.getEntriesByType("navigation")[0] as
+      | PerformanceNavigationTiming
+      | undefined;
     if (nav && nav.loadEventEnd > 0) return Math.round(nav.loadEventEnd - nav.startTime);
     // Fallback: time since navigation start.
     const t = performance.now();
@@ -59,20 +74,22 @@ function sendPageView(path: string, durationMs?: number) {
   try {
     if (!analyticsAllowed || !sessionId) return;
     const loadMs = durationMs === undefined ? measureLoadTime() : undefined;
-    trackPageView({ data: {
-      sessionId,
-      path: path.slice(0, 300),
-      referrer: typeof document !== "undefined" ? document.referrer.slice(0, 500) : undefined,
-      loadTimeMs: loadMs,
-      durationMs,
-    } }).catch(() => {});
+    trackPageView({
+      data: {
+        sessionId,
+        path: watcherRoute(path),
+        referrer: typeof document !== "undefined" ? watcherReferrer(document.referrer) : undefined,
+        loadTimeMs: loadMs,
+        durationMs,
+      },
+    }).catch(() => {});
   } catch {
     /* never break the page */
   }
 }
 
 function onRouteChange() {
-  const path = location.pathname + location.search;
+  const path = watcherRoute(location.pathname);
   if (path === currentPath) return;
   // Close out the previous page with its duration.
   if (currentPath !== null && pageStartTime > 0) {
@@ -121,7 +138,11 @@ export function VisitorTracker() {
     checkBanStatus()
       .then((r: unknown) => {
         const res = r as { banned?: boolean; reason?: string | null; expiresAt?: string | null };
-        if (res?.banned) setBan({ reason: res.reason || "Restricted by Watcher", expiresAt: res.expiresAt || null });
+        if (res?.banned)
+          setBan({
+            reason: res.reason || "Restricted by Watcher",
+            expiresAt: res.expiresAt || null,
+          });
       })
       .catch(() => {});
 
@@ -144,11 +165,13 @@ export function VisitorTracker() {
         known && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(known)
           ? known
           : null;
-      trackVisitor({ data: {
-        userAgent: navigator.userAgent,
-        url: location.href,
-        ...(knownId ? { sessionId: knownId } : {}),
-      } })
+      trackVisitor({
+        data: {
+          userAgent: navigator.userAgent,
+          url: watcherRoute(location.pathname),
+          ...(knownId ? { sessionId: knownId } : {}),
+        },
+      })
         .then((res: unknown) => {
           const r = res as { sessionId?: string };
           if (r?.sessionId) {
@@ -195,12 +218,18 @@ export function VisitorTracker() {
     });
 
     // 4. Global action helper.
-    window.__watcherTrackAction = (action: string, meta?: Record<string, unknown>) => {
+    window.__watcherTrackAction = (action: string) => {
       try {
         if (!analyticsAllowed || !sessionId) return;
         // Dynamically import to avoid circulars; watcher.functions is client-safe (server fns).
         import("@/lib/watcher.functions").then((m) => {
-          m.trackAction({ data: { sessionId: sessionId as string, action: action.slice(0, 100), path: location.pathname.slice(0, 300), meta: meta ? JSON.stringify(meta).slice(0, 2000) : undefined } }).catch(() => {});
+          m.trackAction({
+            data: {
+              sessionId: sessionId as string,
+              action: watcherAction(action),
+              path: watcherRoute(location.pathname),
+            },
+          }).catch(() => {});
         });
       } catch {
         /* ignore */
@@ -209,13 +238,12 @@ export function VisitorTracker() {
 
     // 5. Global error hooks → Watcher (analytics-consented only, via sendError).
     const onError = (e: ErrorEvent) => {
-      sendError("js_error", e.message || "Unknown JS error", e.error?.stack);
+      sendError("js_error", e.message || "Unknown JS error");
     };
     const onRejection = (e: PromiseRejectionEvent) => {
       const r = e.reason;
       const msg = r instanceof Error ? r.message : String(r ?? "Unhandled rejection");
-      const stack = r instanceof Error ? r.stack : undefined;
-      sendError("js_error", msg, stack);
+      sendError("js_error", msg);
     };
     window.addEventListener("error", onError);
     window.addEventListener("unhandledrejection", onRejection);

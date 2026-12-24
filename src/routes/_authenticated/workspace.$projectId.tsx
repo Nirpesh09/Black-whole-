@@ -59,6 +59,7 @@ import { Input } from "@/components/ui/input";
 import { getProject, listProjectFiles } from "@/lib/projects.functions";
 import { getPreviewUrl } from "@/lib/preview.functions";
 import { reportWatcherError } from "@/lib/watcher.functions";
+import { watcherRoute } from "@/lib/watcher-privacy";
 import { pushProjectToGithub } from "@/lib/github.functions";
 import { publishProject } from "@/lib/projects.functions";
 import { publishSiteFiles } from "@/lib/site-platform.functions";
@@ -262,8 +263,8 @@ function Workspace() {
         void reportWatcherError({
           data: {
             errorType: "preview_fail",
-            message: `Could not mint signed preview URL for project ${projectId}; fell back to inline srcDoc preview.`,
-            url: typeof window !== "undefined" ? window.location.href : "",
+            message: "Could not mint signed preview URL",
+            url: typeof window !== "undefined" ? watcherRoute(window.location.pathname) : "",
           },
         }).catch(() => {
           /* watcher reporting must never break the workspace */
@@ -374,27 +375,27 @@ function Workspace() {
   const downloadSite = useCallback(async () => {
     if (!html && !codeFiles.length) return;
     try {
-      const archive = !isOs && codeFiles.length>1;
-      let blob:Blob;
-      if(archive){
-        const {projectArchive}=await import("@/lib/project-archive");
-        blob=projectArchive(codeFiles);
-      }else{
-        blob=new Blob([html || codeFiles[0].content],{type:"text/html;charset=utf-8"});
+      const archive = !isOs && codeFiles.length > 1;
+      let blob: Blob;
+      if (archive) {
+        const { projectArchive } = await import("@/lib/project-archive");
+        blob = projectArchive(codeFiles);
+      } else {
+        blob = new Blob([html || codeFiles[0].content], { type: "text/html;charset=utf-8" });
       }
-      const url=URL.createObjectURL(blob);
-      const a=document.createElement("a");
-      a.href=url;
-      a.download=archive?"project.zip":"index.html";
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = archive ? "project.zip" : "index.html";
       document.body.appendChild(a);
       a.click();
       a.remove();
-      setTimeout(()=>URL.revokeObjectURL(url),5000);
-      toast.success("Downloaded "+a.download);
-    }catch{
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+      toast.success("Downloaded " + a.download);
+    } catch {
       toast.error("Could not download the site. Check your project file paths.");
     }
-  },[html,codeFiles,isOs]);
+  }, [html, codeFiles, isOs]);
 
   const plan = me?.profile?.plan ?? "free";
 
