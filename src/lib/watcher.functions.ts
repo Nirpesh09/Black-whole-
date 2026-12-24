@@ -369,10 +369,14 @@ export const listVisitors = createServerFn({ method: "GET" })
     if (error) throw new Error(error.message);
 
     // Attach ban status per visitor (by IP hash or by account).
-    const { data: bans } = await db.from("watcher_bans").select("ip_hash, user_id");
-    const bannedHashes = new Set((bans || []).map((b: { ip_hash: string }) => b.ip_hash));
+    const { data: bans } = await db.from("watcher_bans").select("ip_hash, user_id, expires_at");
+    const nowMs = Date.now();
+    const activeBans = (bans || []).filter(
+      (b: { expires_at: string | null }) => !b.expires_at || new Date(b.expires_at).getTime() > nowMs,
+    );
+    const bannedHashes = new Set(activeBans.map((b: { ip_hash: string }) => b.ip_hash));
     const bannedUserIds = new Set(
-      (bans || []).map((b: { user_id: string | null }) => b.user_id).filter(Boolean),
+      activeBans.map((b: { user_id: string | null }) => b.user_id).filter(Boolean),
     );
 
     return {
@@ -473,6 +477,43 @@ export const banVisitor = createServerFn({ method: "POST" })
     );
     if (error) throw new Error(error.message);
 
+    // Unify: also write ip_bans (auth-path enforcement) and, when the
+    // account box is checked, the full account ban. Previously this ban
+    // only wrote watcher_bans, so the user could still sign in and use
+    // the agent. Errors here are thrown, never a silent half-ban.
+    {
+      const { banIpEverywhere, banAccountEverywhere } = await import("./ban-enforcement.server");
+      const rawIp = (session?.ip_raw as string | null | undefined) || null;
+      if (rawIp) {
+        await banIpEverywhere({
+          adminId: context.userId,
+          ip: rawIp,
+          reason: data.reason,
+          expiresAt: data.expiresAt || null,
+          userId: targetUserId,
+          email: (session?.user_email as string | null | undefined) || null,
+          audit: false,
+        });
+      }
+      if (targetUserId) {
+        await banAccountEverywhere({
+          adminId: context.userId,
+          userId: targetUserId,
+          email: (session?.user_email as string | null | undefined) || null,
+          reason: data.reason,
+          expiresAt: data.expiresAt || null,
+          alsoIpBan: false,
+        });
+      }
+      const { writeBanAudit } = await import("./ban-enforcement.server");
+      await writeBanAudit(context.userId, targetUserId ? "ban_account_ip" : "ban_ip", targetUserId, {
+        ipHash: data.ipHash,
+        reason: data.reason,
+        expiresAt: data.expiresAt || null,
+        via: "watcher",
+      });
+    }
+
     // Email the user if we know their address.
     // Recipient comes from the server-recorded session identity, never from the request.
     const recipient = (session?.user_email as string | null | undefined) || null;
@@ -499,12 +540,30 @@ export const unbanVisitor = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase, context.userId);
     const db = watcherDb();
+    const { data: session } = await db
+      .from("visitor_sessions")
+      .select("ip_raw, user_email")
+      .eq("ip_hash", data.ipHash)
+      .order("last_seen", { ascending: false })
+      .limit(1)
+      .maybeSingle();
     const { error } = await db.from("watcher_bans").delete().eq("ip_hash", data.ipHash);
     if (error) throw new Error(error.message);
-    // Also clear any account-level ban for this user.
+    const { unbanIpEverywhere, unbanAccountEverywhere, writeBanAudit } = await import(
+      "./ban-enforcement.server"
+    );
+    const rawIp = (session?.ip_raw as string | null | undefined) || null;
+    if (rawIp) await unbanIpEverywhere({ adminId: context.userId, ip: rawIp });
+    // Also clear any account-level ban for this user, everywhere.
     if (data.userId) {
       await db.from("watcher_bans").delete().eq("user_id", data.userId);
+      await unbanAccountEverywhere({
+        adminId: context.userId,
+        userId: data.userId,
+        email: (session?.user_email as string | null | undefined) || null,
+      });
     }
+    await writeBanAudit(context.userId, "unban_ip", data.userId || null, { ipHash: data.ipHash, via: "watcher" });
     return { ok: true };
   });
 
@@ -925,10 +984,14 @@ export const listAllUsers = createServerFn({ method: "GET" })
     if (error) throw new Error(error.message);
 
     // Ban status by IP hash or by account.
-    const { data: bans } = await db.from("watcher_bans").select("ip_hash, user_id");
-    const bannedHashes = new Set((bans || []).map((b: { ip_hash: string }) => b.ip_hash));
+    const { data: bans } = await db.from("watcher_bans").select("ip_hash, user_id, expires_at");
+    const nowMs = Date.now();
+    const activeBans = (bans || []).filter(
+      (b: { expires_at: string | null }) => !b.expires_at || new Date(b.expires_at).getTime() > nowMs,
+    );
+    const bannedHashes = new Set(activeBans.map((b: { ip_hash: string }) => b.ip_hash));
     const bannedUserIds = new Set(
-      (bans || []).map((b: { user_id: string | null }) => b.user_id).filter(Boolean),
+      activeBans.map((b: { user_id: string | null }) => b.user_id).filter(Boolean),
     );
     const isBanned = (r: { ip_hash: string; user_id: string | null }) =>
       bannedHashes.has(r.ip_hash || "") || (r.user_id ? bannedUserIds.has(r.user_id) : false);

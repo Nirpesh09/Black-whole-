@@ -21,11 +21,15 @@ export type AdminUserRow = {
 export const amIAdmin = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { data } = await context.supabase.rpc("has_role", {
-      _user_id: context.userId,
-      _role: "admin",
-    });
-    return { isAdmin: !!data, userId: context.userId };
+    const { getStaffRole, atLeast } = await import("./staff.server");
+    const role = await getStaffRole(context.supabase, context.userId).catch(() => null);
+    const { hasValidGrant } = await import("./admin-session.server");
+    return {
+      isAdmin: atLeast(role, "moderator"),
+      role,
+      hasGrant: await hasValidGrant(context.userId),
+      userId: context.userId,
+    };
   });
 
 /** Am I the Black Whole Master owner? (owner-only super tool) */
@@ -99,9 +103,10 @@ async function writeAudit(
   details: Record<string, unknown>,
 ) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  await supabaseAdmin
+  const { error } = await supabaseAdmin
     .from("admin_audit_log")
     .insert({ admin_id: adminId, action, target_user_id: targetUserId, details: details as never });
+  if (error) console.error("[admin] audit write failed", error.message);
 }
 
 /** Admin-typed reasons go out as short plain text: no links, markup or control characters. */
@@ -138,7 +143,7 @@ export const suspendUser = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase, context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    await supabaseAdmin.from("account_moderation").upsert(
+    const { error: suspendErr } = await supabaseAdmin.from("account_moderation").upsert(
       {
         user_id: data.userId,
         status: "suspended",
@@ -149,6 +154,7 @@ export const suspendUser = createServerFn({ method: "POST" })
       },
       { onConflict: "user_id" },
     );
+    if (suspendErr) throw new Error(`Suspend failed: ${suspendErr.message}`);
     await writeAudit(context.userId, "suspend", data.userId, {
       until: data.until,
       reason: data.reason,
@@ -175,32 +181,43 @@ export const suspendUser = createServerFn({ method: "POST" })
 
 export const banUser = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { userId: string; reason?: string }) =>
-    z.object({ userId: z.string().uuid(), reason: z.string().max(1000).optional() }).parse(d),
+  .inputValidator((d: { userId: string; reason?: string; alsoIpBan?: boolean }) =>
+    z
+      .object({
+        userId: z.string().uuid(),
+        reason: z.string().max(1000).optional(),
+        alsoIpBan: z.boolean().optional().default(false),
+      })
+      .parse(d),
   )
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase, context.userId);
-    // Guardrail: an admin cannot ban another admin (prevents lockout).
-    const { data: targetIsAdmin } = await context.supabase.rpc("has_role", {
-      _user_id: data.userId,
-      _role: "admin",
-    });
-    if (targetIsAdmin) throw new Error("Cannot ban an admin account.");
-
+    if (data.userId === context.userId) throw new Error("You cannot ban your own account.");
+    // Guardrail: staff accounts (owner/super_admin/admin/moderator) cannot
+    // be banned — has_role('admin') alone missed owners without a role row.
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    await supabaseAdmin.from("account_moderation").upsert(
-      {
-        user_id: data.userId,
-        status: "banned",
-        reason: data.reason ?? "Banned by admin",
-        updated_by: context.userId,
-      },
-      { onConflict: "user_id" },
-    );
-    // Archive all their projects.
-    await supabaseAdmin.from("projects").update({ status: "archived" }).eq("user_id", data.userId);
-    await writeAudit(context.userId, "ban", data.userId, { reason: data.reason ?? null });
-    return { ok: true };
+    const { data: targetRole, error: roleErr } = await supabaseAdmin.rpc("staff_role", {
+      _user_id: data.userId,
+    });
+    if (roleErr) throw new Error("Authorization check failed");
+    if (targetRole) throw new Error("Cannot ban a staff account. Remove their staff role first.");
+
+    const { data: u } = await supabaseAdmin.auth.admin.getUserById(data.userId);
+    const { banAccountEverywhere } = await import("./ban-enforcement.server");
+    const r = await banAccountEverywhere({
+      adminId: context.userId,
+      userId: data.userId,
+      email: u?.user?.email ?? null,
+      reason: data.reason ?? "Banned by admin",
+      alsoIpBan: data.alsoIpBan,
+    });
+    // Archive all their projects (error surfaced, ban already stands).
+    const { error: archErr } = await supabaseAdmin
+      .from("projects")
+      .update({ status: "archived" })
+      .eq("user_id", data.userId);
+    if (archErr) console.error("[admin] project archive on ban failed", archErr.message);
+    return { ok: true, ipsBanned: r.ipsBanned };
   });
 
 export const setUserStatus = createServerFn({ method: "POST" })
@@ -214,17 +231,13 @@ export const setUserStatus = createServerFn({ method: "POST" })
       throw new Error("Another administrator must restore your account.");
     }
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    await supabaseAdmin.from("account_moderation").upsert(
-      {
-        user_id: data.userId,
-        status: "active",
-        suspended_until: null,
-        reason: null,
-        updated_by: context.userId,
-      },
-      { onConflict: "user_id" },
-    );
-    await writeAudit(context.userId, "reinstate", data.userId, {});
+    const { data: u } = await supabaseAdmin.auth.admin.getUserById(data.userId);
+    const { unbanAccountEverywhere } = await import("./ban-enforcement.server");
+    await unbanAccountEverywhere({
+      adminId: context.userId,
+      userId: data.userId,
+      email: u?.user?.email ?? null,
+    });
     return { ok: true };
   });
 

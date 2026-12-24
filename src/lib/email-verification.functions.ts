@@ -145,6 +145,11 @@ export const verifyEmailSecure = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
     const ip = clientIp(getRequest().headers);
+    {
+      const { checkBan, BAN_MESSAGE } = await import("./ban-enforcement.server");
+      const verdict = await checkBan({ email: data.email, ip });
+      if (verdict.banned) return { ok: false, error: BAN_MESSAGE };
+    }
     if (await ipRateLimited(ip, 20, 15)) return { ok: false, error: TOO_MANY };
     // Guess limits are kept per network address + email, never on the code
     // row itself, so a stranger's wrong guesses cannot lock the owner out.

@@ -6,7 +6,7 @@ import { z } from "zod";
 function requestMeta() {
   let ip: string | null = null;
   try {
-    ip = getRequestIP({ xForwardedFor: true }) ?? null;
+    ip = safeHeader("cf-connecting-ip"); // only Cloudflare-set header is trusted
   } catch {
     ip = null;
   }

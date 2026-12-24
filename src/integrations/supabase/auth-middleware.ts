@@ -116,6 +116,23 @@ export const requireSupabaseAuth = createMiddleware({ type: 'function' }).server
       throw new Error('Unauthorized: No user ID found in token');
     }
 
+    // Ban enforcement (2026-12-24): a banned account or IP-banned network
+    // cannot use ANY authenticated server function, whatever token it
+    // holds — including sessions minted by hosted OAuth. Admin ban
+    // functions use this middleware too; a banned admin is blocked here
+    // and by staff checks. NOTE: this file is auto-generated; if Lovable
+    // regenerates it, keep this block.
+    {
+      const { checkBan, BAN_MESSAGE } = await import("@/lib/ban-enforcement.server");
+      const { clientIp } = await import("@/lib/auth-guard.server");
+      const verdict = await checkBan({
+        userId: data.claims.sub,
+        email: typeof data.claims.email === 'string' ? data.claims.email : null,
+        ip: clientIp(request.headers),
+      });
+      if (verdict.banned) throw new Error(BAN_MESSAGE);
+    }
+
     return next({
       context: {
         supabase,

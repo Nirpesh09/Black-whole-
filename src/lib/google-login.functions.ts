@@ -147,6 +147,13 @@ export const completeGoogleLogin = createServerFn({ method: "POST" })
       throw new Error("Your Google account has no verified email, so we can't sign you in with it.");
     }
     const email = info.email;
+    {
+      const { checkBan, BAN_MESSAGE } = await import("./ban-enforcement.server");
+      const { getRequest } = await import("@tanstack/react-start/server");
+      const { clientIp } = await import("./auth-guard.server");
+      const verdict = await checkBan({ email, ip: clientIp(getRequest().headers) });
+      if (verdict.banned) throw new Error(BAN_MESSAGE);
+    }
     const userMetadata: Record<string, unknown> = {
       full_name: info.name || "Google user",
       provider: "google",

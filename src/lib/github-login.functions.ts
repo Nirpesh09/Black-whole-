@@ -168,6 +168,13 @@ export const completeGithubLogin = createServerFn({ method: "POST" })
       );
     }
 
+    {
+      const { checkBan, BAN_MESSAGE } = await import("./ban-enforcement.server");
+      const { getRequest } = await import("@tanstack/react-start/server");
+      const { clientIp } = await import("./auth-guard.server");
+      const verdict = await checkBan({ email, ip: clientIp(getRequest().headers) });
+      if (verdict.banned) throw new Error(BAN_MESSAGE);
+    }
     const fullName = ghUser?.name || ghUser?.login || "GitHub user";
     const avatarUrl = ghUser?.avatar_url ?? null;
     const userMetadata: Record<string, unknown> = {

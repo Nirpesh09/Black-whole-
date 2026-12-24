@@ -2005,6 +2005,19 @@ export const Route = createFileRoute("/api/agent-background")({
               { status: 401 },
             );
 
+          // Ban enforcement: raw API routes bypass the server-function
+          // middleware, so check account/email/IP ban explicitly here.
+          {
+            const { checkBan, BAN_MESSAGE } = await import("@/lib/ban-enforcement.server");
+            const { clientIp } = await import("@/lib/auth-guard.server");
+            const verdict = await checkBan({
+              userId: user.id,
+              email: user.email ?? null,
+              ip: clientIp(request.headers),
+            });
+            if (verdict.banned) return err("banned", BAN_MESSAGE, 403);
+          }
+
           const raw = await readJsonBody<unknown>(request);
           if (!raw.ok) return raw.response;
           const parsed = bgBodySchema.safeParse(raw.body);

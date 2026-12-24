@@ -108,6 +108,13 @@ export const signUpSecure = createServerFn({ method: "POST" })
       }
     }
 
+    // Ban gate: an IP-banned network or banned email cannot mint accounts.
+    {
+      const { checkBan, BAN_MESSAGE } = await import("./ban-enforcement.server");
+      const verdict = await checkBan({ email: data.email, ip });
+      if (verdict.banned) return { ok: false, error: BAN_MESSAGE };
+    }
+
     // Sign-up is rate limited per network so one machine cannot mint accounts.
     if (await ipRateLimited(ip, 10, 60)) return { ok: false, error: TOO_MANY };
     await recordLoginAttempt(data.email, ip, false);
@@ -127,6 +134,10 @@ export const signUpSecure = createServerFn({ method: "POST" })
 
     if (error) return { ok: false, error: error.message };
     await recordLoginAttempt(data.email, ip, true);
+    if (result.user) {
+      const { recordUserIp } = await import("./ban-enforcement.server");
+      await recordUserIp(result.user.id, ip);
+    }
 
     if (!result.session || !result.user) {
       // The provider wants email confirmation before it hands out a session,
@@ -185,6 +196,11 @@ export const requestPasswordResetSecure = createServerFn({ method: "POST" })
     // probe which emails exist or whether a limit tripped.
     const { ipRateLimited, clientIp } = await import("./auth-guard.server");
     const ip = clientIp(getRequest().headers);
+    {
+      const { checkBan } = await import("./ban-enforcement.server");
+      const verdict = await checkBan({ email: data.email, ip });
+      if (verdict.banned) return { ok: true }; // silent: no probing oracle
+    }
     if (await ipRateLimited(ip, 10, 60)) return { ok: true };
     try {
       const { checkRateLimitShared } = await import("./rate-limit-shared.server");
@@ -285,6 +301,12 @@ export const signInSecure = createServerFn({ method: "POST" })
       }
     }
     if (await ipRateLimited(ip)) return { ok: false, error: "Invalid email or password. If you have made repeated attempts, wait before trying again." };
+    // Ban gate (IP/email) before the provider sees the attempt.
+    {
+      const { checkBan, BAN_MESSAGE } = await import("./ban-enforcement.server");
+      const verdict = await checkBan({ email: data.email, ip });
+      if (verdict.banned) return { ok: false, error: BAN_MESSAGE };
+    }
     const locked = await lockoutMinutesRemaining(data.email);
     if (locked > 0) {
       return {
@@ -308,6 +330,14 @@ export const signInSecure = createServerFn({ method: "POST" })
     }
 
     await recordLoginAttempt(data.email, ip, true);
+
+    // Account ban gate: correct password, banned account -> no session.
+    {
+      const { checkBan, BAN_MESSAGE, recordUserIp } = await import("./ban-enforcement.server");
+      const verdict = await checkBan({ userId: result.user.id, email: data.email, ip });
+      if (verdict.banned) return { ok: false, error: BAN_MESSAGE };
+      await recordUserIp(result.user.id, ip);
+    }
 
     // Administrators may not sign in through the normal form. The check runs
     // server-side against the real role table, after the password is verified.

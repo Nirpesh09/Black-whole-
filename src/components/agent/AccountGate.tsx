@@ -22,8 +22,16 @@ export function AccountGate({ children }: { children: React.ReactNode }) {
       try {
         const m = (await check()) as Mod;
         setMod(m);
-      } catch {
-        setMod({ status: "active", reason: null, suspended_until: null });
+      } catch (e) {
+        // Ban enforcement in the auth middleware throws for banned
+        // accounts/IPs — that is a ban, not a transient error. Fail
+        // closed with the banned screen instead of waving them in.
+        const msg = e instanceof Error ? e.message : "";
+        if (/restricted for this account or network/i.test(msg)) {
+          setMod({ status: "banned", reason: msg, suspended_until: null });
+        } else {
+          setMod({ status: "active", reason: null, suspended_until: null });
+        }
       } finally {
         setLoading(false);
       }

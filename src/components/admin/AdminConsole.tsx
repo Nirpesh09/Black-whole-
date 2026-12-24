@@ -280,9 +280,9 @@ function UsersTab() {
   const resetFn = useServerFn(resetUserPassword);
 
   const ban = useMutation({
-    mutationFn: (id: string) => banFn({ data: { userId: id, reason: "Banned by admin" } }),
+    mutationFn: (v: { id: string; alsoIpBan?: boolean }) => banFn({ data: { userId: v.id, reason: "Banned by admin", alsoIpBan: !!v.alsoIpBan } }),
     onSuccess: () => {
-      toast.success("User banned & projects archived");
+      toast.success("User banned everywhere & projects archived");
       refresh();
     },
     onError: (e: Error) => toast.error(e.message),
@@ -387,10 +387,23 @@ function UsersTab() {
                         variant="outline"
                         className="text-red-600"
                         onClick={() => {
-                          if (confirm(`Ban ${u.email}? This archives all their projects.`)) ban.mutate(u.id);
+                          if (confirm(`Ban ${u.email}? Blocks sign-in, agent and re-signup; archives projects.`)) ban.mutate({ id: u.id });
                         }}
                       >
                         Ban
+                      </Button>
+                    )}
+                    {u.status !== "banned" && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="text-red-700"
+                        onClick={() => {
+                          if (confirm(`Ban ${u.email} AND their IP? No new account from their IP can sign up or sign in.`))
+                            ban.mutate({ id: u.id, alsoIpBan: true });
+                        }}
+                      >
+                        Ban + IP
                       </Button>
                     )}
                   </div>
