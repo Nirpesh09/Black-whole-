@@ -5,7 +5,9 @@ import { Zap, TrendingDown, Calendar, ArrowLeft, Infinity as InfinityIcon } from
 import { CosmicWordmark } from "@/components/cosmic/cosmic-logo";
 import { UserMenu } from "@/components/cosmic/user-menu";
 import { getUsageStats } from "@/lib/user.functions";
-import { CREDIT_PACK, PLAN_BUILD_ALLOTMENTS } from "@/lib/plans";
+import { PLAN_BUILD_ALLOTMENTS } from "@/lib/plans";
+import { PAYMENT_PRODUCTS } from "@/lib/payment-catalog";
+const CREDIT_TOPUP = PAYMENT_PRODUCTS.credit_pack;
 import { useCheckout } from "@/hooks/useCheckout";
 import { useAuth } from "@/hooks/use-auth";
 import { useMe } from "@/hooks/use-me";
@@ -108,8 +110,7 @@ function UsagePage() {
                     <Zap className="h-4 w-4 text-primary" /> Need more right now?
                   </h3>
                   <p className="mb-3 text-xs leading-relaxed text-muted-foreground">
-                    Top up {CREDIT_PACK.credits} build credits for ${CREDIT_PACK.price} (
-                    {CREDIT_PACK.perCredit}). One-time payment — topped-up credits never expire.
+                    Top up {CREDIT_TOPUP.credits} build credits for ₹{CREDIT_TOPUP.amount / 100}. One-time payment — topped-up credits never expire.
                   </p>
                   <button
                     type="button"
@@ -120,7 +121,7 @@ function UsagePage() {
                     <Zap className="h-3.5 w-3.5" />
                     {loading && pending === "credit_pack"
                       ? "Opening checkout…"
-                      : `Top up ${CREDIT_PACK.credits} credits — $${CREDIT_PACK.price}`}
+                      : `Top up ${CREDIT_TOPUP.credits} credits — $${CREDIT_PACK.price}`}
                   </button>
                   <Link
                     to="/pricing"

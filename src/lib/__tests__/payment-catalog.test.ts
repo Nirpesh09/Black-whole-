@@ -1,8 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { PAYMENT_PRODUCTS, targetForPrice, planChangeMode, paidThrough } from "../payment-catalog";
+import { CREDIT_PACKS, packPriceLabel } from "../credit-packs";
 import { WARP_PLANS } from "../plans";
 
 describe("customer purchase rules", () => {
+  it("shows Fable pack prices in the currency checkout charges", () => {
+    expect(packPriceLabel(CREDIT_PACKS.fable_2)).toBe("₹180");
+    expect(packPriceLabel(CREDIT_PACKS.fable_5)).toBe("₹450");
+    expect(packPriceLabel(CREDIT_PACKS.fable_10)).toBe("₹900");
+  });
   it("charges the existing Pro and Premium rupee prices", () => {
     expect(PAYMENT_PRODUCTS.pro.amount).toBe(79900);
     expect(PAYMENT_PRODUCTS.premium.amount).toBe(149900);

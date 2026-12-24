@@ -4,7 +4,9 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { useCheckout } from "@/hooks/useCheckout";
 import { useSubscription } from "@/hooks/useSubscription";
 import { BuyCredits } from "@/components/premium/BuyCredits";
-import { WARP_PLANS, CREDIT_PACK } from "@/lib/plans";
+import { WARP_PLANS } from "@/lib/plans";
+import { PAYMENT_PRODUCTS } from "@/lib/payment-catalog";
+const CREDIT_TOPUP = PAYMENT_PRODUCTS.credit_pack;
 
 export type PremiumReason = "plan" | "credits" | "pro";
 
@@ -74,11 +76,11 @@ export function PremiumModal({
                       ₹{plan.inr.toLocaleString("en-IN")}
                       <span className="text-sm font-normal text-muted-foreground">
                         {" "}
-                        · one-time, 1 month
+                        · per month
                       </span>
                     </p>
                     <p className="mt-1 text-[11px] text-muted-foreground">
-                      One-time payment · does not auto-renew
+                      Card: monthly renewal · UPI: one month once
                     </p>
                   </div>
                   {plan.highlight && (
@@ -130,10 +132,10 @@ export function PremiumModal({
         <div className="mx-6 mb-6 flex flex-col gap-3 rounded-2xl border border-border bg-muted/40 p-5 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <p className="text-sm font-semibold text-foreground">
-              Need more credits right now? {CREDIT_PACK.credits} build credits for ${CREDIT_PACK.price}
+              Need more credits right now? {CREDIT_TOPUP.credits} build credits for ₹{CREDIT_TOPUP.amount / 100}
             </p>
             <p className="mt-1 text-xs text-muted-foreground">
-              {CREDIT_PACK.perCredit}. One-time payment, topped-up credits never expire.
+              One-time payment. Bought credits never expire; taxes shown at checkout.
             </p>
           </div>
           <button
@@ -147,14 +149,12 @@ export function PremiumModal({
             ) : (
               <Sparkles className="h-4 w-4" />
             )}
-            Buy {CREDIT_PACK.credits} credits
+            Buy {CREDIT_TOPUP.credits} credits
           </button>
         </div>
 
         <p className="px-6 pb-6 text-center text-[11px] text-muted-foreground">
-          Runs are charged in build credits — failed runs are refunded automatically. One-time
-          payment · 1 month · does not auto-renew · UPI, cards and netbanking · secured by
-          Razorpay.
+          Runs are charged in build credits — failed runs are refunded automatically. Card plans renew monthly; UPI buys one month once. Cancel card renewal in Manage billing.
         </p>
       </DialogContent>
     </Dialog>

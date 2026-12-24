@@ -135,7 +135,7 @@ export function packIdFor(kind: CreditKind, level: CreditLevel): CreditPackId {
 }
 
 export function packPriceLabel(pack: CreditPack): string {
-  return usdLabel(pack.usdCents);
+  return new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(pack.inrPaise / 100);
 }
 
 export function isCreditPackId(value: unknown): value is CreditPackId {

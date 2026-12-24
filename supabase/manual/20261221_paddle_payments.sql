@@ -1,3 +1,5 @@
+-- SUPERSEDED: DO NOT APPLY. New live purchases are not verified.
+-- Use 20261222_sandbox_payment_setup.sql for owner-only tests, not live settlement.
 -- Run in the SQL editor of YOUR Supabase project, not the old Lovable Cloud.
 -- Additive. Test purchases never change live plans or balances.
 CREATE TABLE IF NOT EXISTS public.paddle_subscriptions (

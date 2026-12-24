@@ -7,8 +7,8 @@
  * a monthly credit allotment and anyone can top up. Connecting your own
  * provider key stays available as an opt-in under Settings → AI Providers.
  *   free    — 25 build credits a month.
- *   pro     — ₹799 one-time for 1 month, 300 build credits a month.
- *   premium — ₹1,499 one-time for 1 month, 1,000 build credits a month.
+ *   pro     — ₹799 per month (card renewal, or one-month UPI purchase), 300 build credits a month.
+ *   premium — ₹1,499 per month (card renewal, or one-month UPI purchase), 1,000 build credits a month.
  *   ultra   — above Premium; Fable models (Fable 5 / 5.1 / 5.2) in the
  *             prompt bar, about $2 of Fable use a month. The Ultra plan
  *             has no catalogue entry yet (no price set) — it is granted
