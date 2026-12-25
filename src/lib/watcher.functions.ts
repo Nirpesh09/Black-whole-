@@ -162,44 +162,24 @@ export const trackVisitor = createServerFn({ method: "POST" })
 
 export const checkBanStatus = createServerFn({ method: "GET" }).handler(async () => {
   const req = getRequest();
-  const ipHash = hashIp(getClientIp(req));
-  const db = watcherDb();
-  const { data: ipBan } = await db
-    .from("watcher_bans")
-    .select("reason, expires_at, banned_by")
-    .eq("ip_hash", ipHash)
-    .maybeSingle();
-
-  // Resolve user identity server-side from the session, if present.
-  let userId: string | null = null;
-  try {
-    const { userClientFromRequest } = await import("@/lib/agent-auth.server");
-    const supabase = userClientFromRequest(req);
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    userId = user?.id ?? null;
-  } catch {
-    userId = null;
-  }
-
-  let accountBan: { reason: string; expires_at: string | null; banned_by: string } | null = null;
-  if (userId) {
-    const { data: ab } = await db
-      .from("watcher_bans")
-      .select("reason, expires_at, banned_by")
-      .eq("user_id", userId)
-      .maybeSingle();
-    accountBan = ab;
-  }
-
-  const isActive = (b: { expires_at: string | null } | null) =>
-    !!b && (!b.expires_at || new Date(b.expires_at) > new Date());
-  const active = isActive(ipBan) ? ipBan : isActive(accountBan) ? accountBan : null;
-  if (active) {
-    return { banned: true, reason: null, expiresAt: active.expires_at };
-  }
-  return { banned: false, reason: null, expiresAt: null };
+  const { checkBan } = await import("./ban-enforcement.server");
+  const { clientIp, createPublicAuthClient } = await import("./auth-guard.server");
+  const net = await checkBan({ ip: clientIp(req.headers) });
+  if (net.unavailable) throw new Error("Could not verify access. Please retry.");
+  if (net.banned) return { banned: true, reason: null, expiresAt: net.expiresAt, userId: null };
+  const auth = req.headers.get("authorization") ?? "";
+  const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
+  if (!token) return { banned: false, reason: null, expiresAt: null, userId: null };
+  const supabase = await createPublicAuthClient();
+  const { data, error } = await supabase.auth.getClaims(token);
+  if (error?.code === "user_banned") return { banned: true, reason: null, expiresAt: null, userId: null };
+  if (error || !data?.claims?.sub) throw new Error("Could not verify access. Please retry.");
+  const verdict = await checkBan({
+    userId: data.claims.sub,
+    email: typeof data.claims.email === "string" ? data.claims.email : null,
+  });
+  if (verdict.unavailable) throw new Error("Could not verify access. Please retry.");
+  return { banned: verdict.banned, reason: null, expiresAt: verdict.expiresAt, userId: data.claims.sub };
 });
 
 // ─── Public: report an error ────────────────────────────────────────────────
@@ -485,6 +465,16 @@ export const banVisitor = createServerFn({ method: "POST" })
       .maybeSingle();
 
     const targetUserId = data.banAccount ? data.userId || session?.user_id || null : null;
+    if (data.ipHash === hashIp("unknown")) throw new Error("Cannot ban an unknown network.");
+    const { clientIp } = await import("./auth-guard.server");
+    const ip = clientIp(getRequest().headers);
+    if (ip && hashIp(ip) === data.ipHash) throw new Error("Cannot ban your own network.");
+    if (targetUserId) {
+      if (targetUserId === context.userId) throw new Error("Cannot ban your own account.");
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { data: role, error } = await supabaseAdmin.rpc("staff_role", { _user_id: targetUserId });
+      if (error || role) throw new Error("Cannot ban a staff account or verify this account.");
+    }
 
     const { error } = await db.from("watcher_bans").upsert(
       {

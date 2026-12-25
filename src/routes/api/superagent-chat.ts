@@ -227,7 +227,7 @@ async function superagentChat(
 
         {
           const { enforceModeration, screenMessage } = await import("@/lib/moderation.server");
-          const blocked = await enforceModeration(supabase, userId);
+          const blocked = await enforceModeration(supabase, userId, job || (bSec && rBSec && rBUser && rBSec === bSec) ? null : (await import("@/lib/auth-guard.server")).clientIp(request.headers));
           if (blocked) return blocked;
           const inbound = lastUserText(messages);
           if (inbound) {

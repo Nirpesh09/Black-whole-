@@ -5,6 +5,7 @@ import {
   ChevronDown,
   Gamepad2,
   Globe,
+  Github,
   Hammer,
   LayoutTemplate,
   ListChecks,
@@ -32,6 +33,7 @@ export function StudioControls({
   onMission,
   onChat,
   onGame,
+  onGithub,
   onPlan,
   planFirst,
 }: {
@@ -44,6 +46,7 @@ export function StudioControls({
   onMission: () => void;
   onChat: () => void;
   onGame: () => void;
+  onGithub?: () => void;
   onPlan: () => void;
   planFirst: boolean;
 }) {
@@ -92,6 +95,18 @@ export function StudioControls({
             <ListChecks />
             {planFirst ? "Remove plan first" : "Plan first"}
           </button>
+          {onGithub && (
+            <button
+              type="button"
+              onClick={() => {
+                setMenu(null);
+                onGithub();
+              }}
+            >
+              <Github />
+              <span>Import from GitHub</span>
+            </button>
+          )}
           <Link to="/templates">
             <LayoutTemplate />
             Templates

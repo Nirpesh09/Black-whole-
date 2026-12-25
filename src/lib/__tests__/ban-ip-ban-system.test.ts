@@ -19,6 +19,8 @@ describe("IP normalization", () => {
     expect(normalizeIp("[2001:DB8::1]")).toBe("2001:db8::1");
     expect(normalizeIp("::ffff:203.0.113.7")).toBe("203.0.113.7");
     expect(normalizeIp("fe80::1%eth0")).toBe("fe80::1");
+    expect(normalizeIp("2001:0db8:0000:0000:0000:0000:0000:0001")).toBe("2001:db8::1");
+    expect(normalizeIp("::ffff:cb00:7107")).toBe("203.0.113.7");
   });
   it("subnet keys: /24 and /64", () => {
     expect(subnetKey("203.0.113.7")).toBe("203.0.113.0/24");

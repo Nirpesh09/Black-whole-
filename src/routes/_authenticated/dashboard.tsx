@@ -35,6 +35,7 @@ import type { WebsiteTemplate } from "@/lib/website-templates/types";
 import { useIdentity, UserAvatar } from "@/components/identity/user-identity";
 import { VerifiedTick } from "@/components/identity/verified-tick";
 import { RectanglePromptBar } from "@/components/ui/RectanglePromptBar";
+import { GithubDialog } from "@/components/github/GithubDialog";
 
 import { CommandPalette, openCommandPalette } from "@/components/dashboard-v3/command-palette";
 import { DashboardShell } from "@/components/dashboard-shell/DashboardShell";
@@ -52,6 +53,10 @@ import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
+  validateSearch: (search: Record<string, unknown>): { github?: "import"; diag?: boolean } => ({
+    diag: search.diag === true || search.diag === "true" || search.diag === "1" ? true : undefined,
+    github: search.github === "import" ? "import" : undefined,
+  }),
   head: () => ({
     meta: [
       { title: "Dashboard — Black Whole" },
@@ -433,6 +438,14 @@ function DashboardHome() {
   const quiet = useQuietEffects();
   const [prompt, setPrompt] = useState("");
   const [starting, setStarting] = useState(false);
+  const { github } = Route.useSearch();
+  const [githubOpen, setGithubOpen] = useState(github === "import");
+  useEffect(() => {
+    if (github === "import") {
+      setGithubOpen(true);
+      void navigate({ to: "/dashboard", search: {}, replace: true });
+    }
+  }, [github, navigate]);
 
   const [shownSuggestions, setShownSuggestions] = useState(() => [
     SUGGESTION_POOL[0],
@@ -750,8 +763,12 @@ function DashboardHome() {
 
   // Normal / Game dashboard mode (Game = Game Builder portal, Pro-locked).
 
-  const {data: access}=useGameAccess();
-  const planLabel=access?.isOwner?"Owner":access?access.plan.charAt(0).toUpperCase()+access.plan.slice(1):"…";
+  const { data: access } = useGameAccess();
+  const planLabel = access?.isOwner
+    ? "Owner"
+    : access
+      ? access.plan.charAt(0).toUpperCase() + access.plan.slice(1)
+      : "…";
   return (
     <DashboardShell
       avatar={<ProfileMenu projects={projectList} dropUp />}
@@ -782,7 +799,7 @@ function DashboardHome() {
       projects={projectList}
       planLabel={planLabel}
       onGameMode={openGames}
-      gameLocked={access?.allowed===false}
+      gameLocked={access?.allowed === false}
       onFocusPrompt={() => {
         if (mode === "chat") chatFocusRef.current?.();
         else promptRef.current?.focus();
@@ -790,6 +807,15 @@ function DashboardHome() {
       chatMode={mode === "chat"}
     >
       <CommandPalette projects={projectList} />
+      <GithubDialog
+        open={githubOpen}
+        onOpenChange={setGithubOpen}
+        onImported={(projectId) => {
+          void queryClient.invalidateQueries({ queryKey: ["projects"] });
+          void queryClient.invalidateQueries({ queryKey: ["projects-page"] });
+          void navigate({ to: "/workspace/$projectId", params: { projectId }, search: {} });
+        }}
+      />
       {mode === "chat" ? (
         <DashboardChat
           key={activeTab.id}
@@ -853,6 +879,7 @@ function DashboardHome() {
                       }}
                       onChat={() => changeMode("chat")}
                       onGame={openGames}
+                      onGithub={() => setGithubOpen(true)}
                       planFirst={slash.chips.plan}
                       onPlan={() => slash.setChips((c) => ({ ...c, plan: !c.plan }))}
                     />

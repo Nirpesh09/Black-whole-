@@ -2,7 +2,7 @@ import { EffectsSwitch } from "@/components/global/Effects";
 import { useQuietEffects } from "@/components/global/useQuietEffects";
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { ArrowDown, FileText, Info, LayoutGrid, Newspaper, User } from "lucide-react";
+import { ArrowDown, FileText, Github, Info, LayoutGrid, Newspaper, User } from "lucide-react";
 
 /**
  * Homepage hero — a real, interactive, full-bleed section.
@@ -65,10 +65,8 @@ import { ArrowDown, FileText, Info, LayoutGrid, Newspaper, User } from "lucide-r
  * that is disabled for prefers-reduced-motion users.
  */
 
-const SKY_URL =
-  "/home/sky.webp";
-const GRASS_URL =
-  "/home/grass.webp";
+const SKY_URL = "/home/sky.webp";
+const GRASS_URL = "/home/grass.webp";
 
 const CSS = `
 .bwh{position:relative;width:100%;min-height:100svh;overflow:hidden;background:linear-gradient(180deg,#a7cbe0 0%,#c3d9ec 55%,#e7f0fc 100%);color:#141414;font-family:Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased;letter-spacing:-.01em}
@@ -328,6 +326,9 @@ export function Hero() {
         <div className="bwh-actions">
           <Link to="/auth" className="bwh-cta">
             Start building
+          </Link>
+          <Link to="/auth" search={{ redirect: "/dashboard?github=import" }} className="bwh-watch">
+            <Github size={16} /> Import from GitHub
           </Link>
           <a href="#watch-build" className="bwh-watch">
             Try a free example <ArrowDown size={15} />

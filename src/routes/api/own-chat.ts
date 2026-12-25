@@ -108,7 +108,7 @@ export const Route = createFileRoute("/api/own-chat")({
           data: { user },
         } = await supabase.auth.getUser();
         if (!user) return new Response("Unauthorized", { status: 401 });
-        if (await (await import("@/lib/moderation.server")).isAccountBlocked(user.id)) {
+        if (await (await import("@/lib/moderation.server")).isAccountBlocked(user.id, (await import("@/lib/auth-guard.server")).clientIp(request.headers))) {
           return new Response("Your account is suspended.", { status: 403 });
         }
 

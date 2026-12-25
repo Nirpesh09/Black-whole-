@@ -171,7 +171,7 @@ export const Route = createFileRoute("/api/agent-durable")({
           data: { user },
         } = await supabase.auth.getUser();
         if (!user) return json({ error: "unauthorized" }, 401);
-        if (await (await import("@/lib/moderation.server")).isAccountBlocked(user.id)) {
+        if (await (await import("@/lib/moderation.server")).isAccountBlocked(user.id, (await import("@/lib/auth-guard.server")).clientIp(request.headers))) {
           return json({ error: "account_suspended" }, 403);
         }
 
@@ -338,6 +338,7 @@ export const Route = createFileRoute("/api/agent-durable")({
           data: { user },
         } = await supabase.auth.getUser();
         if (!user) return json({ error: "unauthorized" }, 401);
+        if (await (await import("@/lib/moderation.server")).isAccountBlocked(user.id, (await import("@/lib/auth-guard.server")).clientIp(request.headers))) return json({ error: "Access restricted." }, 403);
 
         const run = await getRun(runId);
         if (!run || run.user_id !== user.id) return json({ error: "not found" }, 404);

@@ -60,7 +60,6 @@ import { getProject, listProjectFiles } from "@/lib/projects.functions";
 import { getPreviewUrl } from "@/lib/preview.functions";
 import { reportWatcherError } from "@/lib/watcher.functions";
 import { watcherRoute } from "@/lib/watcher-privacy";
-import { pushProjectToGithub } from "@/lib/github.functions";
 import { publishProject } from "@/lib/projects.functions";
 import { publishSiteFiles } from "@/lib/site-platform.functions";
 import { useMe } from "@/hooks/use-me";
@@ -164,7 +163,6 @@ function Workspace() {
   // The preview is served by Node: a signed URL for this project's HTML.
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const split = focusMode === "split";
-  const pushFn = useServerFn(pushProjectToGithub);
 
   // X-Ray: only inject the picking script while the mode is on, so the preview
   // stays byte-identical to the real site otherwise.
@@ -284,8 +282,6 @@ function Workspace() {
       ? projectQ.data.prompt
       : null;
 
-  const autoSync = !!projectQ.data?.github_sync && !!projectQ.data?.github_repo;
-
   const onSite = useCallback(
     (site: BuiltSite) => {
       setHtml(site.html);
@@ -297,16 +293,8 @@ function Workspace() {
       qc.invalidateQueries({ queryKey: ["projects"] });
       qc.invalidateQueries({ queryKey: ["me"] });
       qc.invalidateQueries({ queryKey: ["game-project", projectId] });
-
-      // Keep the linked repository up to date when auto-sync is on.
-      if (autoSync) {
-        const files = site.files.length ? site.files : [{ path: "index.html", content: site.html }];
-        pushFn({ data: { projectId, files } })
-          .then((r) => toast.success(`Synced to ${r.repo}`))
-          .catch(() => toast.error("GitHub auto-sync failed"));
-      }
     },
-    [qc, projectId, autoSync, pushFn],
+    [qc, projectId],
   );
 
   const onBusyChange = useCallback((working: boolean) => {
@@ -444,10 +432,11 @@ function Workspace() {
         variant="outline"
         size="sm"
         onClick={() => setGithubOpen(true)}
+        disabled={busy}
         title="GitHub"
       >
         <Github className="h-4 w-4" />
-        <span className="hidden lg:inline">{projectQ.data?.github_repo ? "Synced" : "GitHub"}</span>
+        <span className="hidden lg:inline">{projectQ.data?.github_repo ? "GitHub linked" : "GitHub"}</span>
       </Button>
       <Button
         type="button"

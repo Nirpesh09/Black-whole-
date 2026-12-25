@@ -130,6 +130,7 @@ export const requireSupabaseAuth = createMiddleware({ type: 'function' }).server
         email: typeof data.claims.email === 'string' ? data.claims.email : null,
         ip: clientIp(request.headers),
       });
+      if (verdict.unavailable) throw new Error("Could not verify access. Please retry.");
       if (verdict.banned) throw new Error(BAN_MESSAGE);
     }
 

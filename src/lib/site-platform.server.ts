@@ -1,3 +1,4 @@
+import { projectPageRoute } from "./project-pages";
 // ---------------------------------------------------------------------------
 // Site platform — the runtime that serves a user's published site.
 //
@@ -472,12 +473,7 @@ export function resolveSiteFile(
  * This is what the address bar shows — a route name, never a file name.
  */
 export function canonicalRouteFor(filePath: string): string | null {
-  const path = normalizeSitePath(filePath);
-  if (!/\.html?$/i.test(path)) return null;
-  const route = path.replace(/^\/pages\//, "/").replace(/\.html?$/i, "");
-  if (route === "/index" || route === "") return "/";
-  if (route === "/404") return null;
-  return route;
+  return projectPageRoute(normalizeSitePath(filePath));
 }
 
 /**

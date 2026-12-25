@@ -1,3 +1,5 @@
+import { checkBanStatus } from "@/lib/watcher.functions";
+import { BannedScreen } from "@/components/watcher/BannedScreen";
 import { createFileRoute, Outlet, redirect, useRouterState } from "@tanstack/react-router";
 import { BadgeUnlockWatcher } from "@/components/rewards/BadgeUnlockWatcher";
 import { supabase, supabaseConfigReady } from "@/integrations/supabase/client";
@@ -37,9 +39,11 @@ export const Route = createFileRoute("/_authenticated")({
       supabase.auth.getSession(),
       "Session restore is taking longer than expected. Please retry.",
     );
+    if (error?.code === "user_banned") throw new Error("BW_ACCESS_RESTRICTED");
     if (error) throw new Error("Could not restore your session. Please retry.");
-    const user = data.session?.user;
-    if (!user) {
+    const session = data.session;
+    const user = session?.user;
+    if (!session || !user) {
       throw redirect({
         to: "/auth",
         search: {
@@ -47,6 +51,14 @@ export const Route = createFileRoute("/_authenticated")({
         },
       });
     }
+
+    const access = await withTimeout(
+      checkBanStatus({ headers: { Authorization: `Bearer ${session.access_token}` } }),
+      "Could not verify account access. Please retry.",
+    );
+    if (access.banned) throw new Error("BW_ACCESS_RESTRICTED");
+    if (access.userId !== user.id)
+      throw new Error("Could not verify account access. Please retry.");
 
     // New accounts answer the onboarding questions exactly once.
     if (!location.pathname.startsWith("/onboarding") && onboardingVerifiedFor !== user.id) {
@@ -68,20 +80,27 @@ export const Route = createFileRoute("/_authenticated")({
 
     return { user };
   },
-  errorComponent: ({ reset }) => (
-    <div className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-background px-6 text-center text-foreground">
-      <h1 className="text-xl font-semibold">We couldn't restore your account</h1>
-      <p className="text-sm text-muted-foreground">
-        Your session may still be active. Check your connection and try again.
-      </p>
-      <button type="button" className="rounded-md border px-4 py-2" onClick={() => reset()}>
-        Try again
-      </button>
-      <button type="button" className="text-sm underline" onClick={() => window.location.reload()}>
-        Reload page
-      </button>
-    </div>
-  ),
+  errorComponent: ({ error, reset }) =>
+    error instanceof Error && error.message === "BW_ACCESS_RESTRICTED" ? (
+      <BannedScreen reason="Your account or network is restricted." expiresAt={null} />
+    ) : (
+      <div className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-background px-6 text-center text-foreground">
+        <h1 className="text-xl font-semibold">We couldn't restore your account</h1>
+        <p className="text-sm text-muted-foreground">
+          Your session may still be active. Check your connection and try again.
+        </p>
+        <button type="button" className="rounded-md border px-4 py-2" onClick={() => reset()}>
+          Try again
+        </button>
+        <button
+          type="button"
+          className="text-sm underline"
+          onClick={() => window.location.reload()}
+        >
+          Reload page
+        </button>
+      </div>
+    ),
   component: SignedInLayout,
 });
 

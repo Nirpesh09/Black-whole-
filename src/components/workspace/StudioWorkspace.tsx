@@ -13,6 +13,7 @@ import {
   Ellipsis,
   ExternalLink,
   FileCode2,
+  Folder,
   History,
   Maximize2,
   MessageSquare,
@@ -25,6 +26,7 @@ import {
 import { toast } from "sonner";
 import type { Activity, AnyPart } from "@/components/agent/activity";
 import { terminalFromParts, formatDuration } from "@/lib/agent-terminal";
+import { projectPages, previewRouteUrl } from "@/lib/project-pages";
 import { NormalRunTimeline, Pulse } from "./NormalRunTimeline";
 import { ProjectSwitcher } from "./ProjectSwitcher";
 import { InlineDiffs, ImageArtifacts } from "./AgentUx";
@@ -68,6 +70,67 @@ const tabs = [
   ["activity", History, "Activity"],
 ] as const;
 
+/** Group only persisted files. Nested folders come from real source paths. */
+function FileTree({
+  files,
+  selected,
+  select,
+  prefix = "",
+}: {
+  files: Source[];
+  selected: string;
+  select: (path: string) => void;
+  prefix?: string;
+}) {
+  const folders = new Map<string, Source[]>();
+  const direct: Source[] = [];
+  for (const file of files) {
+    const relative = file.path.replace(/^\/+/, "").slice(prefix.length);
+    const slash = relative.indexOf("/");
+    if (slash < 0) direct.push(file);
+    else {
+      const name = relative.slice(0, slash);
+      const group = folders.get(name) ?? [];
+      group.push(file);
+      folders.set(name, group);
+    }
+  }
+  return (
+    <div className="ink-file-tree">
+      {[...folders.entries()]
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([name, group]) => (
+          <details key={prefix + name} open>
+            <summary title={prefix + name}>
+              <Folder size={14} />
+              <span>{name}</span>
+            </summary>
+            <FileTree
+              files={group}
+              selected={selected}
+              select={select}
+              prefix={prefix + name + "/"}
+            />
+          </details>
+        ))}
+      {direct
+        .sort((a, b) => a.path.localeCompare(b.path))
+        .map((file) => (
+          <button
+            type="button"
+            key={file.path}
+            title={file.path}
+            aria-pressed={file.path === selected}
+            onClick={() => select(file.path)}
+          >
+            <FileCode2 size={15} />
+            <span>{file.path.split("/").pop()}</span>
+          </button>
+        ))}
+    </div>
+  );
+}
+
 function SourceBrowser({ files }: { files: Source[] }) {
   const [path, select] = useState("");
   const [copied, setCopied] = useState("");
@@ -84,18 +147,7 @@ function SourceBrowser({ files }: { files: Source[] }) {
         <h3>
           Files <small>{files.length}</small>
         </h3>
-        {files.map((f) => (
-          <button
-            type="button"
-            key={f.path}
-            title={f.path}
-            aria-pressed={f.path === file.path}
-            onClick={() => select(f.path)}
-          >
-            <FileCode2 size={15} />
-            <span>{f.path}</span>
-          </button>
-        ))}
+        <FileTree files={files} selected={file.path} select={select} />
       </nav>
       <section>
         <header>
@@ -203,16 +255,36 @@ export function StudioWorkspace({
   }, []);
   const [device, setDevice] = useState<Device>("desktop");
   const [actionsOpen, setActionsOpen] = useState(false);
-  const [selectedPage, setSelectedPage] = useState("");
-  const pages = files
-    .map((file) => file.path.replace(/^\//, ""))
-    .filter((path) => /\.html?$/i.test(path))
-    .sort((a, b) => (a === "index.html" ? -1 : b === "index.html" ? 1 : a.localeCompare(b)));
-  const page = pages.includes(selectedPage) ? selectedPage : pages[0];
-  const pageSrc =
-    preview.src && page && page !== "index.html"
-      ? preview.src + (preview.src.includes("?") ? "&" : "?") + "page=" + encodeURIComponent(page)
-      : preview.src;
+  const [chosenPage, setChosenPage] = useState({ route: "/", sequence: 0 });
+  const [displayedPage, setDisplayedPage] = useState<string | null>(null);
+  const pages = projectPages(files);
+  const page =
+    pages.find((item) => item.route === (displayedPage ?? chosenPage.route))?.route ??
+    pages[0]?.route ??
+    "/";
+  const targetPage =
+    pages.find((item) => item.route === chosenPage.route)?.route ?? pages[0]?.route ?? "/";
+  // The frame's internal navigation is not a reason to reload it.
+  // Observe only messages from this sandboxed frame and only known routes.
+  useEffect(() => {
+    const onRoute = (event: MessageEvent) => {
+      const frame = preview.frame.current;
+      if (!frame || event.source !== frame.contentWindow || event.origin !== "null") return;
+      if (event.data?.type !== "bw-preview-route" || typeof event.data.route !== "string") return;
+      if (pages.some((item) => item.route === event.data.route)) setDisplayedPage(event.data.route);
+    };
+    window.addEventListener("message", onRoute);
+    return () => window.removeEventListener("message", onRoute);
+  }, [preview.frame, pages]);
+  // A fresh signed URL can come from a saved edit; reopen the current route
+  // rather than dropping the user back to home.
+  const sourceRef = useRef(preview.src);
+  useEffect(() => {
+    if (sourceRef.current === preview.src) return;
+    sourceRef.current = preview.src;
+    setChosenPage((previous) => ({ ...previous, route: page }));
+  }, [preview.src, page]);
+  const pageSrc = preview.src ? previewRouteUrl(preview.src, targetPage) : undefined;
   const [full, setFull] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -365,17 +437,25 @@ export function StudioWorkspace({
               {full ? <Minimize2 /> : <Maximize2 />}
             </button>
           </header>
-          {view === "preview" && preview.ready && preview.src && pages.length > 1 && (
-            <label className="flex items-center gap-3 border-b border-white/10 px-4 py-2 text-xs">
-              Project page
+          {view === "preview" && preview.ready && preview.src && pages.length > 0 && (
+            <label className="ink-page-bar">
+              <span>
+                Project pages <small>{pages.length}</small>
+              </span>
               <select
-                className="min-w-0 flex-1 rounded-md bg-neutral-900 p-2 text-white"
+                aria-label="Preview page route"
                 value={page}
-                onChange={(e) => setSelectedPage(e.target.value)}
+                onChange={(e) => {
+                  setDisplayedPage(null);
+                  setChosenPage((previous) => ({
+                    route: e.target.value,
+                    sequence: previous.sequence + 1,
+                  }));
+                }}
               >
-                {pages.map((path) => (
-                  <option key={path} value={path}>
-                    {path}
+                {pages.map((item) => (
+                  <option key={item.route} value={item.route}>
+                    {item.route} — {item.title}
                   </option>
                 ))}
               </select>
@@ -388,6 +468,7 @@ export function StudioWorkspace({
           {preview.ready ? (
             <div hidden={view !== "preview"} className="ink-viewer" data-device={device}>
               <iframe
+                key={chosenPage.sequence}
                 ref={preview.frame}
                 title="Live preview"
                 src={pageSrc}

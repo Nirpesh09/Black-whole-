@@ -1,4 +1,5 @@
 import { requestedContent } from "./dashboard-brief";
+import { projectPageRoute, projectPages } from "./project-pages";
 
 // A static site's page inventory is distinct from its shared scripts and styles.
 const counts = [
@@ -19,13 +20,15 @@ const counts = [
 export type SitePlan = { minimum: number; paths: string[] };
 
 function pagePath(value: string): string | null {
+  const explicitRoute = /^\s*["'`]?\//.test(value);
   const name = value
     .trim()
     .replace(/^["'`]|["'`]$/g, "")
     .replace(/^\.\//, "")
     .replace(/^\//, "")
     .replace(/\/$/, "");
-  if (!name || /^(home|homepage|index)$/i.test(name)) return "index.html";
+  if (!name || /^(index)$/i.test(name) || (!explicitRoute && /^(home|homepage)$/i.test(name)))
+    return "index.html";
   if (
     name.length > 150 ||
     !name.split("/").every((part) => /^[\p{L}\p{N}_-][\p{L}\p{N}_ -]*(?:\.html?)?$/iu.test(part))
@@ -53,6 +56,19 @@ export function sitePlan(brief: string): SitePlan {
   const multi = /\b(?:multi[ -]?page|multiple pages|separate pages|distinct pages)\b/i.test(prompt);
   const minimum = count ? Number(count) || counts.indexOf(count) : multi ? 2 : 0;
   const paths = new Set<string>();
+  // A leading slash is an explicit URL route, not a prose page name.
+  // Keep /home distinct from / and never absorb a remote URL or filename
+  // with an extension as a requested HTML route.
+  if (/\b(?:pages?|routes?|site|website|navigation|build|create|add)\b/i.test(prompt)) {
+    for (const match of prompt.matchAll(
+      /(?:^|[\s"'`(,:])((?:\/[\w-]+)+(?:\/)?|\/)(?=$|[\s"'`),:;!?]|\.(?![\w]))/gi,
+    )) {
+      const route = match[1].replace(/\/$/, "");
+      if (!route) paths.add("index.html");
+      else if (!/^\/(?:api|assets|css|js|node_modules)(?:\/|$)/i.test(route))
+        paths.add("pages" + route + ".html");
+    }
+  }
   for (const match of prompt.matchAll(
     /(?:^|[\s"'`(,])((?:\.?\/)?(?:[\w-]+\/)*[\w-]+\.html?)\b/gi,
   )) {
@@ -72,7 +88,7 @@ export function sitePlan(brief: string): SitePlan {
       if (path) paths.add(path);
     }
   }
-  if (!minimum && paths.size < 2) return none;
+  if (!minimum && paths.size === 0) return none;
   return { minimum: Math.max(minimum, paths.size), paths: [...paths].slice(0, 12) };
 }
 
@@ -106,11 +122,13 @@ export function missingPages(
       )
       .map((f) => f.path.replace(/^\//, "")),
   );
-  const missing = plan.paths.filter(
-    (path) => !saved.has(path) && !(path.startsWith("pages/") && saved.has(path.slice(6))),
-  );
+  const savedRoutes = new Set(projectPages(files).map((page) => page.route));
+  const missing = plan.paths.filter((path) => {
+    const route = projectPageRoute(path);
+    return !saved.has(path) && (route === null || !savedRoutes.has(route));
+  });
   if (missing.length) return "Missing requested pages: " + missing.join(", ");
-  if (saved.size < plan.minimum)
-    return "Saved " + saved.size + " of at least " + plan.minimum + " requested HTML pages.";
+  if (savedRoutes.size < plan.minimum)
+    return "Saved " + savedRoutes.size + " of at least " + plan.minimum + " requested HTML pages.";
   return null;
 }

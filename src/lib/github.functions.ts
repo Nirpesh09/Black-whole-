@@ -13,11 +13,81 @@ async function assertProjectOwner(
   projectId: string,
   userId: string,
 ): Promise<void> {
-  const {data, error} = await supabase.from("projects").select("id")
-    .eq("id", projectId).eq("user_id", userId).maybeSingle();
+  const { data, error } = await supabase
+    .from("projects")
+    .select("id")
+    .eq("id", projectId)
+    .eq("user_id", userId)
+    .maybeSingle();
   if (error || !data) throw new Error("Only the project owner can manage GitHub.");
 }
 
+type GithubBase = { repo: string; commit: string };
+async function githubBase(
+  db: SupabaseClient<Database>,
+  projectId: string,
+  userId: string,
+  repo: string,
+): Promise<GithubBase | null> {
+  const { data, error } = await db
+    .from("messages")
+    .select("parts")
+    .eq("project_id", projectId)
+    .eq("user_id", userId)
+    .eq("role", "file")
+    .eq("parts->github_base->>repo", repo)
+    .order("created_at", { ascending: false })
+    .order("id", { ascending: false })
+    .limit(1);
+  if (error) throw new Error("Could not verify your last GitHub sync.");
+  const parts = data?.[0]?.parts as { github_base?: GithubBase } | undefined;
+  return parts?.github_base ?? null;
+}
+async function saveGithubBase(
+  db: SupabaseClient<Database>,
+  projectId: string,
+  userId: string,
+  base: GithubBase,
+) {
+  const { error } = await db.from("messages").insert({
+    project_id: projectId,
+    user_id: userId,
+    role: "file",
+    content: null,
+    parts: { github_base: base },
+  });
+  if (error)
+    throw new Error(
+      "GitHub updated, but its local sync checkpoint could not be saved. Pull before the next push.",
+    );
+}
+function githubPreview(files: { path: string; content: string }[]) {
+  return files.find((f) => f.path === "index.html")?.content ?? null;
+}
+async function storeGithubSource(
+  db: SupabaseClient<Database>,
+  projectId: string,
+  userId: string,
+  snapshot: { repo: string; commit: string; files: { path: string; content: string }[] },
+) {
+  const fileSetId = crypto.randomUUID();
+  const rows = snapshot.files.map((f) => ({
+    project_id: projectId,
+    user_id: userId,
+    role: "file",
+    content: null,
+    parts: {
+      project_file: { file_set_id: fileSetId, path: f.path, content: f.content },
+      github_base: { repo: snapshot.repo, commit: snapshot.commit },
+    },
+  }));
+  // Insert one complete revision, retaining the preceding revisions for restore.
+  const { error } = await db.from("messages").insert(rows);
+  if (error)
+    throw new Error(
+      "Could not save the GitHub source revision. Existing project files were retained.",
+    );
+}
 async function tokenFor(userId: string) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   // Check legacy github_connections table first
@@ -38,11 +108,13 @@ async function tokenFor(userId: string) {
     } as { access_token: string; username: string | null; avatar_url: string | null };
   }
   // Fall back to the new one-click connector storage (user_connector_keys)
-  const { data: keys } = await supabaseAdmin
+  const { data: keys } = (await supabaseAdmin
     .from("user_connector_keys")
     .select("github_token, github_username")
     .eq("user_id", userId)
-    .maybeSingle() as { data: { github_token: string | null; github_username: string | null } | null };
+    .maybeSingle()) as {
+    data: { github_token: string | null; github_username: string | null } | null;
+  };
   if (keys?.github_token) {
     // Decrypt connector key (handles legacy plaintext transparently)
     const { decryptConnectorKey } = await import("./connector-crypto.server");
@@ -132,7 +204,7 @@ export const listGithubRepos = createServerFn({ method: "GET" })
     return repos.map((r) => ({ fullName: r.full_name, private: r.private, url: r.html_url }));
   });
 
-/** Link an existing repo (pull) — the project is then automatically connected. */
+/** Bind an existing repository without overwriting the local project or pushing. */
 export const linkGithubRepo = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { projectId: string; repo: string; autoSync?: boolean }) =>
@@ -148,22 +220,15 @@ export const linkGithubRepo = createServerFn({ method: "POST" })
     const row = await tokenFor(context.userId);
     if (!row) throw new Error("Connect GitHub first");
     await assertProjectOwner(context.supabase, data.projectId, context.userId);
-    const { getRepo, readFile } = await import("@/lib/github.server");
+    const { getRepo } = await import("@/lib/github.server");
     const repo = await getRepo(row.access_token, data.repo);
-    const html = await readFile(row.access_token, data.repo, "index.html");
-
-    const update = {
-      github_repo: repo.full_name,
-      github_sync: data.autoSync ?? true,
-      ...(html ? { preview_html: html } : {}),
-    };
-
     const { error } = await context.supabase
       .from("projects")
-      .update(update)
-      .eq("user_id", context.userId).eq("id", data.projectId);
-    if (error) throw new Error(error.message);
-    return { repo: repo.full_name, url: repo.html_url, pulledHtml: html };
+      .update({ github_repo: repo.full_name, github_sync: false })
+      .eq("user_id", context.userId)
+      .eq("id", data.projectId);
+    if (error) throw new Error("Could not link the repository.");
+    return { repo: repo.full_name, url: repo.html_url, pulledHtml: null };
   });
 
 export const setGithubSync = createServerFn({ method: "POST" })
@@ -173,15 +238,18 @@ export const setGithubSync = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     await assertProjectOwner(context.supabase, data.projectId, context.userId);
+    if (data.autoSync)
+      throw new Error("GitHub sync is manual. Review your changes and choose Push.");
     const { error } = await context.supabase
       .from("projects")
-      .update({ github_sync: data.autoSync })
-      .eq("user_id", context.userId).eq("id", data.projectId);
-    if (error) throw new Error(error.message);
-    return { autoSync: data.autoSync };
+      .update({ github_sync: false })
+      .eq("user_id", context.userId)
+      .eq("id", data.projectId);
+    if (error) throw new Error("Could not save sync preferences.");
+    return { autoSync: false };
   });
 
-/** Create the repo if needed, then push the project's files. */
+/** Publish one explicit, atomic non-force commit to the owner's linked repository. */
 export const pushProjectToGithub = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator(
@@ -190,6 +258,7 @@ export const pushProjectToGithub = createServerFn({ method: "POST" })
       repo?: string;
       private?: boolean;
       files?: { path: string; content: string }[];
+      confirmed?: boolean;
     }) =>
       z
         .object({
@@ -200,89 +269,129 @@ export const pushProjectToGithub = createServerFn({ method: "POST" })
             .optional(),
           private: z.boolean().optional(),
           files: z
-            .array(z.object({ path: z.string().min(1).max(200), content: z.string() }))
-            .max(60)
+            .array(z.object({ path: z.string().min(1).max(500), content: z.string() }))
+            .max(250)
             .optional(),
+          confirmed: z.boolean().optional(),
         })
         .parse(d),
   )
   .handler(async ({ data, context }) => {
+    if (data.confirmed !== true)
+      throw new Error("Review and confirm an explicit GitHub push first.");
     const row = await tokenFor(context.userId);
     if (!row) throw new Error("Connect GitHub first");
     await assertProjectOwner(context.supabase, data.projectId, context.userId);
-
-    const { data: project, error: pErr } = await context.supabase
+    const { data: project, error } = await context.supabase
       .from("projects")
-      .select("id, name, github_repo, preview_html, published_html")
-      .eq("user_id", context.userId).eq("id", data.projectId)
+      .select("id, name, github_repo, preview_html")
+      .eq("user_id", context.userId)
+      .eq("id", data.projectId)
       .maybeSingle();
-    if (pErr) throw new Error(pErr.message);
-    if (!project) throw new Error("Project not found");
-
-    const { createRepo, putFile } = await import("@/lib/github.server");
-
-    const requested = data.repo?.trim();
-    let full = linkedDestination(project.github_repo, requested);
-    if (!full) {
+    if (error || !project) throw new Error("Project not found");
+    const { projectSource } = await import("./project-source.server");
+    const { createRepo, githubHead, pushGithubSnapshot, validateGithubFiles } =
+      await import("./github.server");
+    const stored = await projectSource(context.supabase, data.projectId);
+    const files = validateGithubFiles(
+      stored.length
+        ? stored
+        : project.preview_html
+          ? [{ path: "index.html", content: project.preview_html }]
+          : [],
+    );
+    let full = linkedDestination(project.github_repo, data.repo);
+    let expected: string;
+    if (full) {
+      const base = await githubBase(context.supabase, data.projectId, context.userId, full);
+      if (!base)
+        throw new Error(
+          "No verified GitHub base. Pull and review the repository first, or open a pull request.",
+        );
+      expected = base.commit;
+    } else {
       const name =
-        (requested || project.name || "warp-site")
+        (data.repo || project.name || "blackwhole-site")
           .toLowerCase()
           .replace(/[^a-z0-9]+/g, "-")
           .replace(/^-+|-+$/g, "")
-          .slice(0, 60) || "warp-site";
-      full = (await createRepo(row.access_token, name, data.private ?? false)).full_name;
+          .slice(0, 60) || "blackwhole-site";
+      full = (await createRepo(row.access_token, name, data.private ?? true)).full_name;
+      expected = (await githubHead(row.access_token, full)).commit;
+      const bind = await context.supabase
+        .from("projects")
+        .update({ github_repo: full, github_sync: false })
+        .eq("id", data.projectId)
+        .eq("user_id", context.userId);
+      if (bind.error)
+        throw new Error(
+          "Private repository created, but the local binding failed. Link it before syncing.",
+        );
+      await saveGithubBase(context.supabase, data.projectId, context.userId, {
+        repo: full,
+        commit: expected,
+      });
     }
-
-    const html = (project.published_html || project.preview_html || "") as string;
-    const files = data.files?.length
-      ? data.files
-      : html
-        ? [{ path: "index.html", content: html }]
-        : [];
-    if (!files.length) throw new Error("Nothing to push yet — build your site first");
-
-    const stamp = new Date().toISOString();
-    for (const f of files) {
-      const path = f.path.replace(/^\/+/, "");
-      await putFile(row.access_token, full, path, f.content, `Black Whole sync ${stamp}`);
-    }
-    await putFile(
-      row.access_token,
-      full,
-      "README.md",
-      `# ${project.name}\n\nBuilt with [Black Whole](https://blackwhole.online). Last sync: ${stamp}\n`,
-      `Black Whole sync ${stamp}`,
-    );
-
-    await context.supabase
+    const result = await pushGithubSnapshot(row.access_token, full, expected, files);
+    await saveGithubBase(context.supabase, data.projectId, context.userId, {
+      repo: result.repo,
+      commit: result.commit,
+    });
+    const { error: syncError } = await context.supabase
       .from("projects")
-      .update({ github_repo: full, github_last_push_at: stamp })
-      .eq("user_id", context.userId).eq("id", data.projectId);
-
-    return { repo: full, url: `https://github.com/${full}`, pushed: files.length + 1 };
+      .update({
+        github_repo: result.repo,
+        github_sync: false,
+        github_last_push_at: new Date().toISOString(),
+      })
+      .eq("user_id", context.userId)
+      .eq("id", data.projectId);
+    if (syncError)
+      throw new Error("GitHub committed your source, but local sync status needs refreshing.");
+    return {
+      repo: result.repo,
+      url: `https://github.com/${result.repo}`,
+      pushed: files.length,
+      commit: result.commit,
+    };
   });
 
+/** Pull a complete supported snapshot; keep the previous file revision intact. */
 export const pullProjectFromGithub = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { projectId: string }) =>
-    z.object({ projectId: z.string().uuid() }).parse(d),
+  .inputValidator((d: { projectId: string; confirmed?: boolean }) =>
+    z.object({ projectId: z.string().uuid(), confirmed: z.boolean().optional() }).parse(d),
   )
   .handler(async ({ data, context }) => {
+    if (data.confirmed !== true)
+      throw new Error("Confirm replacing the active project source before pulling.");
     const row = await tokenFor(context.userId);
     if (!row) throw new Error("Connect GitHub first");
     await assertProjectOwner(context.supabase, data.projectId, context.userId);
-    const { data: project } = await context.supabase
+    const { data: project, error } = await context.supabase
       .from("projects")
       .select("github_repo")
-      .eq("user_id", context.userId).eq("id", data.projectId)
+      .eq("user_id", context.userId)
+      .eq("id", data.projectId)
       .maybeSingle();
-    const repo = project?.github_repo as string | undefined;
-    if (!repo) throw new Error("This project isn't linked to a repository yet");
-    const { readFile } = await import("@/lib/github.server");
-    const html = await readFile(row.access_token, repo, "index.html");
-    if (!html) throw new Error("No index.html found in the repository");
-    await context.supabase.from("projects").update({ preview_html: html }).eq("user_id", context.userId).eq("id", data.projectId);
-    return { repo, html };
+    if (error || !project?.github_repo)
+      throw new Error("This project isn't linked to a repository yet");
+    const { downloadRepoSnapshot } = await import("./github.server");
+    const snapshot = await downloadRepoSnapshot(row.access_token, project.github_repo);
+    await storeGithubSource(context.supabase, data.projectId, context.userId, snapshot);
+    const html = githubPreview(snapshot.files);
+    const { error: saveError } = await context.supabase
+      .from("projects")
+      .update({ preview_html: html, status: html ? "built" : "draft", github_sync: false })
+      .eq("user_id", context.userId)
+      .eq("id", data.projectId);
+    if (saveError) throw new Error("Source revision saved, but preview status needs refreshing.");
+    return {
+      repo: snapshot.repo,
+      html: html ?? "",
+      files: snapshot.files.length,
+      skipped: snapshot.skipped,
+    };
   });
 
 /**
@@ -303,52 +412,43 @@ export const importGithubRepo = createServerFn({ method: "POST" })
     const { resolveIdentity } = await import("@/lib/identity.server");
     const identity = await resolveIdentity(context.userId).catch(() => null);
     if ((identity?.plan ?? "free") === "free") {
-      const { count } = await context.supabase
+      const { count, error: countError } = await context.supabase
         .from("projects")
         .select("id", { count: "exact", head: true })
         .eq("user_id", context.userId);
+      if (countError) throw new Error("Could not verify project capacity. Retry before importing.");
       if ((count ?? 0) >= FREE_PROJECT_LIMIT) {
-        throw new Error(
-          "The Free plan includes up to 3 websites. Upgrade to Pro to create more.",
-        );
+        throw new Error("The Free plan includes up to 3 websites. Upgrade to Pro to create more.");
       }
     }
 
-    const { downloadRepo } = await import("@/lib/github.server");
-    const files = await downloadRepo(row.access_token, data.repo);
-    if (!files.length) throw new Error("No importable files found in that repository");
-
-    const indexFile =
-      files.find((f) => f.path.toLowerCase() === "index.html") ??
-      files.find((f) => /\.html?$/i.test(f.path));
+    const { downloadRepoSnapshot } = await import("@/lib/github.server");
+    const snapshot = await downloadRepoSnapshot(row.access_token, data.repo);
+    const html = githubPreview(snapshot.files);
 
     const { data: project, error } = await context.supabase
       .from("projects")
       .insert({
         user_id: context.userId,
-        name: data.repo.split("/")[1].slice(0, 120),
-        prompt: `Imported from GitHub repository ${data.repo}`,
-        status: indexFile ? "built" : "draft",
-        preview_html: indexFile?.content ?? null,
-        github_repo: data.repo,
-        github_sync: true,
+        name: snapshot.repo.split("/")[1].slice(0, 60),
+        prompt: `Existing source imported from GitHub repository ${snapshot.repo}. Read the stored project files and preserve the structure and stack; edit the existing source rather than starting over.`,
+        status: html ? "built" : "draft",
+        preview_html: html,
+        github_repo: snapshot.repo,
+        github_sync: false,
       })
       .select("id, name")
       .single();
     if (error) throw new Error(error.message);
 
-    const fileSetId = crypto.randomUUID();
-    const rows = files.map((f) => ({
-      project_id: project.id,
-      user_id: context.userId,
-      role: "file",
-      content: null,
-      parts: { project_file: { file_set_id: fileSetId, path: f.path, content: f.content } },
-    }));
-    const { error: fErr } = await context.supabase.from("messages").insert(rows);
-    if (fErr) throw new Error(fErr.message);
-
-    return { projectId: project.id as string, name: project.name as string, files: files.length };
+    await storeGithubSource(context.supabase, project.id, context.userId, snapshot);
+    return {
+      projectId: project.id as string,
+      name: project.name as string,
+      files: snapshot.files.length,
+      skipped: snapshot.skipped,
+      branch: snapshot.branch,
+    };
   });
 
 // ---------------------------------------------------------------------------
@@ -418,7 +518,9 @@ export const completeGithubOAuth = createServerFn({ method: "POST" })
       .eq("state", data.state)
       .maybeSingle();
     if (!stateRow) {
-      throw new Error("This GitHub connect request is no longer valid. Please try connecting again.");
+      throw new Error(
+        "This GitHub connect request is no longer valid. Please try connecting again.",
+      );
     }
     await supabaseAdmin.from("github_oauth_states").delete().eq("user_id", context.userId);
 
@@ -447,17 +549,15 @@ export const completeGithubOAuth = createServerFn({ method: "POST" })
     const { githubUser } = await import("@/lib/github.server");
     const user = await githubUser(token);
     const { encryptConnectorKey } = await import("./connector-crypto.server");
-    const { error } = await supabaseAdmin
-      .from("github_connections")
-      .upsert(
-        {
-          user_id: context.userId,
-          access_token: encryptConnectorKey(token),
-          username: user.login,
-          avatar_url: user.avatar_url,
-        },
-        { onConflict: "user_id" },
-      );
+    const { error } = await supabaseAdmin.from("github_connections").upsert(
+      {
+        user_id: context.userId,
+        access_token: encryptConnectorKey(token),
+        username: user.login,
+        avatar_url: user.avatar_url,
+      },
+      { onConflict: "user_id" },
+    );
     if (error) throw new Error(error.message);
     return { connected: true, username: user.login, avatarUrl: user.avatar_url };
   });
@@ -478,6 +578,7 @@ export const openProjectPullRequest = createServerFn({ method: "POST" })
       projectId: string;
       repo?: string;
       private?: boolean;
+      confirmed?: boolean;
       files?: { path: string; content: string }[];
     }) =>
       z
@@ -488,14 +589,16 @@ export const openProjectPullRequest = createServerFn({ method: "POST" })
             .regex(/^[\w.-]+(\/[\w.-]+)?$/)
             .optional(),
           private: z.boolean().optional(),
+          confirmed: z.boolean().optional(),
           files: z
             .array(z.object({ path: z.string().min(1).max(200), content: z.string() }))
-            .max(60)
+            .max(250)
             .optional(),
         })
         .parse(d),
   )
   .handler(async ({ data, context }) => {
+    if (data.confirmed !== true) throw new Error("Confirm opening a pull request first.");
     const row = await tokenFor(context.userId);
     if (!row) throw new Error("Connect GitHub first");
     await assertProjectOwner(context.supabase, data.projectId, context.userId);
@@ -503,88 +606,68 @@ export const openProjectPullRequest = createServerFn({ method: "POST" })
     const { data: project, error: pErr } = await context.supabase
       .from("projects")
       .select("id, name, github_repo, preview_html, published_html")
-      .eq("user_id", context.userId).eq("id", data.projectId)
+      .eq("user_id", context.userId)
+      .eq("id", data.projectId)
       .maybeSingle();
     if (pErr) throw new Error(pErr.message);
     if (!project) throw new Error("Project not found");
 
-    const { createRepo, createBranch, putFileOnBranch, createPullRequest, listPullRequests } =
-      await import("@/lib/github.server");
-
-    const requested = data.repo?.trim();
-    let full = linkedDestination(project.github_repo, requested);
+    const {
+      createRepo,
+      createBranch,
+      createPullRequest,
+      validateGithubFiles,
+      githubHead,
+      pushGithubSnapshot,
+    } = await import("@/lib/github.server");
+    const { projectSource } = await import("./project-source.server");
+    const stored = await projectSource(context.supabase, data.projectId);
+    const files = validateGithubFiles(
+      stored.length
+        ? stored
+        : project.preview_html
+          ? [{ path: "index.html", content: project.preview_html }]
+          : [],
+    );
+    let full = linkedDestination(project.github_repo, data.repo);
     if (!full) {
       const name =
-        (requested || project.name || "warp-site")
+        (data.repo || project.name || "blackwhole-site")
           .toLowerCase()
           .replace(/[^a-z0-9]+/g, "-")
           .replace(/^-+|-+$/g, "")
-          .slice(0, 60) || "warp-site";
-      full = (await createRepo(row.access_token, name, data.private ?? false)).full_name;
+          .slice(0, 60) || "blackwhole-site";
+      full = (await createRepo(row.access_token, name, data.private ?? true)).full_name;
+      const binding = await context.supabase
+        .from("projects")
+        .update({ github_repo: full, github_sync: false })
+        .eq("id", data.projectId)
+        .eq("user_id", context.userId);
+      if (binding.error)
+        throw new Error("Repository created but could not link it. Reconnect before syncing.");
     }
-
-    const html = (project.published_html || project.preview_html || "") as string;
-    const files = data.files?.length
-      ? data.files
-      : html
-        ? [{ path: "index.html", content: html }]
-        : [];
-    if (!files.length) throw new Error("Nothing to push yet — build your site first");
-
-    const stamp = new Date().toISOString();
-    await createBranch(row.access_token, full, SYNC_BRANCH);
-    for (const f of files) {
-      await putFileOnBranch(
-        row.access_token,
-        full,
-        SYNC_BRANCH,
-        f.path.replace(/^\/+/, ""),
-        f.content,
-        `Black Whole sync ${stamp}`,
-      );
-    }
-    await putFileOnBranch(
+    // Always start a uniquely named review branch, never overwrite an existing PR branch.
+    const syncBranch = `${SYNC_BRANCH}-${data.projectId}-${crypto.randomUUID().slice(0, 12)}`;
+    await createBranch(row.access_token, full, syncBranch);
+    const head = await githubHead(row.access_token, full, syncBranch);
+    const result = await pushGithubSnapshot(row.access_token, full, head.commit, files, syncBranch);
+    if (result.commit === head.commit)
+      throw new Error("There are no source changes to open a pull request for.");
+    const pr = await createPullRequest(
       row.access_token,
       full,
-      SYNC_BRANCH,
-      "README.md",
-      `# ${project.name}\n\nBuilt with [Black Whole](https://blackwhole.online). Last sync: ${stamp}\n`,
-      `Black Whole sync ${stamp}`,
+      syncBranch,
+      `Black Whole sync: ${project.name}`,
+      "Review this source revision before merging.",
     );
-
-    await context.supabase
-      .from("projects")
-      .update({ github_repo: full })
-      .eq("user_id", context.userId).eq("id", data.projectId);
-
-    let pr: { number: number; html_url: string };
-    let updated = false;
-    try {
-      const created = await createPullRequest(
-        row.access_token,
-        full,
-        SYNC_BRANCH,
-        `Black Whole sync: ${project.name}`,
-        `Latest Black Whole sync: ${stamp}`,
-      );
-      pr = { number: created.number, html_url: created.html_url };
-    } catch {
-      const open = await listPullRequests(row.access_token, full);
-      const existing = open.find((p) => p.head?.ref === SYNC_BRANCH);
-      if (!existing) throw new Error("Could not open the pull request");
-      pr = { number: existing.number, html_url: existing.html_url };
-      updated = true;
-    }
-
+    const updated = false;
     return { repo: full, prNumber: pr.number, prUrl: pr.html_url, updated };
   });
 
 /** List the open pull requests of the project's linked repository. */
 export const listProjectPullRequests = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { projectId: string }) =>
-    z.object({ projectId: z.string().uuid() }).parse(d),
-  )
+  .inputValidator((d: { projectId: string }) => z.object({ projectId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const row = await tokenFor(context.userId);
     if (!row) return [];
@@ -592,7 +675,8 @@ export const listProjectPullRequests = createServerFn({ method: "GET" })
     const { data: project } = await context.supabase
       .from("projects")
       .select("github_repo")
-      .eq("user_id", context.userId).eq("id", data.projectId)
+      .eq("user_id", context.userId)
+      .eq("id", data.projectId)
       .maybeSingle();
     const repo = project?.github_repo as string | undefined;
     if (!repo) return [];
@@ -626,20 +710,18 @@ export const mergeProjectPullRequest = createServerFn({ method: "POST" })
     const { data: project } = await context.supabase
       .from("projects")
       .select("github_repo")
-      .eq("user_id", context.userId).eq("id", data.projectId)
+      .eq("user_id", context.userId)
+      .eq("id", data.projectId)
       .maybeSingle();
     const repo = project?.github_repo as string | undefined;
     if (!repo) throw new Error("This project isn't linked to a repository yet");
 
-    const { mergePullRequest, deleteBranch } = await import("@/lib/github.server");
+    const { mergePullRequest } = await import("@/lib/github.server");
     const res = await mergePullRequest(
       row.access_token,
       repo,
       data.prNumber,
       `Black Whole: merge PR #${data.prNumber}`,
     );
-    if (res.merged && data.branch === SYNC_BRANCH) {
-      await deleteBranch(row.access_token, repo, data.branch);
-    }
     return { merged: res.merged, sha: res.sha };
   });

@@ -30,7 +30,7 @@ export function AccountGate({ children }: { children: React.ReactNode }) {
         if (/restricted for this account or network/i.test(msg)) {
           setMod({ status: "banned", reason: msg, suspended_until: null });
         } else {
-          setMod({ status: "active", reason: null, suspended_until: null });
+          setMod(null);
         }
       } finally {
         setLoading(false);
@@ -42,7 +42,8 @@ export function AccountGate({ children }: { children: React.ReactNode }) {
     })();
   }, [check, log]);
 
-  if (loading) return <>{children}</>;
+  if (loading) return <div role="status" className="grid min-h-screen place-items-center">Checking account access…</div>;
+  if (!mod) return <div role="alert" className="grid min-h-screen place-items-center"><div>Could not verify account access. <button type="button" onClick={() => window.location.reload()}>Try again</button></div></div>;
 
   if (mod && mod.status !== "active") {
     const banned = mod.status === "banned";

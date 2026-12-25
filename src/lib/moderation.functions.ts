@@ -52,26 +52,30 @@ export const logActivity = createServerFn({ method: "POST" })
 export const getMyModeration = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { data } = await context.supabase
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data, error } = await supabaseAdmin
       .from("account_moderation")
       .select("status, suspended_until, reason, auto_unsuspend")
       .eq("user_id", context.userId)
       .maybeSingle();
 
+    if (error) throw new Error("Could not verify access. Please retry.");
     if (!data) return { status: "active" as const, reason: null, suspended_until: null };
 
     // Auto-unsuspend when the window has elapsed.
     if (
       data.status === "suspended" &&
-      data.auto_unsuspend &&
       data.suspended_until &&
       new Date(data.suspended_until).getTime() < Date.now()
     ) {
-      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-      await supabaseAdmin
-        .from("account_moderation")
-        .update({ status: "active", suspended_until: null, reason: null })
-        .eq("user_id", context.userId);
+      if (data.auto_unsuspend) {
+        await supabaseAdmin
+          .from("account_moderation")
+          .update({ status: "active", suspended_until: null, reason: null })
+          .eq("user_id", context.userId)
+          .eq("status", "suspended")
+          .eq("suspended_until", data.suspended_until);
+      }
       return { status: "active" as const, reason: null, suspended_until: null };
     }
 

@@ -40,9 +40,7 @@ function withDeadline<T>(promise: Promise<T>, onTimeout: () => T | Promise<T>): 
   let timer: ReturnType<typeof setTimeout> | undefined;
   const deadline = new Promise<T>((resolve, reject) => {
     timer = setTimeout(() => {
-      Promise.resolve()
-        .then(onTimeout)
-        .then(resolve, reject);
+      Promise.resolve().then(onTimeout).then(resolve, reject);
     }, CONTROL_TIMEOUT_MS);
   });
   const wrapped = promise.then(
@@ -222,15 +220,12 @@ async function acquireE2BSandbox(opts: {
     );
     const warm = running[0];
     if (warm?.sandboxId) {
-      const sandbox = await withDeadline(
-        Sandbox.connect(warm.sandboxId, { apiKey: key }),
-        () => {
-          throw new SandboxUnavailableError(
-            `Connecting to the warm machine ${warm.sandboxId} timed out after ${CONTROL_TIMEOUT_MS / 1000}s — a fresh machine will be created instead.`,
-            "create-failed",
-          );
-        },
-      );
+      const sandbox = await withDeadline(Sandbox.connect(warm.sandboxId, { apiKey: key }), () => {
+        throw new SandboxUnavailableError(
+          `Connecting to the warm machine ${warm.sandboxId} timed out after ${CONTROL_TIMEOUT_MS / 1000}s — a fresh machine will be created instead.`,
+          "create-failed",
+        );
+      });
       await sandbox.setTimeout(SANDBOX_TTL_MS).catch(() => undefined);
       return { sandbox, sandboxId: warm.sandboxId, reused: true, synced: false };
     }
@@ -328,9 +323,24 @@ export async function syncWorkspace(
 ): Promise<{ written: number }> {
   await sandbox.files.makeDir(PROJECT_ROOT).catch(() => undefined);
   let written = 0;
+  const prepared = new Set<string>();
   for (const file of files) {
     const safe = safeRelativePath(file.path);
     if (!safe) continue;
+    const segments = safe.split("/").slice(0, -1);
+    let parent = PROJECT_ROOT;
+    // Some SDKs do not create missing parent directories implicitly.
+    // Create every ancestor in order, once per sync.
+    for (const segment of segments) {
+      parent += "/" + segment;
+      if (prepared.has(parent)) continue;
+      try {
+        await sandbox.files.makeDir(parent);
+      } catch (error) {
+        if (!sandbox.files.exists || !(await sandbox.files.exists(parent))) throw error;
+      }
+      prepared.add(parent);
+    }
     await sandbox.files.write(`${PROJECT_ROOT}/${safe}`, file.content);
     written += 1;
   }
@@ -596,9 +606,7 @@ export async function resetSandbox(opts: {
     await sandbox.kill().catch(() => false);
     return {
       killed: true,
-      detail: withDaytona(
-        `Machine ${running[0].sandboxId} was stopped and its disk discarded.`,
-      ),
+      detail: withDaytona(`Machine ${running[0].sandboxId} was stopped and its disk discarded.`),
     };
   } catch (err) {
     if (err instanceof SandboxUnavailableError) throw err;

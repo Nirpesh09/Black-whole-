@@ -67,6 +67,12 @@ export const Route = createFileRoute("/api/preview/$projectId")({
           return new Response("Preview unavailable", { status: 404 });
         }
 
+        const { checkBan } = await import("@/lib/ban-enforcement.server");
+        const { clientIp } = await import("@/lib/auth-guard.server");
+        const access = await checkBan({ userId, ip: clientIp(request.headers) });
+        if (access.unavailable) return new Response("Could not verify access. Please retry.", { status: 503, headers: { "cache-control": "no-store" } });
+        if (access.banned) return new Response("Access restricted.", { status: 403, headers: { "cache-control": "no-store" } });
+
         // Every preview response is framed only by the workspace and is
         // never cached: the draft changes on every edit. The headers live
         // in preview-links.ts so they are unit-tested; the

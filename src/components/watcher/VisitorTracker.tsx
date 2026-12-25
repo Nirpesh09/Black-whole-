@@ -4,7 +4,7 @@
 //    analytics cookies (same hasAnalyticsConsent() gate as PostHog).
 // 3. Exposes window.__watcherTrackAction(action, meta) for key user actions.
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   trackVisitor,
   trackPageView,
@@ -101,7 +101,10 @@ function onRouteChange() {
 }
 
 // Monkey-patch history so SPA navigations are caught.
+let historyPatched = false;
 function patchHistory() {
+  if (historyPatched) return;
+  historyPatched = true;
   const origPush = history.pushState.bind(history);
   const origReplace = history.replaceState.bind(history);
   history.pushState = (...args: Parameters<typeof history.pushState>) => {
@@ -124,8 +127,8 @@ declare global {
   }
 }
 
-export function VisitorTracker() {
-  const [ban, setBan] = useState<{ reason: string; expiresAt: string | null } | null>(null);
+export function VisitorTracker({ children }: { children: ReactNode }) {
+  const [ban, setBan] = useState<{ reason: string; expiresAt: string | null; networkOnly: boolean } | null>(null);
   const installed = useRef(false);
 
   useEffect(() => {
@@ -135,16 +138,28 @@ export function VisitorTracker() {
     // 1. Ban check — runs for every visitor, with or without analytics
     // consent. It sends no identity data: the server derives the IP hash
     // from the request and resolves the account from the session itself.
-    checkBanStatus()
-      .then((r: unknown) => {
-        const res = r as { banned?: boolean; reason?: string | null; expiresAt?: string | null };
-        if (res?.banned)
-          setBan({
-            reason: res.reason || "Restricted by Watcher",
-            expiresAt: res.expiresAt || null,
-          });
-      })
-      .catch(() => {});
+    let live = true;
+    let checking = false;
+    const checkAccess = async () => {
+      if (checking || !live || document.visibilityState === "hidden") return;
+      checking = true;
+      try {
+        const res = await checkBanStatus();
+        if (!live) return;
+        // A signed-out/expired token response must not clear a known ban.
+        if (res.banned) setBan({ reason: "Your account or network is restricted.", expiresAt: res.expiresAt, networkOnly: !res.userId });
+        else setBan((previous) => !previous || res.userId || previous.networkOnly ? null : previous);
+      } catch {
+        // Retain last known restriction; protected route also verifies access.
+      } finally {
+        checking = false;
+      }
+    };
+    void checkAccess();
+    const banPoll = window.setInterval(checkAccess, 15000);
+    window.addEventListener("focus", checkAccess);
+    window.addEventListener("pageshow", checkAccess);
+    document.addEventListener("visibilitychange", checkAccess);
 
     // 2. Analytics tracking — only after the visitor accepts analytics
     // cookies (same gate as PostHog). Consent granted later in the
@@ -248,6 +263,12 @@ export function VisitorTracker() {
     window.addEventListener("error", onError);
     window.addEventListener("unhandledrejection", onRejection);
     return () => {
+      live = false;
+      installed.current = false;
+      window.clearInterval(banPoll);
+      window.removeEventListener("focus", checkAccess);
+      window.removeEventListener("pageshow", checkAccess);
+      document.removeEventListener("visibilitychange", checkAccess);
       clearInterval(poll);
       window.removeEventListener("popstate", onRouteChange);
       window.removeEventListener("warp:consent", onConsent);
@@ -257,5 +278,5 @@ export function VisitorTracker() {
   }, []);
 
   if (ban) return <BannedScreen reason={ban.reason} expiresAt={ban.expiresAt} />;
-  return null;
+  return <>{children}</>;
 }

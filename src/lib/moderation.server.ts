@@ -119,40 +119,15 @@ export async function moderationFor(
  * Returns a Response to send back, or null to continue.
  */
 export async function enforceModeration(
-  supabase: SupabaseClient,
+  _supabase: SupabaseClient,
   userId: string,
+  ip?: string | null,
 ): Promise<Response | null> {
-  const row = await moderationFor(supabase, userId);
-  if (!row) return null;
-
-  if (row.status === "banned") {
-    return Response.json(
-      {
-        ok: false,
-        error: {
-          code: "banned",
-          message: `You are banned by the agent.${row.reason ? ` Reason: ${row.reason}` : ""}`,
-        },
-      },
-      { status: 403 },
-    );
-  }
-  if (row.status === "suspended") {
-    const still = !row.suspended_until || new Date(row.suspended_until).getTime() > Date.now();
-    if (still) {
-      return Response.json(
-        {
-          ok: false,
-          error: {
-            code: "suspended",
-            message: `Your account is suspended${row.reason ? `: ${row.reason}` : ""}.`,
-          },
-        },
-        { status: 403 },
-      );
-    }
-  }
-  return null;
+  const { checkBan, BAN_MESSAGE } = await import("./ban-enforcement.server");
+  const verdict = await checkBan({ userId, ip });
+  if (verdict.unavailable) return Response.json({ ok: false, error: { code: "access_unavailable", message: "Could not verify access. Please retry." } }, { status: 503 });
+  if (!verdict.banned) return null;
+  return Response.json({ ok: false, error: { code: "banned", message: BAN_MESSAGE } }, { status: 403 });
 }
 
 /** Permanent ban. Idempotent: an already-banned account keeps its first reason. */
@@ -274,20 +249,13 @@ export async function screenMessage(opts: {
  * True when the account is banned or still suspended. Read with the service
  * role so the caller cannot hide its own moderation row; fails closed.
  */
-export async function isAccountBlocked(userId: string): Promise<boolean> {
-  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { data, error } = await supabaseAdmin
-    .from("account_moderation")
-    .select("status, suspended_until")
-    .eq("user_id", userId)
-    .maybeSingle();
-  if (error) return true;
-  if (!data) return false;
-  if (data.status === "banned") return true;
-  if (data.status === "suspended") {
-    return !data.suspended_until || new Date(data.suspended_until).getTime() > Date.now();
+export async function isAccountBlocked(userId: string, ip?: string | null): Promise<boolean> {
+  try {
+    const { checkBan } = await import("./ban-enforcement.server");
+    return (await checkBan({ userId, ip })).banned;
+  } catch {
+    return true;
   }
-  return false;
 }
 
 /** Throws for a banned or suspended account; use in server functions before AI work. */

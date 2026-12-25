@@ -1003,29 +1003,74 @@ body:has(.ink-shell) > [data-composer-actions] > div {
   background: none;
   animation: ink-arrive 200ms ease-out both;
 }
-.ink-current .ink-sweep::before { content: none; }
+.ink-current .ink-sweep::before {
+  content: none;
+}
 @supports (background-clip: text) {
   @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
     .ink-current .ink-pulse.ink-sweep {
       color: transparent;
-      background-image: linear-gradient(90deg,#969696 39%,#aaa 44%,#e4e4e4 50%,#aaa 56%,#969696 61%);
+      background-image: linear-gradient(
+        90deg,
+        #969696 39%,
+        #aaa 44%,
+        #e4e4e4 50%,
+        #aaa 56%,
+        #969696 61%
+      );
       background-size: 300% 100%;
       background-clip: text;
-      animation: ink-arrive 200ms ease-out both, ink-reflection 3s linear infinite;
+      animation:
+        ink-arrive 200ms ease-out both,
+        ink-reflection 3s linear infinite;
     }
   }
 }
 @keyframes ink-reflection {
-  0% { background-position: 91.6667% 0; }
-  30%,100% { background-position: 16.6667% 0; }
+  0% {
+    background-position: 91.6667% 0;
+  }
+  30%,
+  100% {
+    background-position: 16.6667% 0;
+  }
 }
-@keyframes ink-arrive { from {opacity:0} to {opacity:1} }
-@keyframes ink-reveal { from {opacity:0} to {opacity:1} }
-.ink-live { display: grid; grid-template-columns: minmax(0,1fr); gap: 10px; }
-.ink-live .ink-clock { font-size: 11px; white-space: nowrap; }
-.ink-live .ink-current strong { min-width: 0; }
-.ink-public { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; }
-.ink-word { animation: ink-reveal 150ms ease-out backwards; }
+@keyframes ink-arrive {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes ink-reveal {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.ink-live {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.ink-live .ink-clock {
+  font-size: 11px;
+  white-space: nowrap;
+}
+.ink-live .ink-current strong {
+  min-width: 0;
+}
+.ink-public {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 0;
+}
+.ink-word {
+  animation: ink-reveal 150ms ease-out backwards;
+}
 .ink-group > button {
   display: flex;
   gap: 9px;
@@ -1035,31 +1080,123 @@ body:has(.ink-shell) > [data-composer-actions] > div {
   color: inherit;
   max-width: 100%;
 }
-.ink-group > button:hover { color: var(--foreground); }
-.ink-group > button > span { animation: ink-arrive 160ms ease-out; }
-.ink-group > button svg { flex-shrink: 0; transition: transform 200ms ease-out; }
-.ink-group > button[aria-expanded=true] svg:last-child { transform: rotate(90deg); }
+.ink-group > button:hover {
+  color: var(--foreground);
+}
+.ink-group > button > span {
+  animation: ink-arrive 160ms ease-out;
+}
+.ink-group > button svg {
+  flex-shrink: 0;
+  transition: transform 200ms ease-out;
+}
+.ink-group > button[aria-expanded="true"] svg:last-child {
+  transform: rotate(90deg);
+}
 .ink-fold {
   display: grid;
   grid-template-rows: 0fr;
   opacity: 0;
-  transition: grid-template-rows 220ms ease-in-out, opacity 120ms ease-in;
+  transition:
+    grid-template-rows 220ms ease-in-out,
+    opacity 120ms ease-in;
 }
-.ink-fold > div { min-height:0; overflow:hidden; }
-.ink-group > button[aria-expanded=true] + .ink-fold {
+.ink-fold > div {
+  min-height: 0;
+  overflow: hidden;
+}
+.ink-group > button[aria-expanded="true"] + .ink-fold {
   grid-template-rows: 1fr;
   opacity: 1;
-  transition: grid-template-rows 280ms ease-out, opacity 180ms 40ms ease-out;
+  transition:
+    grid-template-rows 280ms ease-out,
+    opacity 180ms 40ms ease-out;
 }
-.ink-fold:not([inert]) .ink-step { animation: ink-arrive 180ms ease-out backwards; }
-.ink-fold:not([inert]) .ink-step:nth-child(2) { animation-delay: 35ms; }
-.ink-fold:not([inert]) .ink-step:nth-child(3) { animation-delay: 70ms; }
-.ink-fold:not([inert]) .ink-step:nth-child(n+4) { animation-delay: 105ms; }
+.ink-fold:not([inert]) .ink-step {
+  animation: ink-arrive 180ms ease-out backwards;
+}
+.ink-fold:not([inert]) .ink-step:nth-child(2) {
+  animation-delay: 35ms;
+}
+.ink-fold:not([inert]) .ink-step:nth-child(3) {
+  animation-delay: 70ms;
+}
+.ink-fold:not([inert]) .ink-step:nth-child(n + 4) {
+  animation-delay: 105ms;
+}
 @media (prefers-reduced-motion: reduce) {
-  .ink-live *, .ink-current .ink-pulse.ink-sweep { animation:none !important; transition:none !important; }
+  .ink-live *,
+  .ink-current .ink-pulse.ink-sweep {
+    animation: none !important;
+    transition: none !important;
+  }
 }
-.ink-live .ink-clock[data-quiet-server="false"] { display: none; }
-.ink-live .ink-clock[data-quiet-server="true"] { white-space: normal; }
+.ink-live .ink-clock[data-quiet-server="false"] {
+  display: none;
+}
+.ink-live .ink-clock[data-quiet-server="true"] {
+  white-space: normal;
+}
 .ink-thread[data-quiet="true"] .ink-live *,
-.ink-thread[data-quiet="true"] .ink-sweep { animation:none !important; transition:none !important; }
-.ink-thread[data-quiet="true"] .ink-current .ink-sweep { color:#969696; background:none; }
+.ink-thread[data-quiet="true"] .ink-sweep {
+  animation: none !important;
+  transition: none !important;
+}
+.ink-thread[data-quiet="true"] .ink-current .ink-sweep {
+  color: #969696;
+  background: none;
+}
+
+/* Real preview routes and the persisted source hierarchy. */
+.ink-page-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  color: var(--muted-foreground);
+  border-bottom: 1px solid var(--border);
+  min-width: 0;
+  font-size: 12px;
+}
+.ink-page-bar > span {
+  flex: none;
+  display: flex;
+  gap: 5px;
+  align-items: center;
+}
+.ink-page-bar small {
+  color: var(--foreground);
+}
+.ink-page-bar select {
+  flex: 1;
+  min-width: 0;
+  border-radius: 7px;
+  padding: 7px 9px;
+  color: var(--foreground);
+  background: var(--background);
+  border: 1px solid var(--border);
+}
+.ink-file-tree details > .ink-file-tree {
+  padding-left: 9px;
+}
+.ink-file-tree summary {
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  gap: 7px;
+  padding: 6px;
+  font-size: 12px;
+}
+.ink-file-tree summary > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ink-file-tree summary svg {
+  flex: none;
+}
+.ink-file-tree summary:focus-visible,
+.ink-page-bar select:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}

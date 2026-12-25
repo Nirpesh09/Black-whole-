@@ -9,23 +9,17 @@ import { WarpLogo } from "@/components/WarpLogo";
 import { supabase } from "@/integrations/supabase/client";
 import { redirectToAppSubdomain, safeAppPath } from "@/lib/app-subdomain";
 import { completeGithubOAuth } from "@/lib/github.functions";
-import {
-  completeGithubLogin,
-  isGithubLoginState,
-} from "@/lib/github-login.functions";
+import { completeGithubLogin, isGithubLoginState } from "@/lib/github-login.functions";
 
 export const Route = createFileRoute("/auth_/github")({
   head: () => ({
-    meta: [
-      { title: "Connecting GitHub — Black Whole", name: "robots", content: "noindex" },
-    ],
+    meta: [{ title: "Connecting GitHub — Black Whole", name: "robots", content: "noindex" }],
   }),
   validateSearch: (s: Record<string, string>) => ({
     code: typeof s.code === "string" ? s.code : "",
     state: typeof s.state === "string" ? s.state : "",
     error: typeof s.error === "string" ? s.error : "",
-    error_description:
-      typeof s.error_description === "string" ? s.error_description : "",
+    error_description: typeof s.error_description === "string" ? s.error_description : "",
   }),
   component: GithubCallbackPage,
 });
@@ -95,7 +89,22 @@ function GithubCallbackPage() {
         setStatus("done");
         setMessage(`Connected as ${res.username}`);
         toast.success(`GitHub connected as ${res.username}`);
-        window.setTimeout(() => navigate({ to: "/dashboard", replace: true }), 1200);
+        let returnToImport = false;
+        try {
+          returnToImport = sessionStorage.getItem("bw-github-return-import") === "1";
+          sessionStorage.removeItem("bw-github-return-import");
+        } catch {
+          /* storage unavailable; dashboard remains the fallback */
+        }
+        window.setTimeout(
+          () =>
+            navigate({
+              to: "/dashboard",
+              search: returnToImport ? { github: "import" } : {},
+              replace: true,
+            }),
+          1200,
+        );
       })
       .catch((e) => {
         setStatus("failed");

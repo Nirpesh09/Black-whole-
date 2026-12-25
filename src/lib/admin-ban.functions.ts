@@ -83,13 +83,14 @@ export const adminBanIp = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase, context.userId);
-    const { banIpEverywhere, normalizeIp } = await import("./ban-enforcement.server");
+    const { banIpEverywhere, normalizeIp, subnetKey } = await import("./ban-enforcement.server");
     const ip = normalizeIp(data.ip);
     if (!ip) throw new Error(`Not a valid IP address: ${data.ip}`);
     // Lockout guard: an admin cannot IP-ban the network they are on.
     const { getRequest } = await import("@tanstack/react-start/server");
-    const { getClientIp } = await import("./watcher.server");
-    if (normalizeIp(getClientIp(getRequest())) === ip) {
+    const { clientIp } = await import("./auth-guard.server");
+    const current = normalizeIp(clientIp(getRequest().headers));
+    if (current && (current === ip || (data.subnet && subnetKey(current) === subnetKey(ip)))) {
       throw new Error("That is your own IP address — banning it would lock you out.");
     }
     const r = await banIpEverywhere({

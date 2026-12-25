@@ -1,10 +1,7 @@
 import { createFileRoute, Navigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
-import { useServerFn } from "@tanstack/react-start";
 import { getProject } from "@/lib/projects.functions";
-import { pushProjectToGithub } from "@/lib/github.functions";
 import { getGameByProjectId } from "@/lib/games.functions";
 import { diagValidatedValue } from "@/lib/diag-flag";
 import { GameWorkspace } from "@/components/workspace/GameWorkspace";
@@ -63,7 +60,6 @@ function ProjectStudio({ projectId }: { projectId: string }) {
     queryFn: () => getGameByProjectId({ data: { projectId } }),
   });
 
-  const pushFn = useServerFn(pushProjectToGithub);
   const [html, setHtml] = useState<string>("");
 
   // Hydrate the preview from what's already stored for the project.
@@ -85,17 +81,8 @@ function ProjectStudio({ projectId }: { projectId: string }) {
       qc.invalidateQueries({ queryKey: ["project", projectId] });
       qc.invalidateQueries({ queryKey: ["games"] });
       qc.invalidateQueries({ queryKey: ["game-project", projectId] });
-
-      // Keep the linked repository up to date when auto-sync is on.
-      const autoSync = !!projectQ.data?.github_sync && !!projectQ.data?.github_repo;
-      if (autoSync) {
-        const files = site.files.length ? site.files : [{ path: "index.html", content: site.html }];
-        pushFn({ data: { projectId, files } })
-          .then((r) => toast.success(`Synced to ${r.repo}`))
-          .catch(() => toast.error("GitHub auto-sync failed"));
-      }
     },
-    [qc, projectId, projectQ.data?.github_sync, projectQ.data?.github_repo, pushFn],
+    [qc, projectId],
   );
 
   const onVerifiedEdit = useCallback(() => {

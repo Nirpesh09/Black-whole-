@@ -50,6 +50,33 @@ export default {
       const siteResponse = await handleSiteRequest(request);
       if (siteResponse) return siteResponse;
 
+      const path = new URL(request.url).pathname;
+      const isDocument =
+        (request.method === "GET" || request.method === "HEAD") &&
+        (request.headers.get("accept")?.includes("text/html") ||
+          request.headers.get("sec-fetch-dest") === "document") &&
+        !/^\/(?:api|lovable|_serverFn|assets|\.well-known)(?:\/|$)/.test(path);
+      if (isDocument) {
+        const { clientIp } = await import("./lib/auth-guard.server");
+        const ip = clientIp(request.headers);
+        if (ip) {
+          const { checkBan } = await import("./lib/ban-enforcement.server");
+          const verdict = await checkBan({ ip });
+          if (verdict.banned && !verdict.unavailable) {
+            const html =
+              '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Access restricted · Black Whole</title></head><body style="color:#fff;background:#101018;font:16px system-ui;padding:48px"><main><h1>Access restricted</h1><p>Your network is restricted from accessing Black Whole.</p><p>If this is a mistake, contact <a style="color:#aaaaff" href="mailto:support@blackwhole.online">support@blackwhole.online</a>.</p></main></body></html>';
+            return new Response(request.method === "HEAD" ? null : html, {
+              status: 403,
+              headers: {
+                "content-type": "text/html; charset=utf-8",
+                "cache-control": "private, no-store",
+                "x-robots-tag": "noindex",
+                "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'",
+              },
+            });
+          }
+        }
+      }
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
       return await normalizeCatastrophicSsrResponse(

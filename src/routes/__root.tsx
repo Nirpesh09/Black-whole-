@@ -466,7 +466,7 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       <ErrorBoundary>
-        <VisitorTracker />
+        <VisitorTracker>
         <LoadingScreen />
         {committedPath !== "/" && <RouteLoadingOverlay />}
         <ClickFX />
@@ -480,6 +480,7 @@ function RootComponent() {
         <Toaster theme="dark" position="top-center" richColors />
         {/* GDPR / CCPA cookie consent banner — shown on first visit */}
         <CookieBanner />
+        </VisitorTracker>
       </ErrorBoundary>
     </QueryClientProvider>
   );

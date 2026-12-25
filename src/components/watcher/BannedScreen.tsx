@@ -67,10 +67,23 @@ export function BannedScreen({ reason, expiresAt }: { reason: string; expiresAt:
             </p>
           ) : (
             <p style={{ margin: "12px 0 0", color: "#888", fontSize: 13 }}>
-              This restriction is permanent unless reviewed.
+              Access stays restricted until it expires or is reviewed.
             </p>
           )}
         </div>
+        <button
+          type="button"
+          onClick={() => window.location.reload()}
+          style={{
+            padding: "10px 16px",
+            color: "#e8e8ec",
+            background: "#252532",
+            border: "1px solid #41414b",
+            borderRadius: 8,
+          }}
+        >
+          Check access again
+        </button>
         <p style={{ color: "#888", fontSize: 13 }}>
           If you believe this is a mistake, contact{" "}
           <a href="mailto:support@blackwhole.online" style={{ color: "#7c6cf0" }}>

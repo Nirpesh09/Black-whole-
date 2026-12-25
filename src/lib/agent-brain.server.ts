@@ -1,4 +1,4 @@
-import {plannedSiteFiles} from "./site-page-plan";
+import { plannedSiteFiles } from "./site-page-plan";
 // Shared "agent brain" used by BOTH agents (Superagent and the project builder).
 // It owns the four stages that make a build feel deliberate instead of random:
 //   1. analyse the brief   2. propose a plan   3. build premium output   4. self-review
@@ -23,6 +23,7 @@ import { isOmniRouteModel } from "./omniroute-config.server";
 import { geminiModel } from "./agent-ai.server";
 import { assembleHtml, type GeneratedFile } from "./cosmic-agent.server";
 import { canonicalRouteFor } from "./site-platform.server";
+import { projectPages } from "./project-pages";
 import { throwDescribedAiError } from "./ai-errors";
 
 /** Design + quality contract every generated site must satisfy. */
@@ -267,7 +268,9 @@ Existing files: ${opts.existingFiles?.length ? opts.existingFiles.join(", ") : "
       ...FALLBACK,
       score: 75,
       enhanced: opts.prompt,
-      stack: isGame ? "Three.js 3D, JavaScript modules, Web Audio API" : "HTML5, hand-written CSS design tokens, vanilla JavaScript",
+      stack: isGame
+        ? "Three.js 3D, JavaScript modules, Web Audio API"
+        : "HTML5, hand-written CSS design tokens, vanilla JavaScript",
       questions: [],
       title: opts.projectName ?? FALLBACK.title,
     };
@@ -352,6 +355,9 @@ export function splitSingleFile(files: GeneratedFile[]): GeneratedFile[] {
   if (htmlFiles.length !== 1) return files;
 
   const html = htmlFiles[0];
+  // Extracting assets from a nested-only page would inject root-relative
+  // assumptions at the wrong depth. Keep it intact until the home is built.
+  if (html.path.replace(/^\.?\//, "").includes("/")) return files;
   let content = html.content;
   const css: string[] = [];
   const js: string[] = [];
@@ -373,8 +379,8 @@ export function splitSingleFile(files: GeneratedFile[]): GeneratedFile[] {
 
   // A single-file draft may already link the flat names; point those links
   // at the organised files the extraction below writes.
-  content = content.replace(/href=(["'])styles\.css\1/gi, 'href=$1css/styles.css$1');
-  content = content.replace(/src=(["'])script\.js\1/gi, 'src=$1js/app.js$1');
+  content = content.replace(/href=(["'])styles\.css\1/gi, "href=$1css/styles.css$1");
+  content = content.replace(/src=(["'])script\.js\1/gi, "src=$1js/app.js$1");
 
   const out: GeneratedFile[] = [];
   if (css.length) {
@@ -432,8 +438,7 @@ export function ensureOrganisedLayout(files: GeneratedFile[]): {
         const route = canonicalRouteFor(f.path);
         if (!route) return null;
         const titleMatch = /<title[^>]*>([^<]*)<\/title>/i.exec(f.content);
-        const title =
-          titleMatch?.[1]?.trim() || (route === "/" ? "Home" : route.slice(1));
+        const title = titleMatch?.[1]?.trim() || (route === "/" ? "Home" : route.slice(1));
         return { path: route, file: f.path.replace(/^\.?\//, ""), title };
       })
       .filter((r): r is { path: string; file: string; title: string } => r !== null);
@@ -442,10 +447,7 @@ export function ensureOrganisedLayout(files: GeneratedFile[]): {
       if (out.some((f) => f.path.replace(/^\.?\//, "") === "js/data.js")) {
         manifest.data = "js/data.js";
       }
-      out = [
-        ...out,
-        { path: "site.json", content: JSON.stringify(manifest, null, 2) + "\n" },
-      ];
+      out = [...out, { path: "site.json", content: JSON.stringify(manifest, null, 2) + "\n" }];
       added.push("site.json");
     }
   }
@@ -465,7 +467,9 @@ export function ensureOrganisedLayout(files: GeneratedFile[]): {
       !/^index\.html?$/i.test(clean) &&
       !/^404\.html?$/i.test(clean)
     ) {
-      moved.set(clean, `pages/${clean}`);
+      // Do not overwrite a real destination page with a conflicting flat file.
+      if (!out.some((other) => other.path.replace(/^\.?\//, "") === `pages/${clean}`))
+        moved.set(clean, `pages/${clean}`);
     }
   }
   if (moved.size > 0) {
@@ -480,9 +484,7 @@ export function ensureOrganisedLayout(files: GeneratedFile[]): {
       if (!dest) return f;
       return { path: dest, content: rewriteRefs(f.content) };
     });
-    const manifestFile = out.find(
-      (f) => f.path.replace(/^\.?\//, "") === "site.json",
-    );
+    const manifestFile = out.find((f) => f.path.replace(/^\.?\//, "") === "site.json");
     if (manifestFile) {
       try {
         const manifest = JSON.parse(manifestFile.content) as {
@@ -500,7 +502,51 @@ export function ensureOrganisedLayout(files: GeneratedFile[]): {
       }
     }
   }
-  if (!didSplit && added.length === 0 && moved.size === 0)
+  // A later write_file/apply_patch can create or remove a real route.
+  // Reconcile the JSON manifest without losing its shared metadata or
+  // inventing routes that have no persisted HTML file.
+  const manifestIndex = out.findIndex((f) => f.path.replace(/^\.?\//, "") === "site.json");
+  let manifestChanged = false;
+  if (manifestIndex >= 0) {
+    try {
+      const manifest = JSON.parse(out[manifestIndex].content) as {
+        routes?: Array<{ path?: string; file?: string; title?: string }>;
+      };
+      const discovered = projectPages(out);
+      if (Array.isArray(manifest.routes) && discovered.length) {
+        const actual = new Map(discovered.map((route) => [route.route, route]));
+        const reconciled: Array<{ path: string; file: string; title: string }> = [];
+        for (const route of manifest.routes) {
+          const current = typeof route?.path === "string" ? actual.get(route.path) : undefined;
+          if (!current) continue;
+          actual.delete(current.route);
+          reconciled.push({
+            ...route,
+            path: current.route,
+            file: current.file,
+            title: route.title || current.title,
+          });
+        }
+        for (const page of actual.values()) {
+          reconciled.push({ path: page.route, file: page.file, title: page.title });
+        }
+        if (JSON.stringify(manifest.routes) !== JSON.stringify(reconciled)) {
+          out = out.map((file, index) =>
+            index === manifestIndex
+              ? {
+                  ...file,
+                  content: JSON.stringify({ ...manifest, routes: reconciled }, null, 2) + "\n",
+                }
+              : file,
+          );
+          manifestChanged = true;
+        }
+      }
+    } catch {
+      // Malformed manifests remain visible to project checks instead of being concealed.
+    }
+  }
+  if (!didSplit && added.length === 0 && moved.size === 0 && !manifestChanged)
     return { files, added, split: false };
   return { files: out, added, split: didSplit };
 }
@@ -589,13 +635,12 @@ export function orderBuildPaths(rawList: string[]): {
     seenPaths.add(path);
     orderedPaths.push(path);
   }
-  const indexPath =
-    orderedPaths.find((p) => /(^|\/)index\.html?$/i.test(p)) ?? orderedPaths[0];
+  const indexPath = orderedPaths.find((p) => /(^|\/)index\.html?$/i.test(p)) ?? orderedPaths[0];
   return { orderedPaths, indexPath, entryPath: indexPath };
 }
 export async function buildPremiumSite(opts: {
   prompt: string;
-  pageRequest?:string;
+  pageRequest?: string;
   analysis?: BriefAnalysis | null;
   planSteps?: string[];
   previousFiles?: GeneratedFile[];
@@ -622,7 +667,10 @@ export async function buildPremiumSite(opts: {
   // loudly, exactly as before; an unresolvable FALLBACK id is skipped,
   // never fatal.
   const candidateIds: Array<string | undefined> = [];
-  for (const id of [opts.modelId, ...(isOmniRouteModel(opts.modelId) ? [] : (opts.fallbackModelIds ?? []))]) {
+  for (const id of [
+    opts.modelId,
+    ...(isOmniRouteModel(opts.modelId) ? [] : (opts.fallbackModelIds ?? [])),
+  ]) {
     if (id !== undefined && candidateIds.includes(id)) continue;
     candidateIds.push(id);
     if (candidateIds.length >= 3) break;
@@ -807,7 +855,9 @@ ${GAME_BUILD_RULES}` + FILE_FORMAT_INSTRUCTIONS;
     // analysis order, deduped. A page is never written before the manifest
     // and data it must agree with. The entry is the index, not whatever
     // happens to be first in the order (site.json).
-    const { orderedPaths, indexPath, entryPath } = orderBuildPaths(plannedSiteFiles(opts.pageRequest ?? opts.prompt,a?.pages??[],rawList));
+    const { orderedPaths, indexPath, entryPath } = orderBuildPaths(
+      plannedSiteFiles(opts.pageRequest ?? opts.prompt, a?.pages ?? [], rawList),
+    );
     const generated = new Map<string, string>();
     // Sticky provider cursor: each file starts on the provider that
     // delivered the previous file (a backend that just worked is the most
@@ -876,11 +926,7 @@ Write the complete raw content of ${path} now — nothing else.`;
       // third attempt across the rotation; every other file gets two.
       const maxAttempts = path === entryPath ? Math.min(resolvedProviders.length, 4) : 2;
       for (let attempt = 0; attempt < maxAttempts && content === null; attempt++) {
-        if (
-          attempt > 0 &&
-          path !== entryPath &&
-          Date.now() - genStart > GEN_BUDGET_MS
-        ) {
+        if (attempt > 0 && path !== entryPath && Date.now() - genStart > GEN_BUDGET_MS) {
           console.error(
             `[buildPremiumSite] ${path}: generation budget spent before retry — deferring to the agent's own write_file`,
           );
@@ -910,8 +956,7 @@ Write the complete raw content of ${path} now — nothing else.`;
           let cleaned: string;
           if (text.includes("===FILE:")) {
             const blocks = parseDelimitedFiles(text);
-            cleaned =
-              (blocks.find((b) => b.path === path) ?? blocks[0])?.content ?? "";
+            cleaned = (blocks.find((b) => b.path === path) ?? blocks[0])?.content ?? "";
           } else {
             cleaned = stripWrappingCodeFence(text);
           }
@@ -929,10 +974,7 @@ Write the complete raw content of ${path} now — nothing else.`;
           }
         } catch (err) {
           lastErr = err;
-          console.error(
-            `[buildPremiumSite] ${path}: attempt ${attempt + 1} failed:`,
-            err,
-          );
+          console.error(`[buildPremiumSite] ${path}: attempt ${attempt + 1} failed:`, err);
         }
       }
       if (content === null) {
@@ -1012,7 +1054,9 @@ Return the corrected FULL content in fixedFiles for every file that needed a cha
 ${PREMIUM_BUILD_RULES}
 Check for: placeholder or lorem copy, missing design tokens, low contrast, empty or duplicated sections, broken relative links between pages, missing meta/OG tags, missing alt text, mobile overflow, dead buttons.
 Return the corrected FULL content in fixedFiles for every file that needed a change. Return an empty fixedFiles array when the project already passes.`,
-        prompt: files.map((f) => `--- ${f.path} ---\n${previousFileExcerpt(f.content)}`).join("\n\n"),
+        prompt: files
+          .map((f) => `--- ${f.path} ---\n${previousFileExcerpt(f.content)}`)
+          .join("\n\n"),
       });
       const review = await reviewResult.output;
       issues = review.issues ?? [];

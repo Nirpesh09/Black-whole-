@@ -106,11 +106,7 @@ describe("splitSingleFile", () => {
 
   it("splits a single self-contained page into css/styles.css + js/app.js", () => {
     const out = splitSingleFile(single);
-    expect(out.map((f) => f.path).sort()).toEqual([
-      "css/styles.css",
-      "index.html",
-      "js/app.js",
-    ]);
+    expect(out.map((f) => f.path).sort()).toEqual(["css/styles.css", "index.html", "js/app.js"]);
     const index = out.find((f) => f.path === "index.html")?.content ?? "";
     expect(index).toContain('<link rel="stylesheet" href="css/styles.css"');
     expect(index).toContain('<script src="js/app.js"></script>');
@@ -121,10 +117,7 @@ describe("splitSingleFile", () => {
   });
 
   it("splits even when a generated asset ships alongside the page (og-card.svg)", () => {
-    const files = [
-      ...single,
-      { path: "og-card.svg", content: "<svg></svg>" },
-    ];
+    const files = [...single, { path: "og-card.svg", content: "<svg></svg>" }];
     const out = splitSingleFile(files);
     expect(out.map((f) => f.path)).toContain("css/styles.css");
     expect(out.map((f) => f.path)).toContain("js/app.js");
@@ -141,7 +134,11 @@ describe("splitSingleFile", () => {
 
   it("leaves an already-split page alone", () => {
     const files = [
-      { path: "index.html", content: '<html><head><link rel="stylesheet" href="css/styles.css"></head><body>x</body></html>' },
+      {
+        path: "index.html",
+        content:
+          '<html><head><link rel="stylesheet" href="css/styles.css"></head><body>x</body></html>',
+      },
       { path: "css/styles.css", content: "h1{}" },
       { path: "js/app.js", content: "1;" },
     ];
@@ -169,29 +166,29 @@ describe("ensureOrganisedLayout", () => {
       "site.json",
     ]);
     expect(added.sort()).toEqual(["css/styles.css", "js/app.js", "site.json"]);
-    const manifest = JSON.parse(
-      files.find((f) => f.path === "site.json")?.content ?? "{}",
-    );
-    expect(manifest.routes).toEqual([
-      { path: "/", file: "index.html", title: "Top Scooters" },
-    ]);
+    const manifest = JSON.parse(files.find((f) => f.path === "site.json")?.content ?? "{}");
+    expect(manifest.routes).toEqual([{ path: "/", file: "index.html", title: "Top Scooters" }]);
     expect(manifest.data).toBeUndefined();
   });
 
   it("adds a manifest with every route to a multi-page set that lacks one", () => {
     const { files, added, split } = ensureOrganisedLayout([
       { path: "index.html", content: "<html><head><title>Home</title></head><body></body></html>" },
-      { path: "pages/tutors.html", content: "<html><head><title>Find tutors</title></head><body></body></html>" },
-      { path: "pages/pricing.html", content: "<html><head><title>Pricing</title></head><body></body></html>" },
+      {
+        path: "pages/tutors.html",
+        content: "<html><head><title>Find tutors</title></head><body></body></html>",
+      },
+      {
+        path: "pages/pricing.html",
+        content: "<html><head><title>Pricing</title></head><body></body></html>",
+      },
       { path: "js/data.js", content: "window.SITE_DATA={};" },
       { path: "css/styles.css", content: "h1{}" },
       { path: "js/app.js", content: "1;" },
     ]);
     expect(split).toBe(false);
     expect(added).toEqual(["site.json"]);
-    const manifest = JSON.parse(
-      files.find((f) => f.path === "site.json")?.content ?? "{}",
-    );
+    const manifest = JSON.parse(files.find((f) => f.path === "site.json")?.content ?? "{}");
     expect(manifest.routes).toEqual([
       { path: "/", file: "index.html", title: "Home" },
       { path: "/tutors", file: "pages/tutors.html", title: "Find tutors" },
@@ -202,7 +199,10 @@ describe("ensureOrganisedLayout", () => {
 
   it("returns an organised set unchanged (same reference)", () => {
     const files = [
-      { path: "site.json", content: '{"routes":[]}' },
+      {
+        path: "site.json",
+        content: '{"routes":[{"path":"/","file":"index.html","title":"Home"}]}',
+      },
       { path: "index.html", content: "<html></html>" },
       { path: "css/styles.css", content: "h1{}" },
       { path: "js/data.js", content: "window.SITE_DATA={};" },
@@ -322,9 +322,7 @@ describe("round-3: flat pages are normalised into pages/", () => {
     expect(index).toContain('href="css/styles.css"');
     expect(index).not.toContain("../css/");
     // The manifest points at the final paths.
-    const manifest = JSON.parse(
-      files.find((f) => f.path === "site.json")?.content ?? "{}",
-    );
+    const manifest = JSON.parse(files.find((f) => f.path === "site.json")?.content ?? "{}");
     expect(manifest.routes).toEqual([
       { path: "/", file: "index.html", title: "Home" },
       { path: "/tutors", file: "pages/tutors.html", title: "Find tutors" },
@@ -336,5 +334,30 @@ describe("round-3: flat pages are normalised into pages/", () => {
     expect(PREMIUM_BUILD_RULES).toContain("NEVER window.location.href");
     expect(PREMIUM_BUILD_RULES).toContain("IN-SITE NAVIGATION IS LINKS AND FORMS ONLY");
     expect(PREMIUM_BUILD_RULES).toContain('<form method="get" action="/tutors">');
+  });
+});
+
+it("reconciles the route manifest when real pages are added or removed", () => {
+  const source = [
+    { path: "index.html", content: "<title>Home</title>" },
+    { path: "pages/auth/index.html", content: "<title>Sign in</title>" },
+    {
+      path: "site.json",
+      content: JSON.stringify({
+        routes: [
+          { path: "/", file: "index.html", title: "Home" },
+          { path: "/deleted", file: "pages/deleted.html", title: "Removed" },
+        ],
+        version: 2,
+      }),
+    },
+  ];
+  const saved = ensureOrganisedLayout(source).files;
+  expect(JSON.parse(saved.find((file) => file.path === "site.json")!.content)).toEqual({
+    routes: [
+      { path: "/", file: "index.html", title: "Home" },
+      { path: "/auth", file: "pages/auth/index.html", title: "Sign in" },
+    ],
+    version: 2,
   });
 });

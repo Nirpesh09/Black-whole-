@@ -66,6 +66,17 @@ export const BW_NAV_SHIM_SCRIPT: string = `(function () {
   var cache = new Map();
   var inflight = new Map();
   var MAX_CACHE = 12;
+  // Notify only the owning workspace frame, and send only the clean
+  // route name — never the signed preview URL or its credentials.
+  function notifyPreviewRoute(url) {
+    if (SCOPE.indexOf("/api/preview/") !== 0 || window.parent === window) return;
+    try {
+      var parsed = new URL(url, location.href);
+      if (parsed.pathname !== SCOPE) return;
+      var route = parsed.searchParams.get("page") || "";
+      window.parent.postMessage({ type: "bw-preview-route", route: route.charAt(0) === "/" ? route : "/" + route }, "*");
+    } catch (e) {}
+  }
   // Path+search of the document currently shown (no hash). The popstate
   // handler compares against this so a fragment-only move never re-fetches.
   var currentPath = location.pathname + location.search;
@@ -240,6 +251,7 @@ export const BW_NAV_SHIM_SCRIPT: string = `(function () {
         currentPath = finalUrl.pathname + finalUrl.search;
       }
       swap(entry);
+      notifyPreviewRoute(finalUrl.href);
       afterSwap(url);
     });
   }
@@ -343,6 +355,7 @@ export const BW_NAV_SHIM_SCRIPT: string = `(function () {
   }
 
   try { history.replaceState({ y: window.scrollY || 0 }, ""); } catch (e) {}
+  notifyPreviewRoute(location.href);
 })();`;
 
 /**

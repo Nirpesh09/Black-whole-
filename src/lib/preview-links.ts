@@ -1,3 +1,5 @@
+import { projectPageRoute } from "./project-pages";
+
 // Pure helpers for the Node-served workspace preview (/api/preview/:projectId).
 //
 // The preview serves one merged document for the home page, so a relative
@@ -132,9 +134,7 @@ export function cleanPreviewPage(path: string): string {
   const p = normalizePreviewPath(path);
   if (/^\/404\.html?$/i.test(p)) return "404.html";
   if (!/\.html?$/i.test(p)) return p.replace(/^\//, "");
-  const route = p.replace(/^\/pages\//, "/").replace(/\.html?$/i, "");
-  if (route === "/index" || route === "") return "";
-  return route.replace(/^\//, "");
+  return (projectPageRoute(p) ?? p).replace(/^\//, "");
 }
 
 export type RewritePreviewLinksOpts = Omit<PreviewPageUrlOpts, "page"> & {
