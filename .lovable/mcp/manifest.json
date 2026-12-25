@@ -26,15 +26,16 @@
           "openWorldHint": false
         },
         "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
           "type": "object",
           "properties": {
             "limit": {
+              "description": "Maximum number of projects to return (default 25, max 100).",
               "type": "integer",
-              "description": "Maximum number of projects to return (default 25, max 100)."
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
             }
-          },
-          "additionalProperties": false,
-          "$schema": "http://json-schema.org/draft-07/schema#"
+          }
         },
         "outputSchema": null
       },
@@ -48,6 +49,7 @@
           "openWorldHint": false
         },
         "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
           "type": "object",
           "properties": {
             "id": {
@@ -57,9 +59,7 @@
           },
           "required": [
             "id"
-          ],
-          "additionalProperties": false,
-          "$schema": "http://json-schema.org/draft-07/schema#"
+          ]
         },
         "outputSchema": null
       },
@@ -73,6 +73,7 @@
           "openWorldHint": false
         },
         "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
           "type": "object",
           "properties": {
             "name": {
@@ -81,15 +82,13 @@
               "description": "A short name for the project."
             },
             "prompt": {
-              "type": "string",
-              "description": "Optional description of what the project should build."
+              "description": "Optional description of what the project should build.",
+              "type": "string"
             }
           },
           "required": [
             "name"
-          ],
-          "additionalProperties": false,
-          "$schema": "http://json-schema.org/draft-07/schema#"
+          ]
         },
         "outputSchema": null
       },
@@ -104,6 +103,7 @@
           "openWorldHint": false
         },
         "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
           "type": "object",
           "properties": {
             "id": {
@@ -111,27 +111,25 @@
               "description": "The project id (UUID) to update."
             },
             "name": {
-              "type": "string",
-              "description": "New project name."
+              "description": "New project name.",
+              "type": "string"
             },
             "prompt": {
-              "type": "string",
-              "description": "New project prompt/description."
+              "description": "New project prompt/description.",
+              "type": "string"
             },
             "status": {
-              "type": "string",
-              "description": "New project status."
+              "description": "New project status.",
+              "type": "string"
             },
             "published": {
-              "type": "boolean",
-              "description": "Whether the project is published."
+              "description": "Whether the project is published.",
+              "type": "boolean"
             }
           },
           "required": [
             "id"
-          ],
-          "additionalProperties": false,
-          "$schema": "http://json-schema.org/draft-07/schema#"
+          ]
         },
         "outputSchema": null
       },
@@ -146,6 +144,7 @@
           "openWorldHint": false
         },
         "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
           "type": "object",
           "properties": {
             "id": {
@@ -155,9 +154,7 @@
           },
           "required": [
             "id"
-          ],
-          "additionalProperties": false,
-          "$schema": "http://json-schema.org/draft-07/schema#"
+          ]
         },
         "outputSchema": null
       },
@@ -172,6 +169,7 @@
           "openWorldHint": false
         },
         "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
           "type": "object",
           "properties": {
             "projectId": {
@@ -188,9 +186,7 @@
           "required": [
             "projectId",
             "siteName"
-          ],
-          "additionalProperties": false,
-          "$schema": "http://json-schema.org/draft-07/schema#"
+          ]
         },
         "outputSchema": null
       },
@@ -204,15 +200,16 @@
           "openWorldHint": false
         },
         "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
           "type": "object",
           "properties": {
             "limit": {
+              "description": "Maximum number of threads to return (default 25, max 100).",
               "type": "integer",
-              "description": "Maximum number of threads to return (default 25, max 100)."
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
             }
-          },
-          "additionalProperties": false,
-          "$schema": "http://json-schema.org/draft-07/schema#"
+          }
         },
         "outputSchema": null
       },
@@ -226,16 +223,15 @@
           "openWorldHint": false
         },
         "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
           "type": "object",
           "properties": {
             "title": {
+              "description": "Optional thread title (default 'New chat').",
               "type": "string",
-              "maxLength": 80,
-              "description": "Optional thread title (default 'New chat')."
+              "maxLength": 80
             }
-          },
-          "additionalProperties": false,
-          "$schema": "http://json-schema.org/draft-07/schema#"
+          }
         },
         "outputSchema": null
       },
@@ -249,6 +245,7 @@
           "openWorldHint": false
         },
         "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
           "type": "object",
           "properties": {
             "threadId": {
@@ -256,15 +253,15 @@
               "description": "The thread id (UUID)."
             },
             "limit": {
+              "description": "Maximum number of messages to return (default 100, max 300).",
               "type": "integer",
-              "description": "Maximum number of messages to return (default 100, max 300)."
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
             }
           },
           "required": [
             "threadId"
-          ],
-          "additionalProperties": false,
-          "$schema": "http://json-schema.org/draft-07/schema#"
+          ]
         },
         "outputSchema": null
       },
@@ -278,6 +275,7 @@
           "openWorldHint": false
         },
         "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
           "type": "object",
           "properties": {
             "threadId": {
@@ -294,9 +292,7 @@
           "required": [
             "threadId",
             "message"
-          ],
-          "additionalProperties": false,
-          "$schema": "http://json-schema.org/draft-07/schema#"
+          ]
         },
         "outputSchema": null
       },
@@ -310,6 +306,7 @@
           "openWorldHint": false
         },
         "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
           "type": "object",
           "properties": {
             "projectId": {
@@ -317,15 +314,15 @@
               "description": "The project id (UUID)."
             },
             "limit": {
+              "description": "Maximum number of messages to return (default 100, max 400).",
               "type": "integer",
-              "description": "Maximum number of messages to return (default 100, max 400)."
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
             }
           },
           "required": [
             "projectId"
-          ],
-          "additionalProperties": false,
-          "$schema": "http://json-schema.org/draft-07/schema#"
+          ]
         },
         "outputSchema": null
       },
@@ -340,6 +337,7 @@
           "openWorldHint": false
         },
         "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
           "type": "object",
           "properties": {
             "projectId": {
@@ -353,6 +351,8 @@
               "description": "What to build, in the user's words."
             },
             "answers": {
+              "description": "Optional answers to clarifying questions about the build.",
+              "maxItems": 8,
               "type": "array",
               "items": {
                 "type": "object",
@@ -367,27 +367,22 @@
                 "required": [
                   "question",
                   "answer"
-                ],
-                "additionalProperties": false
-              },
-              "maxItems": 8,
-              "description": "Optional answers to clarifying questions about the build."
+                ]
+              }
             },
             "isIteration": {
-              "type": "boolean",
-              "description": "Set true when this changes an already-built site instead of starting fresh."
+              "description": "Set true when this changes an already-built site instead of starting fresh.",
+              "type": "boolean"
             },
             "model": {
-              "type": "string",
-              "description": "Optional model id for the planner (default gpt-4o-mini)."
+              "description": "Optional model id for the planner (default gpt-4o-mini).",
+              "type": "string"
             }
           },
           "required": [
             "projectId",
             "prompt"
-          ],
-          "additionalProperties": false,
-          "$schema": "http://json-schema.org/draft-07/schema#"
+          ]
         },
         "outputSchema": null
       },
@@ -401,6 +396,7 @@
           "openWorldHint": false
         },
         "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
           "type": "object",
           "properties": {
             "projectId": {
@@ -408,15 +404,15 @@
               "description": "The project id (UUID)."
             },
             "limit": {
+              "description": "Maximum number of runs to return (default 10, max 25).",
               "type": "integer",
-              "description": "Maximum number of runs to return (default 10, max 25)."
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
             }
           },
           "required": [
             "projectId"
-          ],
-          "additionalProperties": false,
-          "$schema": "http://json-schema.org/draft-07/schema#"
+          ]
         },
         "outputSchema": null
       },
@@ -430,6 +426,7 @@
           "openWorldHint": false
         },
         "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
           "type": "object",
           "properties": {
             "runId": {
@@ -439,9 +436,7 @@
           },
           "required": [
             "runId"
-          ],
-          "additionalProperties": false,
-          "$schema": "http://json-schema.org/draft-07/schema#"
+          ]
         },
         "outputSchema": null
       },
@@ -456,6 +451,7 @@
           "openWorldHint": false
         },
         "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
           "type": "object",
           "properties": {
             "projectId": {
@@ -465,9 +461,7 @@
           },
           "required": [
             "projectId"
-          ],
-          "additionalProperties": false,
-          "$schema": "http://json-schema.org/draft-07/schema#"
+          ]
         },
         "outputSchema": null
       },
@@ -482,6 +476,7 @@
           "openWorldHint": false
         },
         "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
           "type": "object",
           "properties": {
             "projectId": {
@@ -496,9 +491,7 @@
           "required": [
             "projectId",
             "path"
-          ],
-          "additionalProperties": false,
-          "$schema": "http://json-schema.org/draft-07/schema#"
+          ]
         },
         "outputSchema": null
       },
@@ -513,6 +506,7 @@
           "openWorldHint": false
         },
         "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
           "type": "object",
           "properties": {
             "projectId": {
@@ -520,6 +514,7 @@
               "description": "The project id (UUID)."
             },
             "files": {
+              "minItems": 1,
               "type": "array",
               "items": {
                 "type": "object",
@@ -536,19 +531,15 @@
                 "required": [
                   "path",
                   "content"
-                ],
-                "additionalProperties": false
+                ]
               },
-              "minItems": 1,
               "description": "Files to write. Existing paths are overwritten with the new contents."
             }
           },
           "required": [
             "projectId",
             "files"
-          ],
-          "additionalProperties": false,
-          "$schema": "http://json-schema.org/draft-07/schema#"
+          ]
         },
         "outputSchema": null
       },
@@ -563,6 +554,7 @@
           "openWorldHint": false
         },
         "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
           "type": "object",
           "properties": {
             "projectId": {
@@ -577,9 +569,7 @@
           "required": [
             "projectId",
             "path"
-          ],
-          "additionalProperties": false,
-          "$schema": "http://json-schema.org/draft-07/schema#"
+          ]
         },
         "outputSchema": null
       },
@@ -594,6 +584,7 @@
           "openWorldHint": false
         },
         "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
           "type": "object",
           "properties": {
             "projectId": {
@@ -603,9 +594,7 @@
           },
           "required": [
             "projectId"
-          ],
-          "additionalProperties": false,
-          "$schema": "http://json-schema.org/draft-07/schema#"
+          ]
         },
         "outputSchema": null
       }
