@@ -198,7 +198,7 @@ export async function banUser(opts: {
   if (opts.email) {
     try {
       const { sendBanEmail } = await import("@/lib/watcher.server");
-      await sendBanEmail(opts.email, opts.reason, null);
+      await sendBanEmail(opts.email, null);
     } catch {
       /* the ban stands even if the email fails */
     }

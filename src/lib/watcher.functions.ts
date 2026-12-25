@@ -547,7 +547,7 @@ export const banVisitor = createServerFn({ method: "POST" })
     // Recipient comes from the server-recorded session identity, never from the request.
     const recipient = (session?.user_email as string | null | undefined) || null;
     if (recipient) {
-      await sendBanEmail(recipient, data.reason, data.expiresAt || null);
+      await sendBanEmail(recipient, data.expiresAt || null);
     }
 
     await sendWatcherAlert(

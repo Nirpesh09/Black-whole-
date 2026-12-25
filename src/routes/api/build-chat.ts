@@ -3274,25 +3274,27 @@ export const Route = createFileRoute("/api/build-chat")({
                 label: "Detecting the test runner",
                 timeoutMs: 30_000,
               });
+              const { testFilterArgument } = await import("@/lib/automation-safety");
+              const arg = testFilterArgument(filter);
               let command: string;
               let runner = "pytest";
               const pkg = probe.stdout;
               if (pkg.includes('"scripts"')) {
                 if (/"test"\s*:/.test(pkg)) {
                   runner = "package.json test script";
-                  command = `npm test --silent${filter ? ` -- ${filter}` : ""}`;
+                  command = `npm test --silent${arg ? ` -- ${arg}` : ""}`;
                 } else if (/vitest/.test(pkg)) {
                   runner = "vitest";
-                  command = `npx --no-install vitest run --reporter=basic${filter ? ` ${filter}` : ""}`;
+                  command = `npx --no-install vitest run --reporter=basic${arg ? ` ${arg}` : ""}`;
                 } else if (/jest/.test(pkg)) {
                   runner = "jest";
-                  command = `npx --no-install jest --ci${filter ? ` -t ${JSON.stringify(filter)}` : ""}`;
+                  command = `npx --no-install jest --ci${arg ? ` -t ${arg}` : ""}`;
                 } else {
                   runner = "no test script";
                   command = "echo 'package.json has no test script' && exit 3";
                 }
               } else {
-                command = `python3 -m pytest -q${filter ? ` ${filter}` : ""}`;
+                command = `python3 -m pytest -q${arg ? ` ${arg}` : ""}`;
               }
 
               const result = await execOnMachine(command, {

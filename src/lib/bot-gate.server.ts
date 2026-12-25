@@ -16,11 +16,7 @@
 
 import { getRequest, setCookie } from "@tanstack/react-start/server";
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
-import {
-  scoreBotRisk,
-  type BotRiskVerdict,
-  type BotTelemetry,
-} from "./bot-gate-shared";
+import { scoreBotRisk, type BotRiskVerdict, type BotTelemetry } from "./bot-gate-shared";
 
 const CLEARANCE_COOKIE = "bh_clearance";
 /** Low-risk clearance lifetime: long enough to finish signing in. */
@@ -49,7 +45,10 @@ function clearanceSecret(): string | null {
 }
 
 function bindHash(ip: string | null, userAgent: string): string {
-  return createHash("sha256").update(`${ip ?? ""}|${userAgent}`).digest("hex").slice(0, 32);
+  return createHash("sha256")
+    .update(`${ip ?? ""}|${userAgent}`)
+    .digest("hex")
+    .slice(0, 32);
 }
 
 function sign(payloadB64: string, secret: string): string {
@@ -129,21 +128,16 @@ function readClearanceCookie(ip: string | null, userAgent: string): ClearanceKin
   return verifyClearanceToken(match?.[1], ip, userAgent, clearanceSecret());
 }
 
-/** Auth attempts from this IP in the last 15 min (velocity signal). */
-async function ipAttempts15m(ip: string | null): Promise<number> {
+/** Only count requests to this public gate. Sign-in attempts stay private. */
+async function gateVelocity(request: Request, ip: string | null): Promise<number> {
   if (!ip) return 0;
-  try {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const since = new Date(Date.now() - 15 * 60_000).toISOString();
-    const { count } = await supabaseAdmin
-      .from("login_attempts")
-      .select("id", { count: "exact", head: true })
-      .eq("ip_address", ip)
-      .gte("created_at", since);
-    return count ?? 0;
-  } catch {
-    return 0; // velocity is one signal; never block auth on its lookup
-  }
+  const { checkRateLimitShared } = await import("./rate-limit-shared.server");
+  const check = await checkRateLimitShared(request, {
+    scope: "bot-gate-assessment",
+    windowMs: 15 * 60_000,
+    limit: 9,
+  });
+  return check.ok ? 0 : 10;
 }
 
 export interface BotAssessment extends BotRiskVerdict {
@@ -166,7 +160,7 @@ export async function assessBotRisk(telemetry: BotTelemetry | null): Promise<Bot
     {
       userAgent,
       acceptLanguage: req.headers.get("accept-language"),
-      ipAttempts15m: await ipAttempts15m(ip),
+      ipAttempts15m: await gateVelocity(req, ip),
     },
     telemetry,
   );
@@ -215,7 +209,12 @@ export async function decideAuthGate(input: {
     // when a secret exists to bind it — otherwise fail closed to /verify
     // exactly as sign-in did before (Turnstile secret unset = refuse).
     if (assessment.cleared) return { ok: true, via: "low-risk" };
-    return { ok: false, needsVerify: true, score: assessment.score, reasons: ["gate-not-configured"] };
+    return {
+      ok: false,
+      needsVerify: true,
+      score: assessment.score,
+      reasons: ["gate-not-configured"],
+    };
   }
   return {
     ok: false,

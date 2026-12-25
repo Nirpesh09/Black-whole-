@@ -142,18 +142,18 @@ export async function sendWatcherAlert(subject: string, htmlBody: string): Promi
 }
 
 /** Notify a banned visitor by email (when their email is known). */
-export async function sendBanEmail(toEmail: string, reason: string, expiresAt: string | null): Promise<boolean> {
+export async function sendBanEmail(toEmail: string, expiresAt: string | null): Promise<boolean> {
+  const expiry = expiresAt && Number.isFinite(Date.parse(expiresAt))
+    ? new Date(expiresAt).toUTCString() : null;
   const html = `<!doctype html><html><body style="margin:0;padding:0;background:#0a0a0f;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
   <div style="max-width:560px;margin:0 auto;padding:48px 24px;color:#e8e8ec;">
     <div style="text-align:center;margin-bottom:24px;">
       <div style="width:64px;height:64px;border:2px solid #ff4444;border-radius:50%;margin:0 auto;display:flex;align-items:center;justify-content:center;font-size:28px;">⛔</div>
     </div>
     <h2 style="margin:0 0 8px;text-align:center;color:#fff;">Your access to Black Whole has been restricted</h2>
-    <p style="color:#a0a0a8;font-size:14px;text-align:center;">Our automated Watcher system flagged activity from your connection.</p>
+    <p style="color:#a0a0a8;font-size:14px;text-align:center;">Your account or connection is currently restricted.</p>
     <div style="background:#14141c;border:1px solid #2a2a35;border-radius:12px;padding:16px;margin:24px 0;">
-      <div style="font-size:12px;color:#888;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:8px;">Reason</div>
-      <p style="margin:0;color:#e8e8ec;">${esc(reason)}</p>
-      ${expiresAt ? `<p style="margin:12px 0 0;color:#888;font-size:13px;">Restriction lifts: ${esc(expiresAt)}</p>` : `<p style="margin:12px 0 0;color:#888;font-size:13px;">This restriction is permanent unless reviewed.</p>`}
+      ${expiry ? `<p style="margin:12px 0 0;color:#888;font-size:13px;">Restriction lifts on ${esc(expiry)}</p>` : `<p style="margin:12px 0 0;color:#888;font-size:13px;">This restriction is permanent unless reviewed.</p>`}
     </div>
     <p style="color:#888;font-size:13px;text-align:center;">If you believe this is a mistake, contact <a href="mailto:support@blackwhole.online" style="color:#7c6cf0;">support@blackwhole.online</a>.</p>
   </div></body></html>`;

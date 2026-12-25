@@ -58,6 +58,14 @@ export async function createAgentRun(input: {
   prompt: string;
   model?: string | null;
 }): Promise<AgentRun> {
+  // Service credentials bypass RLS. Check both IDs at the write boundary.
+  const { data: owner, error: lookupError } = await agentRunsDb()
+    .from("projects")
+    .select("id")
+    .eq("id", input.projectId)
+    .eq("user_id", input.userId)
+    .maybeSingle();
+  if (lookupError || !owner) throw new Error("Project not found");
   const { data, error } = await agentRunsDb()
     .from("agent_runs")
     .insert({

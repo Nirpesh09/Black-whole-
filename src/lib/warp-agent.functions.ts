@@ -1,6 +1,37 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
+import type { SupabaseClient } from "@supabase/supabase-js";
+
+// The external database uses agent_runs exclusively for project builds.
+type AutomationRow = {
+  id: string;
+  user_id: string;
+  agent_id: string;
+  automation_id: string | null;
+  status: "completed" | "failed";
+  summary: string;
+  output: string;
+  duration_ms: number;
+  created_at: string;
+};
+type HistorySchema = {
+  public: {
+    Tables: {
+      agent_automation_history: {
+        Row: AutomationRow;
+        Insert: Omit<AutomationRow,"id"|"created_at"|"automation_id"> & {automation_id: string};
+        Update: never;
+        Relationships: [];
+      };
+    };
+    Views: Record<string, never>;
+    Functions: Record<string, never>;
+  };
+};
+function historyTable(client: unknown) {
+  return (client as SupabaseClient<HistorySchema>).from("agent_automation_history");
+}
 
 /** Run a single automation with real AI, persist the run, and capture any new memory. */
 export const runAutomationAI = createServerFn({ method: "POST" })
@@ -32,6 +63,7 @@ export const runAutomationAI = createServerFn({ method: "POST" })
       .from("agent_memory")
       .select("kind, content")
       .eq("agent_id", agent.id)
+      .eq("user_id", userId)
       .order("importance", { ascending: false })
       .order("created_at", { ascending: false })
       .limit(8);
@@ -40,7 +72,7 @@ export const runAutomationAI = createServerFn({ method: "POST" })
     const { runAgentAI } = await import("./warp-agent.server");
 
     let result;
-    let status = "completed";
+    let status: AutomationRow["status"] = "completed";
     try {
       result = await runAgentAI({
         agentName: agent.name,
@@ -59,12 +91,9 @@ export const runAutomationAI = createServerFn({ method: "POST" })
     }
     const duration = Date.now() - started;
 
-    const now = new Date().toISOString();
+    // The insert trigger rechecks ownership and records run_count and last_run atomically.
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    await supabaseAdmin.from("agent_automations").update({ last_run: now })
-      .eq("id", automation.id).eq("agent_id",agent.id).eq("user_id",userId);
-
-    await supabase.from("agent_runs").insert({
+    const { data: saved, error: saveError } = await historyTable(supabaseAdmin).insert({
       agent_id: agent.id,
       user_id: userId,
       automation_id: automation.id,
@@ -72,7 +101,8 @@ export const runAutomationAI = createServerFn({ method: "POST" })
       output: result.output,
       duration_ms: duration,
       status,
-    });
+    }).select("created_at").single();
+    if (saveError || !saved) throw new Error("Could not save this automation run.");
 
     if (result.memory) {
       await supabase.from("agent_memory").insert({
@@ -84,7 +114,7 @@ export const runAutomationAI = createServerFn({ method: "POST" })
       });
     }
 
-    return { ...result, status, duration, lastRun: now };
+    return { ...result, status, duration, lastRun: saved.created_at };
   });
 
 /** Fetch the agent's run history, memory, and computed metrics. */
@@ -96,9 +126,8 @@ export const getAgentActivity = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
 
-    const [{ data: runs }, { data: memory }] = await Promise.all([
-      supabase
-        .from("agent_runs")
+    const [{ data: runs, error: historyError }, { data: memory }] = await Promise.all([
+      historyTable(supabase)
         .select("id, summary, output, status, duration_ms, automation_id, created_at")
         .eq("agent_id", data.agentId)
         .eq("user_id", userId)
@@ -114,6 +143,7 @@ export const getAgentActivity = createServerFn({ method: "POST" })
         .limit(20),
     ]);
 
+    if (historyError) throw new Error("Could not load automation history.");
     const allRuns = runs ?? [];
     const completed = allRuns.filter((r) => r.status === "completed").length;
     const total = allRuns.length;

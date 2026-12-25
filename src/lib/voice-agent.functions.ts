@@ -129,6 +129,7 @@ async function loadContext(
     const { data } = await supabase
       .from("projects")
       .select("id, name, prompt, status, updated_at")
+      .eq("user_id", userId)
       .order("updated_at", { ascending: false })
       .limit(12);
     projects = (data ?? []).map((p) => ({
@@ -155,13 +156,16 @@ async function loadContext(
     lines.push("Project list unavailable.");
   }
 
-  if (projectId) {
-    const open = projects.find((p) => p.id === projectId);
+  const open = projects.find((p) => p.id === projectId);
+  // A project outside the recent list still needs an explicit owner check.
+  if (projectId && (open || (await supabase.from("projects").select("id")
+    .eq("id",projectId).eq("user_id",userId).maybeSingle()).data)) {
     if (open) lines.push(`The currently open project is "${open.name}" [id: ${open.id}].`);
     try {
       const { data: runs } = await supabase
         .from("agent_runs")
         .select("status, current_step, timeline, created_at")
+        .eq("user_id", userId)
         .eq("project_id", projectId)
         .order("created_at", { ascending: false })
         .limit(1);

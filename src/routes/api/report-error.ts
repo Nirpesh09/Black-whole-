@@ -10,7 +10,7 @@ import { rateLimited, sweepRateLimitBuckets } from "@/lib/rate-limit";
 import { checkRateLimitShared } from "@/lib/rate-limit-shared.server";
 import { assertMethod } from "@/lib/api";
 import { publicErrorSummary } from "@/lib/public-error-summary";
-import { REALERT_AFTER_MS, sendUserErrorEmail } from "@/lib/site-alert.server";
+import { sendUserErrorEmail } from "@/lib/site-alert.server";
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -61,6 +61,7 @@ export const Route = createFileRoute("/api/report-error")({
           return json({ error: "invalid json" }, 400);
         }
 
+        if (!b || typeof b !== "object" || Array.isArray(b)) return json({ error: "invalid report" }, 400);
         const rawMessage = clip(b.message, 500).trim();
         if (!rawMessage) return json({ ok: true, ignored: "empty" });
         if (NOISE.some((re) => re.test(rawMessage))) return json({ ok: true, ignored: "noise" });
@@ -68,7 +69,7 @@ export const Route = createFileRoute("/api/report-error")({
         if (!summary) return json({ ok: true, ignored: "private-or-invalid-route" });
         const { kind, message, path, pageUrl } = summary;
         const fingerprint = createHash("sha256")
-          .update(`${kind}|${message}|${path}`)
+          .update(`browser|${kind}|${message}|${path}`)
           .digest("hex")
           .slice(0, 32);
 
@@ -91,73 +92,38 @@ export const Route = createFileRoute("/api/report-error")({
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
         const nowIso = new Date().toISOString();
 
-        let existing: { occurrences: number | null; last_emailed: string | null } | null = null;
-        try {
-          const { data } = await supabaseAdmin
-            .from("site_error_events")
-            .select("occurrences,last_emailed")
-            .eq("fingerprint", fingerprint)
-            .maybeSingle();
-          existing = data;
-        } catch (e) {
-          console.error("[report-error] DB read failed:", e);
+        // Public reports are unverified. Only a successful first insert
+        // can schedule an alert. Concurrent reports cannot change counters,
+        // timestamps, or trigger further email for a saved fingerprint.
+        const { error } = await supabaseAdmin.from("site_error_events").insert({
+          fingerprint,
+          kind,
+          message,
+          stack,
+          page_url: pageUrl,
+          user_agent: userAgent,
+          viewport,
+          user_email: userEmail,
+          recent: recent as never,
+          occurrences: 1,
+          first_seen: nowIso,
+          last_seen: nowIso,
+          last_emailed: null,
+        });
+        if (error) {
+          if (error.code !== "23505") console.error("[report-error] Could not save public report",error.code);
+          return json({ ok: true });
         }
-
-        const occurrences = (existing?.occurrences ?? 0) + 1;
-        const lastEmailed = existing?.last_emailed ? new Date(existing.last_emailed).getTime() : 0;
-        const shouldEmail = Date.now() - lastEmailed >= REALERT_AFTER_MS;
-
-        let emailed = false;
-        if (shouldEmail) {
-          try {
-            emailed = await sendUserErrorEmail({
-              fingerprint,
-              count: occurrences,
-              message,
-              kind,
-              pageUrl,
-              userAgent,
-              viewport,
-              stack,
-              userEmail,
-              recent,
-            });
-          } catch (e) {
-            console.error("[report-error] email failed:", e);
-          }
-        }
-
         try {
-          if (existing) {
-            // An existing report keeps its first-recorded details: a public
-            // caller who matches the fingerprint can only bump the counters.
-            await supabaseAdmin
-              .from("site_error_events")
-              .update({
-                occurrences,
-                last_seen: nowIso,
-                last_emailed: emailed ? nowIso : (existing.last_emailed ?? null),
-              })
-              .eq("fingerprint", fingerprint);
-          } else {
-            await supabaseAdmin.from("site_error_events").insert({
-              fingerprint,
-              kind,
-              message,
-              stack,
-              page_url: pageUrl,
-              user_agent: userAgent,
-              viewport,
-              user_email: userEmail,
-              recent: recent as never,
-              occurrences,
-              first_seen: nowIso,
-              last_seen: nowIso,
-              last_emailed: emailed ? nowIso : null,
-            });
+          const emailed = await sendUserErrorEmail({
+            fingerprint, count: 1, message, kind, pageUrl, userAgent, viewport, stack, userEmail, recent,
+          });
+          if (emailed) {
+            await supabaseAdmin.from("site_error_events").update({last_emailed:nowIso})
+              .eq("fingerprint",fingerprint).eq("first_seen",nowIso).is("last_emailed",null);
           }
         } catch (e) {
-          console.error("[report-error] DB write failed:", e);
+          console.error("[report-error] Email failed", e);
         }
 
         return json({ ok: true });

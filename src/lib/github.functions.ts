@@ -1,3 +1,4 @@
+import { linkedDestination } from "./automation-safety";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -218,16 +219,11 @@ export const pushProjectToGithub = createServerFn({ method: "POST" })
     if (pErr) throw new Error(pErr.message);
     if (!project) throw new Error("Project not found");
 
-    const { createRepo, getRepo, putFile } = await import("@/lib/github.server");
+    const { createRepo, putFile } = await import("@/lib/github.server");
 
-    let full = project.github_repo as string | null;
     const requested = data.repo?.trim();
-    if (full && requested?.includes("/") && full.toLowerCase() !== requested.toLowerCase()) {
-      throw new Error("Link this repository in project settings first.");
-    }
-    if (requested?.includes("/")) {
-      full = (await getRepo(row.access_token, requested)).full_name;
-    } else if (!full) {
+    let full = linkedDestination(project.github_repo, requested);
+    if (!full) {
       const name =
         (requested || project.name || "warp-site")
           .toLowerCase()
@@ -512,17 +508,12 @@ export const openProjectPullRequest = createServerFn({ method: "POST" })
     if (pErr) throw new Error(pErr.message);
     if (!project) throw new Error("Project not found");
 
-    const { createRepo, getRepo, createBranch, putFileOnBranch, createPullRequest, listPullRequests } =
+    const { createRepo, createBranch, putFileOnBranch, createPullRequest, listPullRequests } =
       await import("@/lib/github.server");
 
-    let full = project.github_repo as string | null;
     const requested = data.repo?.trim();
-    if (full && requested?.includes("/") && full.toLowerCase() !== requested.toLowerCase()) {
-      throw new Error("Link this repository in project settings first.");
-    }
-    if (requested?.includes("/")) {
-      full = (await getRepo(row.access_token, requested)).full_name;
-    } else if (!full) {
+    let full = linkedDestination(project.github_repo, requested);
+    if (!full) {
       const name =
         (requested || project.name || "warp-site")
           .toLowerCase()
