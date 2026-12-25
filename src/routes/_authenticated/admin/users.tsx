@@ -139,8 +139,14 @@ function UsersAdminPage() {
   const run = async (label: string, fn: () => Promise<unknown>) => {
     setBusy(true);
     try {
-      await fn();
-      setActionMsg(label);
+      const r = (await fn()) as { email?: { sent: boolean; error?: string } } | undefined;
+      setActionMsg(
+        r?.email
+          ? r.email.sent
+            ? `${label} — email sent to user`
+            : `${label} — ⚠️ email NOT sent (${r.email.error ?? "unknown"}); ban still stands`
+          : label,
+      );
       await load();
       if (tab === "bans") setBans((await adminListAllBans()) as any);
     } catch (err) {
@@ -155,7 +161,7 @@ function UsersAdminPage() {
 
   const doBanAccountIp = (u: UserRow) => {
     if (!u.userId) return;
-    const reason = window.prompt(`Ban account + IP for ${u.name}. Reason:`, "Banned by admin");
+    const reason = window.prompt(`Ban account + IP for ${u.name}. The user will be emailed this reason + appeal info. Reason:`, "Banned by admin");
     if (!reason) return;
     run(`Banned account + IP: ${u.name}`, () =>
       adminBanAccount({ data: { userId: u.userId!, reason, expiresAt: expiryIso(), alsoIpBan: true } }),
@@ -163,7 +169,7 @@ function UsersAdminPage() {
   };
 
   const doIpBan = (u: UserRow) => {
-    const reason = window.prompt(`IP-ban ${u.ip} — no account from this IP can sign up or sign in. Reason:`, "Banned by admin");
+    const reason = window.prompt(`IP-ban ${u.ip} — no account from this IP can sign up or sign in. The user will be emailed this reason + appeal info. Reason:`, "Banned by admin");
     if (!reason) return;
     run(`IP banned: ${u.ip}`, () =>
       adminBanIp({ data: { ip: u.ip, reason, expiresAt: expiryIso(), userId: u.userId || undefined } }),
@@ -200,7 +206,7 @@ function UsersAdminPage() {
         banExpiry === "permanent"
           ? undefined
           : new Date(Date.now() + parseInt(banExpiry, 10) * 3600 * 1000).toISOString();
-      await banVisitor({ data: {
+      const banRes = await banVisitor({ data: {
         ipHash: banTarget.ipHash,
         reason: banReason.trim(),
         expiresAt,
@@ -209,7 +215,9 @@ function UsersAdminPage() {
         banAccount: banAccount && !!banTarget.userId,
       } });
       setActionMsg(
-        `Banned ${banTarget.name} (${banTarget.ip})${banAccount && banTarget.userId ? " + account" : ""}`,
+        `Banned ${banTarget.name} (${banTarget.ip})${banAccount && banTarget.userId ? " + account" : ""}${
+          banRes.email?.sent ? " — email sent to user" : ` — ⚠️ email NOT sent (${banRes.email?.error ?? "unknown"})`
+        }`,
       );
       setBanTarget(null);
       setBanReason("");

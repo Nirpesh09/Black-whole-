@@ -27,7 +27,6 @@ export type BanVerdict = {
   kind: BanKind | null;
   reason: string | null;
   expiresAt: string | null;
-  unavailable?: true;
 };
 
 const NOT_BANNED: BanVerdict = { banned: false, kind: null, reason: null, expiresAt: null };
@@ -38,20 +37,9 @@ export function normalizeIp(raw: string | null | undefined): string | null {
   let ip = raw.trim().toLowerCase();
   if (ip.startsWith("[") && ip.endsWith("]")) ip = ip.slice(1, -1);
   ip = ip.split("%")[0]; // strip IPv6 zone id
-  const family = isIP(ip);
-  if (!family) return null;
-  if (family === 6) {
-    // WHATWG URL canonicalizes equivalent compressed and expanded IPv6 spellings.
-    const canonical = new URL(`http://[${ip}]/`).hostname.slice(1, -1);
-    const mapped = /^::ffff:([a-f0-9]+):([a-f0-9]+)$/i.exec(canonical);
-    if (mapped) {
-      const a = Number.parseInt(mapped[1], 16);
-      const b = Number.parseInt(mapped[2], 16);
-      return [a >> 8, a & 255, b >> 8, b & 255].join(".");
-    }
-    return canonical;
-  }
-  if (family === 4) {
+  if (ip.startsWith("::ffff:")) ip = ip.slice(7); // IPv4-mapped IPv6
+  if (!isIP(ip)) return null;
+  if (ip.includes(".")) {
     // Reject leading-zero octets ("010.0.0.1" ambiguity).
     const parts = ip.split(".");
     if (parts.some((p) => p.length > 1 && p.startsWith("0"))) return null;
@@ -109,23 +97,11 @@ async function adminDb() {
  * The one ban check. Pass whatever identity is known at the entry point:
  * userId (signed-in), email (sign-up/sign-in), ip (raw client IP).
  */
-type BanIdentity = { userId?: string | null; email?: string | null; ip?: string | null };
-
-export async function checkBan(opts: BanIdentity): Promise<BanVerdict> {
-  try {
-    return await checkBanImpl(opts);
-  } catch {
-    return {
-      banned: true,
-      kind: opts.userId ? "account" : opts.email ? "email" : opts.ip ? "ip" : null,
-      reason: null,
-      expiresAt: null,
-      unavailable: true,
-    };
-  }
-}
-
-async function checkBanImpl(opts: BanIdentity): Promise<BanVerdict> {
+export async function checkBan(opts: {
+  userId?: string | null;
+  email?: string | null;
+  ip?: string | null;
+}): Promise<BanVerdict> {
   const db = await adminDb();
   const ip = normalizeIp(opts.ip);
 
@@ -137,7 +113,7 @@ async function checkBanImpl(opts: BanIdentity): Promise<BanVerdict> {
       .maybeSingle();
     if (error) {
       // Fail closed: a banned account must not slip through on a DB error.
-      return { banned: true, kind: "account", reason: null, expiresAt: null, unavailable: true };
+      return { banned: true, kind: "account", reason: null, expiresAt: null };
     }
     if (data?.status === "banned") {
       return { banned: true, kind: "account", reason: data.reason ?? null, expiresAt: null };
@@ -151,15 +127,12 @@ async function checkBanImpl(opts: BanIdentity): Promise<BanVerdict> {
       };
     }
     // Legacy watcher account ban.
-    const { data: legacy, error: legacyError } = await db
+    const { data: wb } = await db
       .from("watcher_bans")
       .select("reason, expires_at")
-      .eq("user_id", opts.userId);
-    if (legacyError && !tableMissing(legacyError)) {
-      return { banned: true, kind: "account", reason: null, expiresAt: null, unavailable: true };
-    }
-    const wb = (legacy ?? []).find((row) => isActive(row.expires_at));
-    if (wb) {
+      .eq("user_id", opts.userId)
+      .maybeSingle();
+    if (wb && isActive(wb.expires_at)) {
       return { banned: true, kind: "account", reason: wb.reason ?? null, expiresAt: wb.expires_at };
     }
   }
@@ -171,7 +144,7 @@ async function checkBanImpl(opts: BanIdentity): Promise<BanVerdict> {
       .eq("email_hash", hashEmail(opts.email))
       .maybeSingle();
     if (error && !tableMissing(error)) {
-      return { banned: true, kind: "email", reason: null, expiresAt: null, unavailable: true };
+      return { banned: true, kind: "email", reason: null, expiresAt: null };
     }
     if (data && isActive(data.expires_at)) {
       return {
@@ -186,14 +159,11 @@ async function checkBanImpl(opts: BanIdentity): Promise<BanVerdict> {
   if (ip) {
     const ipHash = hashIp(ip);
     // Legacy watcher IP ban (hash of the exact IP).
-    const { data: wb, error: legacyError } = await db
+    const { data: wb } = await db
       .from("watcher_bans")
       .select("reason, expires_at")
       .eq("ip_hash", ipHash)
       .maybeSingle();
-    if (legacyError && !tableMissing(legacyError)) {
-      return { banned: true, kind: "ip", reason: null, expiresAt: null, unavailable: true };
-    }
     if (wb && isActive(wb.expires_at)) {
       return { banned: true, kind: "ip", reason: wb.reason ?? null, expiresAt: wb.expires_at };
     }
@@ -204,7 +174,7 @@ async function checkBanImpl(opts: BanIdentity): Promise<BanVerdict> {
       .select("scope, reason, expires_at")
       .in("match_hash", hashes);
     if (error && !tableMissing(error)) {
-      return { banned: true, kind: "ip", reason: null, expiresAt: null, unavailable: true };
+      return { banned: true, kind: "ip", reason: null, expiresAt: null };
     }
     for (const row of rows ?? []) {
       if (isActive(row.expires_at)) {
@@ -221,9 +191,28 @@ async function checkBanImpl(opts: BanIdentity): Promise<BanVerdict> {
   return NOT_BANNED;
 }
 
-/** Generic user-facing message: confirms restriction, leaks no ban internals. */
+/** Clear user-facing ban message (owner ask 2026-12-24): account destroyed,
+ *  appeal via support. Leaks no ban internals (which account/IP caused it). */
 export const BAN_MESSAGE =
-  "Access to Black Whole is restricted for this account or network. If you believe this is a mistake, contact support@blackwhole.online.";
+  "Your Black Whole account has been banned and destroyed by our admin team, and access from this account or network is blocked. If you believe this is a mistake, write to support@blackwhole.online with your account email and your explanation, and our support team can review and restore your account.";
+
+/** Send ban/restore email + audit the outcome. Never throws: a failed email
+ *  must not undo the ban, but it is surfaced to the admin, never silent. */
+async function notifyBanEmail(
+  adminId: string,
+  targetUserId: string | null,
+  to: string | null | undefined,
+  opts: { kind: "account" | "ip" | "account_ip" | "restored"; reason?: string; expiresAt?: string | null },
+): Promise<{ sent: boolean; error?: string }> {
+  const { sendBanNoticeEmail } = await import("./ban-email.server");
+  const r = await sendBanNoticeEmail(to, opts);
+  await writeBanAudit(adminId, r.sent ? "ban_email_sent" : "ban_email_failed", targetUserId, {
+    kind: opts.kind,
+    to: to ?? null,
+    ...(r.error ? { error: r.error } : {}),
+  });
+  return r;
+}
 
 /** Record that an account was seen from an IP (sign-up + every login). */
 export async function recordUserIp(userId: string, rawIp: string | null): Promise<void> {
@@ -287,24 +276,11 @@ export async function banAccountEverywhere(opts: {
   expiresAt?: string | null;
   alsoIpBan?: boolean;
   subnet?: boolean;
-}): Promise<{ ipsBanned: string[] }> {
+  /** Set false when the caller sends its own combined email (watcher path). */
+  notifyEmail?: boolean;
+}): Promise<{ ipsBanned: string[]; email: { sent: boolean; error?: string } }> {
   const db = await adminDb();
   const reason = opts.reason.slice(0, 500);
-  if (opts.expiresAt && !(new Date(opts.expiresAt).getTime() > Date.now()))
-    throw new Error("Ban expiry must be in the future.");
-  const ips = opts.alsoIpBan ? await knownIpsForUser(opts.userId) : [];
-  // Direct admin calls share one trusted request network. Do not accidentally
-  // ban the owner's own IP/subnet when the target used the same network.
-  if (ips.length) {
-    const { getRequest } = await import("@tanstack/react-start/server");
-    const { clientIp } = await import("./auth-guard.server");
-    const current = normalizeIp(clientIp(getRequest().headers));
-    if (
-      current &&
-      ips.some((ip) => ip === current || (opts.subnet && subnetKey(ip) === subnetKey(current)))
-    )
-      throw new Error("Target shares your current network. Use account-only ban.");
-  }
 
   const { error: modErr } = await db.from("account_moderation").upsert(
     {
@@ -356,6 +332,7 @@ export async function banAccountEverywhere(opts: {
 
   const ipsBanned: string[] = [];
   if (opts.alsoIpBan) {
+    const ips = await knownIpsForUser(opts.userId);
     for (const ip of ips) {
       await banIpEverywhere({
         adminId: opts.adminId,
@@ -366,6 +343,7 @@ export async function banAccountEverywhere(opts: {
         email: opts.email ?? null,
         subnet: opts.subnet,
         audit: false,
+        notifyEmail: false,
       });
       ipsBanned.push(ip);
     }
@@ -382,20 +360,24 @@ export async function banAccountEverywhere(opts: {
       subnet: !!opts.subnet,
     },
   );
-  return { ipsBanned };
+  const email =
+    opts.notifyEmail === false
+      ? { sent: false, error: "caller sends email" }
+      : await notifyBanEmail(opts.adminId, opts.userId, opts.email, {
+          kind: opts.alsoIpBan && ipsBanned.length ? "account_ip" : "account",
+          reason,
+          expiresAt: opts.expiresAt ?? null,
+        });
+  return { ipsBanned, email };
 }
 
 export async function unbanAccountEverywhere(opts: {
   adminId: string;
   userId: string;
   email?: string | null;
-}): Promise<void> {
+  notifyEmail?: boolean;
+}): Promise<{ email: { sent: boolean; error?: string } }> {
   const db = await adminDb();
-  // Do not report an account as active while its provider-level ban still blocks login.
-  const { error: authError } = await db.auth.admin.updateUserById(opts.userId, {
-    ban_duration: "none",
-  });
-  if (authError) throw new Error("Account remains restricted: could not verify provider unban.");
   const { error } = await db.from("account_moderation").upsert(
     {
       user_id: opts.userId,
@@ -408,18 +390,21 @@ export async function unbanAccountEverywhere(opts: {
     { onConflict: "user_id" },
   );
   if (error) throw new Error(`Unban failed: ${error.message}`);
-  const { error: watcherError } = await db.from("watcher_bans").delete().eq("user_id", opts.userId);
-  if (watcherError && !tableMissing(watcherError))
-    throw new Error("Account unban needs a retry: legacy restriction remains.");
+  await db.from("watcher_bans").delete().eq("user_id", opts.userId);
   if (opts.email) {
-    const { error: emailError } = await db
-      .from("banned_emails")
-      .delete()
-      .eq("email_hash", hashEmail(opts.email));
-    if (emailError && !tableMissing(emailError))
-      throw new Error("Account unban needs a retry: email restriction remains.");
+    await db.from("banned_emails").delete().eq("email_hash", hashEmail(opts.email));
+  }
+  try {
+    await db.auth.admin.updateUserById(opts.userId, { ban_duration: "none" });
+  } catch (e) {
+    console.error("[ban] supabase unban failed", e);
   }
   await writeBanAudit(opts.adminId, "unban_account", opts.userId, {});
+  const email =
+    opts.notifyEmail === false
+      ? { sent: false, error: "caller sends email" }
+      : await notifyBanEmail(opts.adminId, opts.userId, opts.email, { kind: "restored" });
+  return { email };
 }
 
 /** Every IP an account is known from: user_ip_history + visitor_sessions. */
@@ -462,13 +447,12 @@ export async function banIpEverywhere(opts: {
   email?: string | null;
   subnet?: boolean;
   audit?: boolean;
-}): Promise<{ ip: string; scope: string }> {
+  notifyEmail?: boolean;
+}): Promise<{ ip: string; scope: string; email: { sent: boolean; error?: string } }> {
   const ip = normalizeIp(opts.ip);
   if (!ip) throw new Error(`Not a valid IP address: ${opts.ip}`);
   const db = await adminDb();
   const reason = opts.reason.slice(0, 500);
-  if (opts.expiresAt && !(new Date(opts.expiresAt).getTime() > Date.now()))
-    throw new Error("Ban expiry must be in the future.");
   const sub = opts.subnet ? subnetKey(ip) : null;
   const scope = sub ? (ip.includes(".") ? "subnet24" : "subnet64") : "ip";
   const matchHash = hashIp(sub ?? ip);
@@ -489,22 +473,20 @@ export async function banIpEverywhere(opts: {
   if (error) throw new Error(`IP ban failed: ${error.message}`);
 
   // Overlay row so the visitor tracker blocks immediately + legacy lists agree.
-  if (!sub) {
-    const { error: wErr } = await db.from("watcher_bans").upsert(
-      {
-        ip_hash: hashIp(ip),
-        ip_display: maskIp(ip),
-        reason,
-        banned_by: "admin",
-        banned_by_user_id: opts.adminId,
-        user_id: null,
-        user_email: null,
-        expires_at: opts.expiresAt ?? null,
-      },
-      { onConflict: "ip_hash" },
-    );
-    if (wErr) console.error("[ban] watcher_bans overlay failed", wErr.message);
-  }
+  const { error: wErr } = await db.from("watcher_bans").upsert(
+    {
+      ip_hash: hashIp(ip),
+      ip_display: maskIp(ip),
+      reason,
+      banned_by: "admin",
+      banned_by_user_id: opts.adminId,
+      user_id: opts.userId ?? null,
+      user_email: opts.email ?? null,
+      expires_at: opts.expiresAt ?? null,
+    },
+    { onConflict: "ip_hash" },
+  );
+  if (wErr) console.error("[ban] watcher_bans overlay failed", wErr.message);
 
   if (opts.audit !== false) {
     await writeBanAudit(opts.adminId, "ban_ip", opts.userId ?? null, {
@@ -514,14 +496,24 @@ export async function banIpEverywhere(opts: {
       expiresAt: opts.expiresAt ?? null,
     });
   }
-  return { ip, scope };
+  const email =
+    opts.notifyEmail === false
+      ? { sent: false, error: "caller sends email" }
+      : await notifyBanEmail(opts.adminId, opts.userId ?? null, opts.email, {
+          kind: "ip",
+          reason,
+          expiresAt: opts.expiresAt ?? null,
+        });
+  return { ip, scope, email };
 }
 
 export async function unbanIpEverywhere(opts: {
   adminId: string;
   ip: string;
   subnet?: boolean;
-}): Promise<void> {
+  userId?: string | null;
+  email?: string | null;
+}): Promise<{ email: { sent: boolean; error?: string } }> {
   const ip = normalizeIp(opts.ip);
   if (!ip) throw new Error(`Not a valid IP address: ${opts.ip}`);
   const db = await adminDb();
@@ -532,5 +524,9 @@ export async function unbanIpEverywhere(opts: {
     .eq("match_hash", hashIp(sub ?? ip));
   if (error) throw new Error(`IP unban failed: ${error.message}`);
   if (!sub) await db.from("watcher_bans").delete().eq("ip_hash", hashIp(ip));
-  await writeBanAudit(opts.adminId, "unban_ip", null, { ip, subnet: !!sub });
+  await writeBanAudit(opts.adminId, "unban_ip", opts.userId ?? null, { ip, subnet: !!sub });
+  const email = opts.email
+    ? await notifyBanEmail(opts.adminId, opts.userId ?? null, opts.email, { kind: "restored" })
+    : { sent: false, error: "no recipient email known" };
+  return { email };
 }

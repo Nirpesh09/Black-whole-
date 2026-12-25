@@ -281,8 +281,10 @@ function UsersTab() {
 
   const ban = useMutation({
     mutationFn: (v: { id: string; alsoIpBan?: boolean }) => banFn({ data: { userId: v.id, reason: "Banned by admin", alsoIpBan: !!v.alsoIpBan } }),
-    onSuccess: () => {
+    onSuccess: (r) => {
       toast.success("User banned everywhere & projects archived");
+      const em = (r as { email?: { sent: boolean; error?: string } } | undefined)?.email;
+      if (em && !em.sent) toast.warning(`Ban email NOT sent (${em.error ?? "unknown"}) — ban still stands`);
       refresh();
     },
     onError: (e: Error) => toast.error(e.message),

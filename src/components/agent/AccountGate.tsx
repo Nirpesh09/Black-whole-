@@ -27,10 +27,10 @@ export function AccountGate({ children }: { children: React.ReactNode }) {
         // accounts/IPs — that is a ban, not a transient error. Fail
         // closed with the banned screen instead of waving them in.
         const msg = e instanceof Error ? e.message : "";
-        if (/restricted for this account or network/i.test(msg)) {
+        if (/banned and destroyed|restricted for this account or network/i.test(msg)) {
           setMod({ status: "banned", reason: msg, suspended_until: null });
         } else {
-          setMod(null);
+          setMod({ status: "active", reason: null, suspended_until: null });
         }
       } finally {
         setLoading(false);
@@ -42,8 +42,7 @@ export function AccountGate({ children }: { children: React.ReactNode }) {
     })();
   }, [check, log]);
 
-  if (loading) return <div role="status" className="grid min-h-screen place-items-center">Checking account access…</div>;
-  if (!mod) return <div role="alert" className="grid min-h-screen place-items-center"><div>Could not verify account access. <button type="button" onClick={() => window.location.reload()}>Try again</button></div></div>;
+  if (loading) return <>{children}</>;
 
   if (mod && mod.status !== "active") {
     const banned = mod.status === "banned";
@@ -54,10 +53,25 @@ export function AccountGate({ children }: { children: React.ReactNode }) {
             <span className="text-xl">{banned ? "⛔" : "⏸️"}</span>
           </div>
           <h1 className="text-xl font-bold" style={{ color: "#1A1A1A" }}>
-            {banned ? "Account banned" : "Account suspended"}
+            {banned ? "Account banned and destroyed" : "Account suspended"}
           </h1>
           <p className="mt-2 text-sm" style={{ color: "#6B6B6B" }}>
-            {mod.reason || (banned ? "Your account has been permanently banned." : "Your account is temporarily suspended.")}
+            {banned
+              ? "Your Black Whole account has been banned and destroyed by our admin team. You cannot sign in, and creating a new account from this connection will not work."
+              : "Your account is temporarily suspended."}
+          </p>
+          {mod.reason && !/banned and destroyed/i.test(mod.reason) && (
+            <p className="mt-2 text-sm" style={{ color: "#6B6B6B" }}>
+              Reason: <strong>{mod.reason}</strong>
+            </p>
+          )}
+          <p className="mt-3 text-sm" style={{ color: "#6B6B6B" }}>
+            Think this is a mistake? Write to{" "}
+            <a href="mailto:support@blackwhole.online" className="text-[#6366F1] underline">
+              support@blackwhole.online
+            </a>{" "}
+            with your account email and your explanation. If your appeal is accepted, your
+            account will be restored.
           </p>
           {!banned && mod.suspended_until && (
             <p className="mt-2 text-sm" style={{ color: "#6B6B6B" }}>

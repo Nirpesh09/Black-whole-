@@ -217,7 +217,7 @@ export const banUser = createServerFn({ method: "POST" })
       .update({ status: "archived" })
       .eq("user_id", data.userId);
     if (archErr) console.error("[admin] project archive on ban failed", archErr.message);
-    return { ok: true, ipsBanned: r.ipsBanned };
+    return { ok: true, ipsBanned: r.ipsBanned, email: r.email };
   });
 
 export const setUserStatus = createServerFn({ method: "POST" })
@@ -233,12 +233,12 @@ export const setUserStatus = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: u } = await supabaseAdmin.auth.admin.getUserById(data.userId);
     const { unbanAccountEverywhere } = await import("./ban-enforcement.server");
-    await unbanAccountEverywhere({
+    const r = await unbanAccountEverywhere({
       adminId: context.userId,
       userId: data.userId,
       email: u?.user?.email ?? null,
     });
-    return { ok: true };
+    return { ok: true, email: r.email };
   });
 
 export const resetUserPassword = createServerFn({ method: "POST" })

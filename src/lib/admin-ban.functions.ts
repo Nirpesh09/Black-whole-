@@ -51,7 +51,7 @@ export const adminBanAccount = createServerFn({ method: "POST" })
       alsoIpBan: data.alsoIpBan,
       subnet: data.subnet,
     });
-    return { ok: true, ipsBanned: r.ipsBanned };
+    return { ok: true, ipsBanned: r.ipsBanned, email: r.email };
   });
 
 export const adminUnbanAccount = createServerFn({ method: "POST" })
@@ -60,12 +60,12 @@ export const adminUnbanAccount = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase, context.userId);
     const { unbanAccountEverywhere } = await import("./ban-enforcement.server");
-    await unbanAccountEverywhere({
+    const r = await unbanAccountEverywhere({
       adminId: context.userId,
       userId: data.userId,
       email: await emailOf(data.userId),
     });
-    return { ok: true };
+    return { ok: true, email: r.email };
   });
 
 export const adminBanIp = createServerFn({ method: "POST" })
@@ -83,14 +83,13 @@ export const adminBanIp = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase, context.userId);
-    const { banIpEverywhere, normalizeIp, subnetKey } = await import("./ban-enforcement.server");
+    const { banIpEverywhere, normalizeIp } = await import("./ban-enforcement.server");
     const ip = normalizeIp(data.ip);
     if (!ip) throw new Error(`Not a valid IP address: ${data.ip}`);
     // Lockout guard: an admin cannot IP-ban the network they are on.
     const { getRequest } = await import("@tanstack/react-start/server");
-    const { clientIp } = await import("./auth-guard.server");
-    const current = normalizeIp(clientIp(getRequest().headers));
-    if (current && (current === ip || (data.subnet && subnetKey(current) === subnetKey(ip)))) {
+    const { getClientIp } = await import("./watcher.server");
+    if (normalizeIp(getClientIp(getRequest())) === ip) {
       throw new Error("That is your own IP address — banning it would lock you out.");
     }
     const r = await banIpEverywhere({
@@ -100,6 +99,7 @@ export const adminBanIp = createServerFn({ method: "POST" })
       expiresAt: data.expiresAt ?? null,
       subnet: data.subnet,
       userId: data.userId ?? null,
+      email: data.userId ? await emailOf(data.userId) : null,
     });
     return { ok: true, ...r };
   });
@@ -111,14 +111,21 @@ export const adminUnbanIp = createServerFn({ method: "POST" })
       .object({
         ip: z.string().trim().min(3).max(64),
         subnet: z.boolean().optional().default(false),
+        userId: z.string().uuid().optional(),
       })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase, context.userId);
     const { unbanIpEverywhere } = await import("./ban-enforcement.server");
-    await unbanIpEverywhere({ adminId: context.userId, ip: data.ip, subnet: data.subnet });
-    return { ok: true };
+    const r = await unbanIpEverywhere({
+      adminId: context.userId,
+      ip: data.ip,
+      subnet: data.subnet,
+      userId: data.userId ?? null,
+      email: data.userId ? await emailOf(data.userId) : null,
+    });
+    return { ok: true, email: r.email };
   });
 
 /** All bans in one list: account bans, IP/subnet bans, email bans. */
@@ -199,4 +206,32 @@ export const adminBanAudit = createServerFn({ method: "GET" })
       .limit(200);
     if (error) throw new Error(error.message);
     return { entries: data ?? [] };
+  });
+
+/** Re-send the ban notice email (e.g. first send failed). Admin-only. */
+export const adminResendBanEmail = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z.object({ userId: z.string().uuid(), kind: z.enum(["account", "ip", "account_ip"]).default("account") }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: mod } = await supabaseAdmin
+      .from("account_moderation")
+      .select("status, reason, suspended_until")
+      .eq("user_id", data.userId)
+      .maybeSingle();
+    const { sendBanNoticeEmail } = await import("./ban-email.server");
+    const { writeBanAudit } = await import("./ban-enforcement.server");
+    const to = await emailOf(data.userId);
+    const r = await sendBanNoticeEmail(to, {
+      kind: data.kind,
+      reason: mod?.reason ?? "Banned by admin",
+      expiresAt: mod?.status === "suspended" ? mod.suspended_until : null,
+    });
+    await writeBanAudit(context.userId, r.sent ? "ban_email_sent" : "ban_email_failed", data.userId, {
+      kind: data.kind, to, resend: true, ...(r.error ? { error: r.error } : {}),
+    });
+    return { ok: true, email: r };
   });

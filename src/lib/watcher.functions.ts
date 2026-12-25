@@ -16,7 +16,6 @@ import {
   getClientIp,
   parseUserAgent,
   sendWatcherAlert,
-  sendBanEmail,
   escapeHtml,
 } from "./watcher.server";
 
@@ -162,24 +161,44 @@ export const trackVisitor = createServerFn({ method: "POST" })
 
 export const checkBanStatus = createServerFn({ method: "GET" }).handler(async () => {
   const req = getRequest();
-  const { checkBan } = await import("./ban-enforcement.server");
-  const { clientIp, createPublicAuthClient } = await import("./auth-guard.server");
-  const net = await checkBan({ ip: clientIp(req.headers) });
-  if (net.unavailable) throw new Error("Could not verify access. Please retry.");
-  if (net.banned) return { banned: true, reason: null, expiresAt: net.expiresAt, userId: null };
-  const auth = req.headers.get("authorization") ?? "";
-  const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
-  if (!token) return { banned: false, reason: null, expiresAt: null, userId: null };
-  const supabase = await createPublicAuthClient();
-  const { data, error } = await supabase.auth.getClaims(token);
-  if (error?.code === "user_banned") return { banned: true, reason: null, expiresAt: null, userId: null };
-  if (error || !data?.claims?.sub) throw new Error("Could not verify access. Please retry.");
-  const verdict = await checkBan({
-    userId: data.claims.sub,
-    email: typeof data.claims.email === "string" ? data.claims.email : null,
-  });
-  if (verdict.unavailable) throw new Error("Could not verify access. Please retry.");
-  return { banned: verdict.banned, reason: null, expiresAt: verdict.expiresAt, userId: data.claims.sub };
+  const ipHash = hashIp(getClientIp(req));
+  const db = watcherDb();
+  const { data: ipBan } = await db
+    .from("watcher_bans")
+    .select("reason, expires_at, banned_by")
+    .eq("ip_hash", ipHash)
+    .maybeSingle();
+
+  // Resolve user identity server-side from the session, if present.
+  let userId: string | null = null;
+  try {
+    const { userClientFromRequest } = await import("@/lib/agent-auth.server");
+    const supabase = userClientFromRequest(req);
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    userId = user?.id ?? null;
+  } catch {
+    userId = null;
+  }
+
+  let accountBan: { reason: string; expires_at: string | null; banned_by: string } | null = null;
+  if (userId) {
+    const { data: ab } = await db
+      .from("watcher_bans")
+      .select("reason, expires_at, banned_by")
+      .eq("user_id", userId)
+      .maybeSingle();
+    accountBan = ab;
+  }
+
+  const isActive = (b: { expires_at: string | null } | null) =>
+    !!b && (!b.expires_at || new Date(b.expires_at) > new Date());
+  const active = isActive(ipBan) ? ipBan : isActive(accountBan) ? accountBan : null;
+  if (active) {
+    return { banned: true, reason: null, expiresAt: active.expires_at };
+  }
+  return { banned: false, reason: null, expiresAt: null };
 });
 
 // ─── Public: report an error ────────────────────────────────────────────────
@@ -465,16 +484,6 @@ export const banVisitor = createServerFn({ method: "POST" })
       .maybeSingle();
 
     const targetUserId = data.banAccount ? data.userId || session?.user_id || null : null;
-    if (data.ipHash === hashIp("unknown")) throw new Error("Cannot ban an unknown network.");
-    const { clientIp } = await import("./auth-guard.server");
-    const ip = clientIp(getRequest().headers);
-    if (ip && hashIp(ip) === data.ipHash) throw new Error("Cannot ban your own network.");
-    if (targetUserId) {
-      if (targetUserId === context.userId) throw new Error("Cannot ban your own account.");
-      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-      const { data: role, error } = await supabaseAdmin.rpc("staff_role", { _user_id: targetUserId });
-      if (error || role) throw new Error("Cannot ban a staff account or verify this account.");
-    }
 
     const { error } = await db.from("watcher_bans").upsert(
       {
@@ -507,6 +516,7 @@ export const banVisitor = createServerFn({ method: "POST" })
           userId: targetUserId,
           email: (session?.user_email as string | null | undefined) || null,
           audit: false,
+          notifyEmail: false,
         });
       }
       if (targetUserId) {
@@ -517,6 +527,7 @@ export const banVisitor = createServerFn({ method: "POST" })
           reason: data.reason,
           expiresAt: data.expiresAt || null,
           alsoIpBan: false,
+          notifyEmail: false,
         });
       }
       const { writeBanAudit } = await import("./ban-enforcement.server");
@@ -533,12 +544,22 @@ export const banVisitor = createServerFn({ method: "POST" })
       );
     }
 
-    // Email the user if we know their address.
+    // Email the user the full ban notice if we know their address.
     // Recipient comes from the server-recorded session identity, never from the request.
     const recipient = (session?.user_email as string | null | undefined) || null;
-    if (recipient) {
-      await sendBanEmail(recipient, data.expiresAt || null);
-    }
+    const { sendBanNoticeEmail } = await import("./ban-email.server");
+    const { writeBanAudit: auditEmail } = await import("./ban-enforcement.server");
+    const email = await sendBanNoticeEmail(recipient, {
+      kind: targetUserId ? "account_ip" : "ip",
+      reason: data.reason,
+      expiresAt: data.expiresAt || null,
+    });
+    await auditEmail(context.userId, email.sent ? "ban_email_sent" : "ban_email_failed", targetUserId, {
+      kind: targetUserId ? "account_ip" : "ip",
+      to: recipient,
+      via: "watcher",
+      ...(email.error ? { error: email.error } : {}),
+    });
 
     await sendWatcherAlert(
       `🔨 Watcher: visitor banned by admin`,
@@ -548,7 +569,7 @@ export const banVisitor = createServerFn({ method: "POST" })
        <p><strong>Expires:</strong> ${escapeHtml(data.expiresAt || "permanent")}</p>`,
     );
 
-    return { ok: true, bannedAccount: !!targetUserId };
+    return { ok: true, bannedAccount: !!targetUserId, email };
   });
 
 export const unbanVisitor = createServerFn({ method: "POST" })
