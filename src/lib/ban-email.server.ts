@@ -4,9 +4,8 @@
 // path — write to support with their explanation if it is a mistake, and
 // support can restore the account. Unban sends a restore email.
 //
-// Semantics: "account destroyed" is the user-facing wording. Ban disables
-// the account and archives projects; data is retained (disabled) so an
-// appeal can restore it. Nothing here deletes account data.
+// Ban restricts access; the account data is retained. Notices describe only
+// the restriction actually changed, never an unverified sign-in guarantee.
 //
 // Sending reuses the verified Resend sender (mail.blackwhole.online; the
 // root domain has no DKIM and Resend rejects it — see auth-emails.server.ts).
@@ -18,15 +17,21 @@ export const SUPPORT_EMAIL = process.env.BW_SUPPORT_EMAIL?.trim() || "support@bl
 const RESEND_GATEWAY = "https://connector-gateway.lovable.dev/resend/emails";
 const FROM = "Black Whole <noreply@mail.blackwhole.online>";
 
-export type BanEmailKind = "account" | "ip" | "account_ip" | "restored";
+export type BanEmailKind =
+  "account" | "ip" | "account_ip" | "account_restriction_lifted" | "ip_restriction_lifted";
 export type BanEmailResult = { sent: boolean; error?: string };
 
 /** Admin-typed reasons go out as short plain text: no links/markup/control chars. */
 export function safeBanReason(reason: string): string {
-  return reason
-    .replace(/[\u0000-\u001f\u007f]+/g, " ")
+  return Array.from(reason, (char) =>
+    char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127 ? " " : char,
+  )
+    .join("")
     .replace(/(?:https?:\/\/|www\.)\S+/gi, "[link removed]")
-    .replace(/\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|net|org|io|app|online|co|xyz|ru|info|me|ly)\b\S*/gi, "[link removed]")
+    .replace(
+      /\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|net|org|io|app|online|co|xyz|ru|info|me|ly)\b\S*/gi,
+      "[link removed]",
+    )
     .replace(/[<>]/g, "")
     .trim()
     .slice(0, 500);
@@ -56,26 +61,29 @@ export function composeBanEmail(opts: {
   const expiresAt = opts.expiresAt ?? null;
   const support = SUPPORT_EMAIL;
 
-  if (opts.kind === "restored") {
-    const subject = "Your Black Whole account has been restored";
+  if (opts.kind === "account_restriction_lifted" || opts.kind === "ip_restriction_lifted") {
+    const account = opts.kind === "account_restriction_lifted";
+    const title = account ? "Account restriction lifted" : "Network restriction lifted";
     const lines = [
-      "Good news — your Black Whole account has been restored by our support team.",
-      "You can sign in again at https://blackwhole.online with your usual email or Google/GitHub login. Your projects and data were kept safe while the account was disabled.",
-      `If you still cannot sign in, write to ${support} from this email address and we will help you.`,
+      account
+        ? "An account restriction on your Black Whole account has been lifted. This action did not delete your account data."
+        : "A network restriction associated with your Black Whole account has been lifted.",
+      "Separate account or network restrictions may still apply. This notice does not guarantee sign-in or that a previously published site is live.",
+      `If you cannot access Black Whole, write to ${support} from your account email so our team can review the remaining restriction.`,
     ];
-    return { subject, text: lines.join("\n\n"), html: wrap("Account restored", lines) };
+    return { subject: `Black Whole: ${title}`, text: lines.join("\n\n"), html: wrap(title, lines) };
   }
 
   const accountPart =
     opts.kind === "account" || opts.kind === "account_ip"
       ? [
-          "Your Black Whole account has been banned and destroyed by our admin team. You can no longer sign in with this account (email, Google, or GitHub), your active sessions have been ended, your published sites have been taken offline, and this email address cannot be used to create a new account.",
+          "Access to your Black Whole account has been restricted by our admin team. This account cannot sign in or use its workspace while the restriction is active. Your account data has not been deleted by this restriction.",
         ]
       : [];
   const ipPart =
     opts.kind === "ip" || opts.kind === "account_ip"
       ? [
-          "Your IP address (your internet connection) has also been banned. No account can sign in or be created from this IP address — creating a new account from the same connection will not work.",
+          "An IP address or network associated with your account has been restricted. Sign-in or creating a new account from that restricted network will be blocked while the restriction applies.",
         ]
       : [];
   const subject =
@@ -85,14 +93,18 @@ export function composeBanEmail(opts: {
         ? "Your Black Whole account and IP address have been banned"
         : "Your Black Whole account has been banned";
   const title =
-    opts.kind === "ip" ? "IP address banned" : opts.kind === "account_ip" ? "Account and IP banned" : "Account banned";
+    opts.kind === "ip"
+      ? "IP address banned"
+      : opts.kind === "account_ip"
+        ? "Account and IP banned"
+        : "Account banned";
   const lines = [
     ...accountPart,
     ...ipPart,
     `Reason given by our admin team: ${reason}`,
     expiryLine(expiresAt),
-    `Think this is a mistake? You can appeal. Write to ${support} (or simply reply to this email) from ${opts.accountEmail ? `your account email (${opts.accountEmail})` : "the email address on your account"}, explain your side — why you believe the ban is wrong — and our support team will review it. If the appeal is accepted, your account will be restored.`,
-    "Please do not create new accounts to get around this ban; they will be banned too, and it will hurt your appeal.",
+    `Think this is a mistake? You can appeal. Write to ${support} (or simply reply to this email) from ${opts.accountEmail ? `your account email (${opts.accountEmail})` : "the email address on your account"}, explain your side — why you believe the ban is wrong — and our support team will review it. If the appeal is accepted, support can lift the applicable restriction.`,
+    "Please do not create new accounts to bypass an active restriction.",
   ];
   return { subject, text: lines.join("\n\n"), html: wrap(title, lines, reason) };
 }
@@ -102,7 +114,9 @@ function wrap(title: string, lines: string[], reason?: string): string {
     .map((l) =>
       reason && l.startsWith("Reason given")
         ? `<div style="background:#14141c;border:1px solid #2a2a35;border-radius:12px;padding:16px;margin:20px 0;text-align:left;"><div style="font-size:12px;color:#888;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:8px;">Reason</div><p style="margin:0;color:#e8e8ec;font-size:15px;line-height:1.6;">${esc(reason)}</p></div>`
-        : `<p style="color:#c9c9d1;font-size:15px;line-height:1.65;margin:0 0 16px;text-align:left;">${esc(l).replace(
+        : `<p style="color:#c9c9d1;font-size:15px;line-height:1.65;margin:0 0 16px;text-align:left;">${esc(
+            l,
+          ).replace(
             esc(SUPPORT_EMAIL),
             `<a href="mailto:${esc(SUPPORT_EMAIL)}" style="color:#7c6cf0;">${esc(SUPPORT_EMAIL)}</a>`,
           )}</p>`,
@@ -119,9 +133,21 @@ function wrap(title: string, lines: string[], reason?: string): string {
 
 /** Reserved/fake domains Resend rejects; never mail them. */
 const DEAD_DOMAINS = new Set([
-  "example.com", "example.org", "example.net", "test.com", "fake.com",
-  "domain.com", "email.com", "sample.com", "mailinator.com", "lorem.com",
-  "user.com", "users.com", "foo.com", "bar.com", "baz.com",
+  "example.com",
+  "example.org",
+  "example.net",
+  "test.com",
+  "fake.com",
+  "domain.com",
+  "email.com",
+  "sample.com",
+  "mailinator.com",
+  "lorem.com",
+  "user.com",
+  "users.com",
+  "foo.com",
+  "bar.com",
+  "baz.com",
 ]);
 
 /** Send a ban/restore email. Never throws; failure is reported, not hidden. */
@@ -129,21 +155,28 @@ export async function sendBanNoticeEmail(
   to: string | null | undefined,
   opts: { kind: BanEmailKind; reason?: string | null; expiresAt?: string | null },
 ): Promise<BanEmailResult> {
-  if (!to || !to.includes("@")) return { sent: false, error: "no recipient email known" };
+  if (!to || !/^[^\s@<>]+@[^\s@<>]+$/.test(to))
+    return { sent: false, error: "no recipient email known" };
   const domain = to.split("@")[1]?.toLowerCase() ?? "";
-  if (!domain.includes(".") || DEAD_DOMAINS.has(domain)) {
+  if (
+    !domain.includes(".") ||
+    /(?:^|\.)(?:example|test|invalid|localhost)$/.test(domain) ||
+    DEAD_DOMAINS.has(domain)
+  ) {
     return { sent: false, error: "recipient domain not deliverable" };
   }
   const LOVABLE_API_KEY = process.env.LOVABLE_API_KEY;
   const RESEND_API_KEY = process.env.RESEND_API_KEY;
   if (!LOVABLE_API_KEY || !RESEND_API_KEY) {
-    console.warn("[ban-email] Resend connector not linked; email not sent to", to);
+    console.warn("[ban-email] Resend connector not linked; notice not sent");
     return { sent: false, error: "email service not configured" };
   }
   const { subject, html, text } = composeBanEmail({ ...opts, accountEmail: to });
   try {
     const res = await fetch(RESEND_GATEWAY, {
       method: "POST",
+      redirect: "error",
+      signal: AbortSignal.timeout(10_000),
       headers: {
         "Content-Type": "application/json",
         Authorization: `Bearer ${LOVABLE_API_KEY}`,
@@ -152,13 +185,12 @@ export async function sendBanNoticeEmail(
       body: JSON.stringify({ from: FROM, to: [to], subject, html, text, reply_to: SUPPORT_EMAIL }),
     });
     if (!res.ok) {
-      const detail = await res.text().catch(() => "");
-      console.warn("[ban-email] send failed:", res.status, detail);
+      console.warn("[ban-email] send failed:", res.status);
       return { sent: false, error: `email service rejected (${res.status})` };
     }
     return { sent: true };
-  } catch (err) {
-    console.warn("[ban-email] send error:", err);
+  } catch {
+    console.warn("[ban-email] send failed");
     return { sent: false, error: "email send failed" };
   }
 }

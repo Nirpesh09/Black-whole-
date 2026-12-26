@@ -34,12 +34,11 @@ export function BannedScreen({ reason, expiresAt }: { reason: string; expiresAt:
           ⛔
         </div>
         <h1 style={{ margin: "0 0 12px", fontSize: 28, fontWeight: 700, color: "#fff" }}>
-          You are banned from Black Whole
+          Access Restricted
         </h1>
         <p style={{ margin: "0 0 20px", color: "#a0a0a8", fontSize: 15, lineHeight: 1.5 }}>
-          Your account has been banned and destroyed by our admin team, and access from this
-          account and IP address is blocked. Creating a new account from this connection will
-          not work.
+          Access to Black Whole is currently restricted for this account or network. Your account
+          data has not been deleted by this restriction.
         </p>
         <div
           style={{
@@ -69,17 +68,29 @@ export function BannedScreen({ reason, expiresAt }: { reason: string; expiresAt:
             </p>
           ) : (
             <p style={{ margin: "12px 0 0", color: "#888", fontSize: 13 }}>
-              This restriction is permanent unless reviewed.
+              Access stays restricted until it expires or is reviewed.
             </p>
           )}
         </div>
-        <p style={{ color: "#a0a0a8", fontSize: 14, lineHeight: 1.6 }}>
-          Think this is a mistake? Write to{" "}
+        <button
+          type="button"
+          onClick={() => window.location.reload()}
+          style={{
+            padding: "10px 16px",
+            color: "#e8e8ec",
+            background: "#252532",
+            border: "1px solid #41414b",
+            borderRadius: 8,
+          }}
+        >
+          Check access again
+        </button>
+        <p style={{ color: "#888", fontSize: 13 }}>
+          Think this is a mistake? Contact{" "}
           <a href="mailto:support@blackwhole.online" style={{ color: "#7c6cf0" }}>
             support@blackwhole.online
           </a>{" "}
-          with your account email and your explanation. Our support team will review it, and if
-          the appeal is accepted your account will be restored.
+          with your account email and explanation so support can review your appeal.
         </p>
       </div>
     </div>

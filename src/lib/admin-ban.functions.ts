@@ -83,13 +83,15 @@ export const adminBanIp = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase, context.userId);
-    const { banIpEverywhere, normalizeIp } = await import("./ban-enforcement.server");
+    const { banIpEverywhere, normalizeIp, subnetKey } = await import("./ban-enforcement.server");
     const ip = normalizeIp(data.ip);
     if (!ip) throw new Error(`Not a valid IP address: ${data.ip}`);
     // Lockout guard: an admin cannot IP-ban the network they are on.
     const { getRequest } = await import("@tanstack/react-start/server");
-    const { getClientIp } = await import("./watcher.server");
-    if (normalizeIp(getClientIp(getRequest())) === ip) {
+    const { clientIp } = await import("./auth-guard.server");
+    const current = normalizeIp(clientIp(getRequest().headers));
+    if (data.userId) await assertBannable(context.userId, data.userId);
+    if (current && (current === ip || (data.subnet && subnetKey(current) === subnetKey(ip)))) {
       throw new Error("That is your own IP address — banning it would lock you out.");
     }
     const r = await banIpEverywhere({
@@ -123,7 +125,6 @@ export const adminUnbanIp = createServerFn({ method: "POST" })
       ip: data.ip,
       subnet: data.subnet,
       userId: data.userId ?? null,
-      email: data.userId ? await emailOf(data.userId) : null,
     });
     return { ok: true, email: r.email };
   });
@@ -212,26 +213,67 @@ export const adminBanAudit = createServerFn({ method: "GET" })
 export const adminResendBanEmail = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) =>
-    z.object({ userId: z.string().uuid(), kind: z.enum(["account", "ip", "account_ip"]).default("account") }).parse(d),
+    z
+      .object({
+        userId: z.string().uuid(),
+        kind: z.enum(["account", "ip", "account_ip"]).default("account"),
+      })
+      .parse(d),
   )
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase, context.userId);
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: mod } = await supabaseAdmin
+    const { supabaseAdmin: typedAdmin } = await import("@/integrations/supabase/client.server");
+    const db = typedAdmin as unknown as import("@supabase/supabase-js").SupabaseClient;
+    const { data: mod, error: modError } = await db
       .from("account_moderation")
       .select("status, reason, suspended_until")
       .eq("user_id", data.userId)
       .maybeSingle();
+    const { data: ips, error: ipError } = await db
+      .from("ip_bans")
+      .select("reason, expires_at, scope")
+      .eq("user_id", data.userId)
+      .order("created_at", { ascending: false });
+    if (modError || ipError)
+      throw new Error("Could not verify active restrictions. No notice sent.");
+    const active = (expiry: string | null) => !expiry || Date.parse(expiry) > Date.now();
+    const account =
+      mod &&
+      (mod.status === "banned" || (mod.status === "suspended" && active(mod.suspended_until)))
+        ? mod
+        : null;
+    const network = (ips ?? []).find((row) => active(row.expires_at));
+    if ((data.kind !== "ip" && !account) || (data.kind !== "account" && !network))
+      throw new Error("No matching active restriction. No notice sent.");
+    const accountExpiry = account?.status === "suspended" ? account.suspended_until : null;
+    if (
+      data.kind === "account_ip" &&
+      (account?.reason !== network?.reason || accountExpiry !== network?.expires_at)
+    )
+      throw new Error(
+        "Account and network restrictions have different details. Send separate notices.",
+      );
     const { sendBanNoticeEmail } = await import("./ban-email.server");
     const { writeBanAudit } = await import("./ban-enforcement.server");
     const to = await emailOf(data.userId);
     const r = await sendBanNoticeEmail(to, {
       kind: data.kind,
-      reason: mod?.reason ?? "Banned by admin",
-      expiresAt: mod?.status === "suspended" ? mod.suspended_until : null,
+      reason: data.kind === "ip" ? network?.reason : account?.reason,
+      expiresAt: data.kind === "ip" ? network?.expires_at : accountExpiry,
     });
-    await writeBanAudit(context.userId, r.sent ? "ban_email_sent" : "ban_email_failed", data.userId, {
-      kind: data.kind, to, resend: true, ...(r.error ? { error: r.error } : {}),
-    });
+    try {
+      await writeBanAudit(
+        context.userId,
+        r.sent ? "ban_email_sent" : "ban_email_failed",
+        data.userId,
+        {
+          kind: data.kind,
+          resend: true,
+          ...(r.error ? { error: r.error } : {}),
+        },
+      );
+    } catch {
+      console.warn("[ban] resend audit unavailable");
+    }
     return { ok: true, email: r };
   });

@@ -1,3 +1,4 @@
+import { adminUnbanAccount } from "@/lib/admin-ban.functions";
 // Watcher admin panel — visitor monitoring, error log, and ban management.
 // Route: /_authenticated/admin/watcher (admin-only, enforced server-side).
 
@@ -122,10 +123,10 @@ function WatcherAdminPage() {
     }
   };
 
-  const doUnban = async (ipHash: string, userId?: string | null) => {
+  const doUnban = async (ipHash: string) => {
     try {
-      await unbanVisitor({ data: { ipHash, userId: userId || undefined } });
-      setActionMsg("Ban removed");
+      await unbanVisitor({ data: { ipHash } });
+      setActionMsg("Network restriction removed. Account restrictions are separate.");
       await load();
     } catch (err) {
       setActionMsg(`Unban failed: ${err instanceof Error ? err.message : "unknown"}`);
@@ -378,12 +379,10 @@ function WatcherAdminPage() {
                         {analyzing === v.id ? "…" : "🤖 Analyze"}
                       </button>
                       {v.banned ? (
-                        <button
-                          onClick={() => v.ip_hash && doUnban(v.ip_hash, v.user_id)}
-                          style={{ ...btnStyle, padding: "4px 10px", fontSize: 12 }}
-                        >
-                          Unban
-                        </button>
+                        <>
+                          {v.networkBanned && <button onClick={() => v.ip_hash && doUnban(v.ip_hash)} style={{ ...btnStyle, padding: "4px 10px", fontSize: 12 }}>Unban IP</button>}
+                          {v.accountBanned && v.user_id && <button onClick={async () => { try { const result = await adminUnbanAccount({data:{userId:v.user_id}}); setActionMsg(result.email?.sent ? "Account restriction lifted; notice sent" : "Account restriction lifted; notice not sent"); await load(); } catch (error) { setActionMsg(error instanceof Error ? error.message : "Account unban failed"); } }} style={{ ...btnStyle, padding: "4px 10px", fontSize: 12 }}>Unban account</button>}
+                        </>
                       ) : (
                         <button
                           onClick={() =>
@@ -482,7 +481,7 @@ function WatcherAdminPage() {
                   <td style={tdStyle}>
                     {b.active && (
                       <button onClick={() => doUnban(b.ip_hash)} style={{ ...btnStyle, padding: "4px 10px", fontSize: 12 }}>
-                        Unban
+                        Unban IP
                       </button>
                     )}
                   </td>

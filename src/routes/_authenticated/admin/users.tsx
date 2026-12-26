@@ -52,6 +52,8 @@ interface UserRow {
   knownAs: string | null;
   signedIn: boolean;
   banned: boolean;
+  accountBanned: boolean;
+  networkBanned: boolean;
   /** Build activity, merged in after load (admin-api-usage.functions). */
   projects?: number;
   runs?: number;
@@ -144,7 +146,7 @@ function UsersAdminPage() {
         r?.email
           ? r.email.sent
             ? `${label} — email sent to user`
-            : `${label} — ⚠️ email NOT sent (${r.email.error ?? "unknown"}); ban still stands`
+            : `${label} — ⚠️ email NOT sent (${r.email.error ?? "unknown"}); access operation completed, notification not delivered`
           : label,
       );
       await load();
@@ -230,8 +232,8 @@ function UsersAdminPage() {
 
   const doUnban = async (u: UserRow) => {
     try {
-      await unbanVisitor({ data: { ipHash: u.ipHash, userId: u.userId || undefined } });
-      setActionMsg(`Unbanned ${u.name}`);
+      await unbanVisitor({ data: { ipHash: u.ipHash } });
+      setActionMsg(`Network restriction lifted for ${u.name}. Account restrictions are separate.`);
       await load();
     } catch (err) {
       setActionMsg(`Unban failed: ${err instanceof Error ? err.message : "unknown"}`);
@@ -443,7 +445,7 @@ function UsersAdminPage() {
                       color: u.banned ? "#ff8888" : "#66dd99",
                     }}
                   >
-                    {u.banned ? "🔴 Banned" : "🟢 Active"}
+                    {u.banned ? (u.accountBanned && u.networkBanned ? "Account + IP restricted" : u.accountBanned ? "Account restricted" : "IP restricted") : "Active"}
                   </span>
                 </td>
                 <td style={tdStyle}>
@@ -487,9 +489,10 @@ function UsersAdminPage() {
                 </td>
                 <td style={tdStyle}>
                   {u.banned ? (
-                    <button onClick={() => doUnban(u)} style={{ ...btnStyle, padding: "4px 10px", fontSize: 12 }}>
-                      Unban
-                    </button>
+                    <span style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                        {u.networkBanned && <button onClick={() => doUnban(u)} style={{ ...btnStyle, padding: "4px 10px", fontSize: 12 }}>Unban IP</button>}
+                        {u.accountBanned && u.userId && <button onClick={() => run("Account restriction lifted", () => adminUnbanAccount({data:{userId:u.userId!}}))} style={{ ...btnStyle, padding: "4px 10px", fontSize: 12 }}>Unban account</button>}
+                      </span>
                   ) : (
                     <span style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                       <button onClick={() => setBanTarget(u)} disabled={busy}

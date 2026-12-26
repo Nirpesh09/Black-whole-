@@ -64,10 +64,15 @@ describe("ban actions are unified and never silently succeed", () => {
     expect(s).toContain("You cannot ban your own account");
     expect(s).not.toContain('status: "banned",\n        reason: data.reason ?? "Banned by admin"');
   });
-  it("watcher ban/unban unify ip_bans + account + audit", () => {
+  it("watcher network unban never removes a separate account restriction", () => {
     const s = read("src/lib/watcher.functions.ts");
     expect(s).toContain("banIpEverywhere");
-    expect(s).toContain("unbanAccountEverywhere");
+    expect(s).toContain("unbanIpEverywhere");
+    const networkUnban = s.slice(
+      s.indexOf("export const unbanVisitor"),
+      s.indexOf("// ─── Admin: AI activity analysis"),
+    );
+    expect(networkUnban).not.toContain("unbanAccountEverywhere");
     expect(s).toContain("writeBanAudit");
   });
   it("banAccountEverywhere writes moderation, email ban, session kill, audit", () => {
