@@ -23,6 +23,8 @@ import { hashIp, maskIp } from "./watcher.server";
 
 export type BanKind = "account" | "email" | "ip" | "subnet";
 export type BanVerdict = {
+  /** Optional when the access lookup cannot be completed. */
+  unavailable?: boolean;
   banned: boolean;
   kind: BanKind | null;
   reason: string | null;

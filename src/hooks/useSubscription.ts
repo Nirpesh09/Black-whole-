@@ -31,6 +31,7 @@ export function useSubscription() {
 
   const refresh = useCallback(async () => {
     setLoading(true);
+    try {
     const {
       data: { user },
     } = await supabase.auth.getUser();
@@ -66,7 +67,13 @@ export function useSubscription() {
       pro = profile?.plan === "pro" || profile?.plan === "premium";
     }
     setIsPro(pro);
-    setLoading(false);
+    } catch {
+      setIsPro(false);
+      setIsPremium(false);
+      setSubscription(null);
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
   useEffect(() => {

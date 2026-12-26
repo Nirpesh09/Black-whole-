@@ -196,9 +196,9 @@ export const checkBanStatus = createServerFn({ method: "GET" }).handler(async ()
     !!b && (!b.expires_at || new Date(b.expires_at) > new Date());
   const active = isActive(ipBan) ? ipBan : isActive(accountBan) ? accountBan : null;
   if (active) {
-    return { banned: true, reason: null, expiresAt: active.expires_at };
+    return { banned: true, reason: null, expiresAt: active.expires_at, userId };
   }
-  return { banned: false, reason: null, expiresAt: null };
+  return { banned: false, reason: null, expiresAt: null, userId };
 });
 
 // ─── Public: report an error ────────────────────────────────────────────────

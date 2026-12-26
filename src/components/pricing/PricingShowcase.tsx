@@ -6,7 +6,7 @@ import { useSubscription } from "@/hooks/useSubscription";
 import { PLAN_BUILD_ALLOTMENTS, WARP_PLANS } from "@/lib/plans";
 import { Check, CheckCheck, Crown, Loader2, ShieldCheck, Sparkles, Zap } from "lucide-react";
 import { motion } from "motion/react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 
 type View = "price" | "perCredit";
@@ -71,10 +71,12 @@ const PricingSwitch = ({ onSwitch }: { onSwitch: (v: View) => void }) => {
 };
 
 export function PricingShowcase() {
+  const [interactive, setInteractive] = useState(false);
+  useEffect(() => setInteractive(true), []);
   const [view, setView] = useState<View>("price");
   const pricingRef = useRef<HTMLDivElement>(null);
   const { startCheckout, loading, pending } = useCheckout();
-  const { isPro, isPremium, loading: subLoading } = useSubscription();
+  const { isPro, isPremium } = useSubscription();
 
   const revealVariants = {
     visible: (i: number) => ({
@@ -228,7 +230,7 @@ export function PricingShowcase() {
                 ) : (
                   <button
                     onClick={() => startCheckout(plan.id === "premium" ? "premium" : "pro")}
-                    disabled={loading || subLoading}
+                    disabled={loading || !interactive}
                     className={`mb-6 flex w-full items-center justify-center gap-2 rounded-xl py-3 text-sm font-semibold transition disabled:opacity-70 ${
                       popular
                         ? "bg-gradient-to-t from-stone-900 to-primary/80 text-white shadow-lg shadow-stone-900/20 hover:brightness-110"
